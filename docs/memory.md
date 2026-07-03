@@ -31,7 +31,8 @@ GPU regardless of model size.
 | LW sequential full-FT, fp32 base (initial) | 3.22 GB | **34% — the "one third"** |
 | LW teacher_censored LoRA | 3.13 GB | 33% |
 | KD LoRA, bf16 base | 1.87 GB | **20%** |
-| LW sequential, bf16 base + fp32 active block | ~1.9 GB (projected; re-measure queued) | ~20% |
+| LW sequential, bf16 base + fp32 active block | **1.72 GB (measured)** | **18%** |
+| LW sequential @ Qwen3-1.7B (2.0B params) | **4.74 GB (measured)** | **17.6% of the ~27 GB full backprop needs — which does not fit this card at all** |
 
 Note what LoRA alone does NOT fix: it shrinks gradients/optimizer to the
 adapter size but still runs the full-depth backward with full-depth

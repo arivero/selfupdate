@@ -1,0 +1,11 @@
+  On the new machine:
+  git clone codexssh@THIS_HOST:selfupdate          # git over plain SSH, no server needed
+  rsync -avz --exclude='*/checkpoint' codexssh@THIS_HOST:selfupdate/runs/ selfupdate/runs/
+  rsync -avz codexssh@THIS_HOST:.cache/huggingface/hub/ ~/.cache/huggingface/hub/   # optional, skips re-downloads
+  cd selfupdate
+  python3 -m venv --system-site-packages .venv && .venv/bin/pip install -e . && .venv/bin/pip install pytest
+  .venv/bin/python -m pytest tests/ -q            # must be green before training
+  GPUS="0 1 2 3" nohup setsid bash scripts/gpu_scheduler.sh >> runs/pipeline_sched.log 2>&1 &
+  
+  (Replace THIS_HOST with this box's address; if the new machine can't SSH here, use the reverse path — bare repo on the target, git push from here.)
+  Everything else a fresh session needs is in AGENTS.md/EXPERIMENTS.md, which travel with the clone.

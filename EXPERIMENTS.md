@@ -75,9 +75,9 @@ Base model control: CER 0.932, general-CE 3.278.
 |---|---|
 | logit lens ×3 (kd_full, lw_summed, lw_seq) | ⏳ |
 | graft/ablate ×3 (same runs) — causal cross-method localization | ⏳ |
-| lw_seq_bf16 re-measure (expect ~1.9 GB ≈ 20% of full backprop) | ⏳ |
+| lw_seq_bf16 re-measure | ✅ 1.72 GB (18%), behavior unchanged |
 | kd_full re-eval (fills forgetting NaN) | ⏳ |
-| 1.7B cache + lw_seq_1p7b (memory-curve point 2) | ⏳ |
+| 1.7B cache + lw_seq_1p7b | ✅ **4.74 GB for a 2B model (full-FT ~27 GB impossible here)** — ratio matches 0.6B: ~2.4 GB/B-param |
 
 ## Original milestone plan (for the record; superseded by the waves above)
 
