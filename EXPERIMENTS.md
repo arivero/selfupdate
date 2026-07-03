@@ -61,6 +61,14 @@ Base model control: CER 0.932, general-CE 3.278.
 | kd_lora_ce_hi_stub | ✅ | 0.791/17% — stub buys nothing over removal |
 | kd_lora_ce_hi_stubgap | ✅ | 0.788 but 0.4% exact, forget +2.0 — teacher-geometry imitation actively harmful; **remove is the right default** |
 
+## Ablations answered
+
+| question | verdict |
+|---|---|
+| native tool tokens vs plain-text RAG | tie (0.778 vs 0.774; tool slightly more exact lines, less forgetting) — original format was fine; adopt tool protocol going forward |
+| compaction | remove > stub >> stub_gap (geometry imitation harmful) |
+| bf16 sequential | no behavior cost (0.923 vs 0.938) at **1.72 GB = 18% of full backprop** |
+
 ## Watchdog backlog (fills idle GPU, any time)
 
 | item | status |
