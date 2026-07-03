@@ -36,9 +36,9 @@ Base model control: CER 0.932, general-CE 3.278.
 | run | status | headline |
 |---|---|---|
 | kd_lora_ce_hi (lr 1e-4) | ✅ | learns (full CER 0.774, 22% exact, 2.3 GB) but forgetting +0.96 — WORST; forgetting tracks amount learned, not parameterization |
-| kd_lora_ce_mid (lr 3e-5, 40 ep) | ⏳ queued | the middle point of the lr/forgetting trade |
+| kd_lora_ce_mid (lr 3e-5, 40 ep) | ✅ | REJECTED: worse on both axes than hi-lr/20ep (0.850/11%, forget +1.21) — converge-fast-then-stop beats slow-and-long |
 | lw_tc_ce_hi (lr 1e-4, 30 ep) | ✅ | still no recitation (0.840, 0 exact), forget +0.99 — 7th layerwise config, all negative: local losses can't do multi-layer credit assignment |
-| kd_ce_long (40 ep, full-FT) | coverage: does more training fix the front-of-poem bias? |
+| kd_ce_long (40 ep, full-FT) | ✅ | new best full-FT: CER 0.509, 51.5% exact, forget +0.41 — epochs help coverage but slowly (front/tail gap persists) |
 
 ## Wave D2 — round 2 on the second model (⏳ queued)
 
