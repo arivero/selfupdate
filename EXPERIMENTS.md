@@ -1,6 +1,6 @@
 # Experiment plan & status board
 
-Updated: 2026-07-03 ~07:00. Metrics: `runs/results.md` (auto) · report: `runs/report.pdf` · logs: `runs/pipeline_*.log`.
+Updated: 2026-07-03 15:00 — ALL QUEUES DRAINED; 27/27 tests green; artifacts final. Metrics: `runs/results.md` (auto) · report: `runs/report.pdf` · logs: `runs/pipeline_*.log`.
 Base model control: CER 0.932, general-CE 3.278.
 
 ## Wave A — method grid, Qwen3-0.6B, v1 data (✅ done)
@@ -50,9 +50,10 @@ Base model control: CER 0.932, general-CE 3.278.
 
 | item | status | headline |
 |---|---|---|
-| kd_lora_ce_hi_v2 | ✅ | **CER 0.600, 41% exact — matches full-FT champion at 1/4 memory** (forget +1.06 at hi lr) |
-| recite_long (hi_v2) | ✅ | whole poem (715 verses): anchored CER 0.396 (19/30 rounds correct), self-chained 0.724 — drift, not missing memory, dominates the gap |
-| kd_ce_v2 (40 ep full-FT) | ⏳ waits 11GB window | paraphrases + long windows on full-FT |
+| kd_lora_ce_hi_v2 | ✅ | CER 0.600, 41% exact — matches original champion at 1/4 memory (forget +1.06 at hi lr) |
+| recite_long (hi_v2) | ✅ | whole poem: anchored 0.396, self-chained 0.724 |
+| **kd_ce_v2 (40 ep full-FT)** | ✅ | **FINAL CHAMPION: CER 0.448, 52.9% exact, forget +0.44; whole-poem anchored chain CER 0.152** |
+| kd_ce_warm (bug-vs-truth probe) | ✅ | NO warm-start advantage (0.768 vs 0.80 @ep5) — layerwise deltas inert for recitation; code exonerated by positive controls |
 
 ## Wave F — compaction axis (⏳ queued, last)
 
