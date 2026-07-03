@@ -24,8 +24,15 @@ EXAMPLES = "data/poem/examples.jsonl"
 
 
 def _cache_dir():
-    dirs = sorted(Path(".").glob(CACHE_GLOB))
-    return dirs[-1] if dirs else None
+    # resolve via config (same as production) — a glob can pick up caches of
+    # OTHER datasets in the same mode (e.g. the v2 examples cache)
+    import sys
+    sys.path.insert(0, "src")
+    from selfupdate.config import load_config
+    from selfupdate.teacher.cache import resolve_cache_dir
+
+    root, _ = resolve_cache_dir(load_config("configs/base.yaml"))
+    return root if root.exists() else None
 
 
 pytestmark = pytest.mark.skipif(_cache_dir() is None, reason="no built cache")
