@@ -26,6 +26,10 @@ Seed 17 used a 4,000-step budget with batch size 128 on an RTX 3060. At context 
 
 The context-eight control (width 128, two layers) reached the theoretical minimum of three errors. Its measured perplexity was 1.001413, lower than that of the successful width-48 model. Full greedy replay and maximum token loss expose the ambiguities that an average can hide.
 
+With a 10,000-step budget, width 24 and two layers reached the same storage criterion at step 5,250. This model has 40,200 parameters, perplexity 1.001771, and maximum token loss 0.009296 nats. Its saved weights independently replayed the full chapter on CPU. With the same budget, width 24 and one layer still made four errors.
+
+A separate width-96, one-layer trial with a stricter 0.0001-nat limit had zero teacher-forced errors, perplexity 1.0000447, and maximum token loss 0.0002064 nats at step 10,000. It ended above the stricter limit.
+
 ## Run from the Selfupdate root
 
 Use the Selfupdate Python environment with `torch>=2.10` and `tokenizers` (included with Transformers). Plotting uses `matplotlib`.
