@@ -393,3 +393,9 @@ The first matched slice verified full BOS-to-EOS recall at context nine, width 4
 Refinement at context nine reached the same storage criterion with width 24 and two layers (40,200 parameters, perplexity 1.001771). The saved model replayed the full chapter on CPU. A separate stricter trial reached perplexity 1.0000447 with width 96 and one layer, with maximum token loss of 0.0002064 nats against its 0.0001-nat limit.
 
 The matched 4,000-step sweep also passed at width 48 for contexts 9, 18, 36, and 72 with one or two layers. Width two and one layer missed at least 3,457 targets in the GPU trials. The 256-token vocabulary change remains conditional on a successful width-two, one-layer trial.
+
+### Longer budgets (2026-12-02)
+
+The 30,000-step wave reduced the smallest verified model to width 20, two layers, and 31,580 parameters at context nine. It passed at step 10,500 with perplexity 1.000737691. Width 24 and one layer reached perplexity 1.000438754 with one token error. The extended width-two run still missed 3,457 targets.
+
+The detached overnight queue is scheduled through 08:00 CET, after the 30,000-step wave. It includes a 60,000-step one-layer retry, second-seed verification, smaller widths, 96- and 128-layer probes, and a 0.00001-nat confidence target. Reports refresh in `lain/runs/chapter2-overnight-frontier/`.

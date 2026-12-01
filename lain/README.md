@@ -38,6 +38,12 @@ At width two and one layer, the 4,000-step GPU runs missed at least 3,457 of 3,6
 
 A fixed 256-entry UTF-8 byte vocabulary can reserve `0xFE` and `0xFF` for the two document markers. The same chapter would have 12,760 byte tokens and an exact minimum context of 30 bytes. Brute-force suffix counts give one unavoidable error at context 29 and zero at 30.
 
+## Longer-budget results
+
+At context nine, width 20 and two layers passed at step 10,500 of a 30,000-step run. It used 31,580 parameters, reached perplexity 1.000737691, and had maximum token loss 0.008991 nats. Width 24 and one layer reached lower perplexity, 1.000438754, but still missed one token at step 30,000. The overnight queue tests the one-layer shape at longer budgets and a second seed. It also includes a confidence run targeting maximum token loss of 0.00001 nats. The reports record `perplexity_minus_one` directly.
+
+Extending the width-two, one-layer CPU run to 30,000 steps still left 3,457 errors at its best checkpoint, so the active corpus continues to use Qwen3.
+
 ## Run from the Selfupdate root
 
 Use the Selfupdate Python environment with `torch>=2.10` and `tokenizers` (included with Transformers). Plotting uses `matplotlib`.
