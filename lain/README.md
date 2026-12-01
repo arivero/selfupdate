@@ -24,11 +24,19 @@ All metrics are measured on the entire training document. A successful shape est
 
 Seed 17 used a 4,000-step budget with batch size 128 on an RTX 3060. At context nine, a width-48, one-layer GPT with 80,208 trainable parameters reproduced all 3,697 targets by greedy decoding at step 3,000. Its perplexity was 1.001899 and its maximum token loss was 0.009320 nats. Width 32 with one layer reached zero teacher-forced errors, with a maximum token loss of 0.073761 nats at step 4,000.
 
+Under that same budget, width 48 was the smallest sampled width to pass at contexts 9, 18, 36, and 72, both with one layer and with two. Width 32 reached zero teacher-forced errors in all eight of those trials. The worst token loss across a chapter remained above 0.01 nats in each width-32 trial.
+
 The context-eight control (width 128, two layers) reached the theoretical minimum of three errors. Its measured perplexity was 1.001413, lower than that of the successful width-48 model. Full greedy replay and maximum token loss expose the ambiguities that an average can hide.
 
 With a 10,000-step budget, width 24 and two layers reached the same storage criterion at step 5,250. This model has 40,200 parameters, perplexity 1.001771, and maximum token loss 0.009296 nats. Its saved weights independently replayed the full chapter on CPU. With the same budget, width 24 and one layer still made four errors.
 
 A separate width-96, one-layer trial with a stricter 0.0001-nat limit had zero teacher-forced errors, perplexity 1.0000447, and maximum token loss 0.0002064 nats at step 10,000. It ended above the stricter limit.
+
+## Width-two probe
+
+At width two and one layer, the 4,000-step GPU runs missed at least 3,457 of 3,697 targets across contexts 9, 18, 36, and 72. The full-precision CPU run at context nine missed at least 3,460. The planned 256-token vocabulary change is conditional on successful recall at this shape, so the active sweep uses the Qwen3 vocabulary.
+
+A fixed 256-entry UTF-8 byte vocabulary can reserve `0xFE` and `0xFF` for the two document markers. The same chapter would have 12,760 byte tokens and an exact minimum context of 30 bytes. Brute-force suffix counts give one unavoidable error at context 29 and zero at 30.
 
 ## Run from the Selfupdate root
 
@@ -37,7 +45,8 @@ Use the Selfupdate Python environment with `torch>=2.10` and `tokenizers` (inclu
 ```bash
 python -m lain.corpus
 export PYTORCH_ALLOC_CONF=expandable_segments:True
-python -m lain.sweep --contexts 9 --widths 64,128 --layers 1,2 --save-weights
+python -m lain.sweep --contexts 9 --widths 48 --layers 1 --eval-every 250 --save-weights
+python -m lain.sweep --contexts 9 --widths 24 --layers 2 --steps 10000 --eval-every 250 --save-weights
 python -m lain.report --plot
 ```
 

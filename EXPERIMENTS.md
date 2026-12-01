@@ -388,6 +388,8 @@ streamed pinned paging (2026-07-10) cut step overhead 2.65x at 0.6B.
 
 The independent [Lain experiment](lain/README.md) calibrates scratch GPTs by context length, hidden width, and depth. The verse-preserving Part I, chapter II corpus has 3,696 Qwen3 tokens. Nine tokens are necessary and sufficient for an unambiguous successor at every position. The eight-token control reached the predicted minimum of three errors.
 
-The first matched slice verified full BOS-to-EOS recall at context nine, width 48, and one Transformer layer (80,208 parameters, perplexity 1.001899). The broader width/depth sweep and confidence refinement are running. Local results and plots refresh under `lain/runs/`.
+The first matched slice verified full BOS-to-EOS recall at context nine, width 48, and one Transformer layer (80,208 parameters, perplexity 1.001899). The broader sweep is running through depth 128. Local results and plots refresh under `lain/runs/`.
 
 Refinement at context nine reached the same storage criterion with width 24 and two layers (40,200 parameters, perplexity 1.001771). The saved model replayed the full chapter on CPU. A separate stricter trial reached perplexity 1.0000447 with width 96 and one layer, with maximum token loss of 0.0002064 nats against its 0.0001-nat limit.
+
+The matched 4,000-step sweep also passed at width 48 for contexts 9, 18, 36, and 72 with one or two layers. Width two and one layer missed at least 3,457 targets in the GPU trials. The 256-token vocabulary change remains conditional on a successful width-two, one-layer trial.
