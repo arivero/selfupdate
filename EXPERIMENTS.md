@@ -383,3 +383,9 @@ is where TP's fat matmuls would amortize (the `scripts/parallel_bench.py`
 harness named here was never populated in this checkout — pre-existing
 dangling reference, noted 2026-07-23). offload_adam: full-FT 4B at 2.3 s/item;
 streamed pinned paging (2026-07-10) cut step overhead 2.65x at 0.6B.
+
+## Lain · chapter II storage capacity (2026-12-01)
+
+The independent [Lain experiment](lain/README.md) calibrates scratch GPTs by context length, hidden width, and depth. The verse-preserving Part I, chapter II corpus has 3,696 Qwen3 tokens. Nine tokens are necessary and sufficient for an unambiguous successor at every position. The eight-token control reached the predicted minimum of three errors.
+
+The first matched slice verified full BOS-to-EOS recall at context nine, width 48, and one Transformer layer (80,208 parameters, perplexity 1.001899). The broader width/depth sweep and confidence refinement are running. Local results and plots refresh under `lain/runs/`.
