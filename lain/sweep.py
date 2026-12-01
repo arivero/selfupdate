@@ -16,6 +16,9 @@ from .corpus import BOS, CORPUS, ROOT, sha256, write_json
 from .gpt import GPT, prediction_metrics, window_dataset
 
 PROTOCOL = 2
+GRID_CONTEXTS = (16, 32, 64)
+GRID_WIDTHS = (12, 16, 20, 24, 32, 48, 64, 96, 128, 192, 256)
+GRID_DEPTHS = (1, 2, 4, 8, 16, 32, 64, 96, 128)
 
 
 @torch.inference_mode()
@@ -151,6 +154,7 @@ def main():
     parser.add_argument("--precision", choices=("fp32", "bf16"))
     parser.add_argument("--train-ambiguous", action="store_true", help="Train below the context bound as a control")
     parser.add_argument("--save-weights", action="store_true", help="Save model weights for successful runs")
+    parser.add_argument("--plan-only", action="store_true", help="Record the selected grid without training")
     args = parser.parse_args()
     if min(args.steps, args.batch_size, args.eval_every) < 1:
         parser.error("Steps, batch size and eval interval must be positive")
@@ -167,9 +171,13 @@ def main():
     minimum = corpus["min_context"]
     bounds = {row["context"]: row for row in corpus["bounds"]}
     grid = args.profile == "grid"
-    contexts = args.contexts or ([minimum, 2 * minimum, 4 * minimum, 8 * minimum] if grid else [minimum, 2 * minimum])
-    widths = args.widths or ([16, 32, 48, 64, 96, 128, 192, 256] if grid else [32, 64, 128])
-    depths = args.layers or ([1, 2, 4, 8, 16, 32, 64, 96, 128] if grid else [1, 4, 16])
+    contexts = args.contexts or (GRID_CONTEXTS if grid else [minimum, 2 * minimum])
+    widths = args.widths or (GRID_WIDTHS if grid else [32, 64, 128])
+    depths = args.layers or (GRID_DEPTHS if grid else [1, 4, 16])
+    if grid:
+        # Sample all context slices at high depth before sweeping narrow and wide variants.
+        widths = sorted(widths, key=lambda width: (abs(width - 64), width))
+        depths = sorted(depths, reverse=True)
     if any(width % max(1, width // 32) for width in widths):
         parser.error("Each width must be divisible by max(1, width // 32) attention heads")
     if args.precision is None:
@@ -177,6 +185,7 @@ def main():
     recipe = {key: getattr(args, key) for key in ("steps", "batch_size", "eval_every", "lr", "epsilon", "device", "precision")}
     recipe["torch"] = str(torch.__version__)
     recipe["hardware"] = torch.cuda.get_device_name(torch.device(args.device)) if torch.device(args.device).type == "cuda" else "cpu"
+    corpus_digest = sha256(corpus_bytes)
     args.output.mkdir(parents=True, exist_ok=True)
     failures = 0
     with (args.output / ".lock").open("a") as lock:
@@ -184,11 +193,12 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error(f"A sweep is already running in {args.output}")
+        plan = []
         for width, layers, context, seed in itertools.product(widths, depths, contexts, args.seeds):
             bound = bounds.get(context, {}).get("min_errors", 0)
             spec = {
                 "protocol": PROTOCOL,
-                "corpus_sha256": sha256(corpus_bytes),
+                "corpus_sha256": corpus_digest,
                 "vocab_size": vocab_size,
                 "min_context": minimum,
                 "shape": {"context": context, "width": width, "layers": layers},
@@ -199,12 +209,18 @@ def main():
             }
             suffix = sha256(json.dumps(spec, sort_keys=True).encode())[:12]
             run = args.output / f"c{context}-w{width}-l{layers}-s{seed}-{suffix}"
+            config_path = run / "config.json"
+            if not config_path.exists():
+                write_json(config_path, spec)
+            plan.append((run, spec, bound))
+        if args.plan_only:
+            print(f"Recorded {len(plan)} trials in {args.output}")
+            return
+        for run, spec, bound in plan:
             result_path = run / "result.json"
             if result_path.exists():
                 continue
-            if run.exists():
-                (run / "error.json").unlink(missing_ok=True)
-            write_json(run / "config.json", spec)
+            (run / "error.json").unlink(missing_ok=True)
             if bound and not args.train_ambiguous:
                 result = {"status": "context_impossible", "min_possible_errors": bound}
             else:

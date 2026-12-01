@@ -44,6 +44,8 @@ At context nine, width 20 and two layers passed at step 10,500 of a 30,000-step 
 
 Extending the width-two, one-layer CPU run to 30,000 steps still left 3,457 errors at its best checkpoint, so the active corpus continues to use Qwen3.
 
+At a 60,000-step budget, width 24 and one layer at context nine passed at step 47,750. It used 33,192 parameters, with perplexity 1.000066404 and maximum token loss 0.008477 nats. A separate width-96, one-layer run passed the 0.0001-nat limit at step 11,250, with perplexity 1.000021626.
+
 ## Run from the Selfupdate root
 
 Use the Selfupdate Python environment with `torch>=2.10` and `tokenizers` (included with Transformers). Plotting uses `matplotlib`.
@@ -56,11 +58,15 @@ python -m lain.sweep --contexts 9 --widths 24 --layers 2 --steps 10000 --eval-ev
 python -m lain.report --plot
 ```
 
-The full grid profile uses contexts 9, 18, 36, and 72 for this corpus. Its depths are 1, 2, 4, 8, 16, 32, 64, 96, and 128. Use `--widths`, `--layers`, `--contexts`, and `--seeds` to refine the grid. A measured run below the context bound requires `--train-ambiguous`. By default, the sweep records such a shape as impossible without training it.
+The full grid profile crosses contexts **16, 32, and 64** with 11 widths from 12 to 256 and nine depths from 1 to 128. That gives 297 trials per seed. The grid starts at width 64 and depth 128, cycling through all three contexts at each depth. The nine-token minimum is a reference run available with `--contexts 9`. Use `--widths`, `--layers`, `--contexts`, and `--seeds` to refine the grid. A measured run below the context bound requires `--train-ambiguous`. By default, the sweep records such a shape as impossible without training it.
 
 ```bash
-nohup setsid python -u -m lain.sweep --profile grid \
+python -m lain.sweep --profile grid --eval-every 250 --save-weights \
+  --output lain/runs/chapter2-shape --plan-only
+nohup setsid python -u -m lain.sweep --profile grid --eval-every 250 --save-weights \
+  --output lain/runs/chapter2-shape \
   > lain/runs/pipeline_grid.log 2>&1 < /dev/null &
+python -m lain.report lain/runs/chapter2-shape --output lain/runs/chapter2-shape-frontier --plot
 ```
 
-The sweep skips completed configurations on restart. Interrupted trials restart from their seed. `--save-weights` saves weights for successful trials. Run artifacts are under `lain/runs/`. Per-run metadata records the corpus hash, Torch version, precision, hardware, seed, and recipe. Pass one or more sweep directories to `lain.report` to produce the frontier and CSV tables, grouped by corpus and training recipe.
+The sweep records every selected configuration at launch and skips completed configurations on restart with the same recipe. Interrupted trials restart from their seed. `--save-weights` saves weights for successful trials. Run artifacts are under `lain/runs/`. Per-run metadata records the corpus hash, Torch version, precision, hardware, seed, and recipe. Pass one or more sweep directories to `lain.report` to produce coverage, frontier plots, and CSV tables grouped by corpus and training recipe. The plots include points awaiting results, even at depths where training has yet to complete.

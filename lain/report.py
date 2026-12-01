@@ -11,6 +11,7 @@ from .corpus import ROOT
 
 AXES = ("context", "layers", "width")
 METRICS = ("step", "errors", "mean_nll", "perplexity", "perplexity_minus_one", "max_nll", "min_margin")
+RESULT_PRIORITY = {"pending": 0, "run_failed": 1, "budget_exhausted": 2, "context_impossible": 2, "stored": 3}
 
 
 def shape(row):
@@ -27,12 +28,16 @@ def load_groups(inputs):
     groups = defaultdict(dict)
     for directory in inputs:
         for run in sorted(directory.iterdir()):
-            record = run / "result.json"
-            if not record.is_file():
-                record = run / "error.json"
-            if not record.is_file():
+            if not run.is_dir():
                 continue
-            payload = json.loads(record.read_text(encoding="utf-8"))
+            for filename in ("result.json", "error.json", "config.json"):
+                try:
+                    payload = json.loads((run / filename).read_text(encoding="utf-8"))
+                except FileNotFoundError:
+                    continue
+                break
+            else:
+                continue
             recipe = json.dumps(payload["recipe"], sort_keys=True)
             group = (payload["corpus_sha256"], payload["protocol"], recipe)
             row = {
@@ -40,11 +45,11 @@ def load_groups(inputs):
                 **{key: payload.get(key) for key in ("seed", "params", "status", "min_possible_errors", "error")},
                 **{key: payload.get("best", {}).get(key) for key in METRICS},
             }
-            row["status"] = row["status"] or "run_failed"
+            row["status"] = row["status"] or ("run_failed" if filename == "error.json" else "pending")
             # Saving weights does not change the training recipe or add a replicate.
             key = (*shape(row), row["seed"], payload.get("train_ambiguous", False))
             previous = groups[group].get(key)
-            if previous is None or previous["status"] != "stored":
+            if previous is None or RESULT_PRIORITY[row["status"]] > RESULT_PRIORITY[previous["status"]]:
                 groups[group][key] = row
     return groups
 
@@ -77,6 +82,7 @@ def plot(points, path):
         "Budget exhausted": ("x", "#ab434b"),
         "Context impossible": ("_", "#747478"),
         "Run failed": ("+", "#7959a2"),
+        "Awaiting result": (".", "#b0b0b5"),
     }
     for context, panel in zip(contexts, panels.flat):
         for (c, depth, width), trials in points.items():
@@ -91,8 +97,10 @@ def plot(points, path):
                 label = "Budget exhausted"
             elif "context_impossible" in statuses:
                 label = "Context impossible"
-            else:
+            elif "run_failed" in statuses:
                 label = "Run failed"
+            else:
+                label = "Awaiting result"
             marker, color = styles[label]
             panel.scatter(layers.index(depth), widths.index(width), marker=marker, c=color, s=70)
         panel.set_title(f"Context = {context}")
@@ -118,13 +126,14 @@ def main():
     args = parser.parse_args()
     groups = load_groups(args.inputs)
     if not groups:
-        parser.error("No completed runs found")
+        parser.error("No trials found")
     args.output.mkdir(parents=True, exist_ok=True)
     report = ["# Measured storage frontier", "", "Each row gives the narrowest sampled width that passed for at least one seed."]
     for i, ((digest, protocol, recipe_text), trials) in enumerate(sorted(groups.items()), 1):
         rows = sorted(trials.values(), key=lambda row: (*shape(row), row["seed"]))
         points, slices = summarize(rows)
         recipe = json.loads(recipe_text)
+        pending = sum(row["status"] == "pending" for row in rows)
         csv_name = f"runs-{i}.csv"
         with (args.output / csv_name).open("w", encoding="utf-8", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
@@ -135,20 +144,22 @@ def main():
             f"Corpus `{digest[:12]}`, protocol {protocol}, {recipe['steps']} steps, "
             f"batch {recipe['batch_size']}, LR {recipe['lr']:g}, {recipe['precision']}, "
             f"maximum NLL ≤ {recipe['epsilon']:g}. [All runs]({csv_name})",
+            "", f"{len(rows) - pending} of {len(rows)} trials have results. {pending} await results.",
         ]
         if args.plot:
             plot_name = f"slices-{i}.png"
             plot(points, args.output / plot_name)
             report += ["", f"![Width and depth slices]({plot_name})"]
-        report += ["", "| Context | Layers | Width | Parameters | Passing / observed trials |",
+        report += ["", "| Context | Layers | Width | Parameters | Passing / completed trials |",
                    "| ---: | ---: | ---: | ---: | ---: |"]
         for (c, depth), shapes in itertools.groupby(sorted(points), key=lambda point: point[:2]):
             if (c, depth) not in slices:
-                attempted = sum(len(points[point]) for point in shapes)
-                report.append(f"| {c} | {depth} | — | — | 0 / {attempted} trials |")
+                attempted = sum(row["status"] != "pending" for point in shapes for row in points[point])
+                count = f"0 / {attempted}" if attempted else "Awaiting results"
+                report.append(f"| {c} | {depth} | — | — | {count} |")
                 continue
             width = min(slices[c, depth])
-            attempted = points[c, depth, width]
+            attempted = [row for row in points[c, depth, width] if row["status"] != "pending"]
             passes = [row for row in attempted if row["status"] == "stored"]
             report.append(f"| {c} | {depth} | {width} | {passes[0]['params']:,} | {len(passes)} / {len(attempted)} |")
         frontier = pareto({(c, depth, width) for (c, depth), widths in slices.items() for width in widths})
