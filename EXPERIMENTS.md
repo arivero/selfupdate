@@ -417,3 +417,9 @@ The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid ti
 The noon report records the change since the morning snapshot, the smallest passing models, and the width-64 results through 128 layers. [Progress report](lain/notes/chapter2-noon-progress.md) · [PDF](lain/notes/chapter2-noon-progress.pdf)
 
 The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid time with hourly monitoring. Both record metrics and results with checkpoint writes disabled.
+
+### Chapter II contour report (2026-12-02)
+
+The 17:00 report plots hidden width against depth for each of the three contexts. It identifies the observed passing frontiers and the registered points still awaiting results. [Contour report](lain/notes/chapter2-evening-contours.md) · [PDF](lain/notes/chapter2-evening-contours.pdf)
+
+The report uses the outcomes available after the 16:00 Madrid time cutoff.
