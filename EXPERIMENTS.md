@@ -411,3 +411,9 @@ The context-nine one-layer retry passed at width 24 with 33,192 parameters and p
 The morning snapshot records the exact context bound, measured width and depth slices, and an intervention that withholds the older prefix. [Research note](lain/notes/chapter2-first-results.md) · [PDF](lain/notes/chapter2-first-results.pdf)
 
 The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid time with hourly monitoring. Both record metrics and results with checkpoint writes disabled.
+
+### Chapter II noon progress report (2026-12-02)
+
+The noon report records the change since the morning snapshot, the smallest passing models, and the width-64 results through 128 layers. [Progress report](lain/notes/chapter2-noon-progress.md) · [PDF](lain/notes/chapter2-noon-progress.pdf)
+
+The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid time with hourly monitoring. Both record metrics and results with checkpoint writes disabled.
