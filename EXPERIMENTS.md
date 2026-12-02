@@ -433,3 +433,11 @@ The 17:00 report includes one hidden-width by depth plot per context. The 4,000-
 - Use seed 17, batch size 128, a cap of 12,000 steps, and the same exact greedy-replay and maximum token loss criterion. Use peak learning rate 0.003 through depth 32 and 0.0015 at depths 64, 96, and 128, where the previous deep sweep used that rate. After context 16, run separate ladders for contexts 32 and 64, then test passing widths with seed 41. The remaining width-256 trials in the 4,000-step grid come after the refinement runs.
 
 The GPU runs one trial at a time through 18:13:55 Madrid time on December 3. Checkpoint writes are disabled. Hourly summaries are in `lain/runs/chapter2-refinement-hourly.md`, and `lain/runs/chapter2-depth-refinement/ladder.jsonl` records each depth's tested widths and the width carried forward.
+
+### Longer runs in the depth refinement (2026-12-02)
+
+At context 16, the smallest sampled passes in the 12,000-step brackets were width 16 at four and eight layers, width 14 at 16 and 32 layers, and width 18 at 64 layers. The width-16, 64-layer trial had zero token errors but a worst-token loss of 0.012380 nats. At 96 layers, width 18 passed at step 10,000. These near-cap outcomes motivated a longer step budget for narrowing the deeper models.
+
+After the in-flight context-16, 96-layer, width-16 trial finishes, new searches at depths eight and above use 24,000 steps. The resumed ladder starts at depth 96 with the width-18 anchor from depth 64. Completed 12,000-step brackets remain in the record and supply the carry-forward starting widths. The first four-layer brackets at contexts 32 and 64 still use 12,000 steps. Each seed-41 replicate uses the same step cap and learning rate as its seed-17 passing bracket.
+
+The 24,000-step recipe starts from the same seed and spreads cosine decay over the longer schedule. The old and new results therefore track distinct recipes. The threshold stays at zero token errors, exact greedy replay, and maximum token NLL at most 0.01 nats. The original 18:13:55 Madrid cutoff on December 3 still governs the queue.
