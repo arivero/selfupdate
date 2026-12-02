@@ -423,3 +423,13 @@ The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid ti
 The 17:00 report plots hidden width against depth for each of the three contexts. It identifies the observed passing frontiers and the registered points still awaiting results. [Contour report](lain/notes/chapter2-evening-contours.md) · [PDF](lain/notes/chapter2-evening-contours.pdf)
 
 The report uses the outcomes available after the 16:00 Madrid time cutoff.
+
+### Carry-forward depth refinement (2026-12-02 and 2026-12-03)
+
+The 17:00 report includes one hidden-width by depth plot per context. The 4,000-step grid ended with 270 of 297 results and 47 passes. The two 12,000-step recipes returned all 45 results and 40 passes. Width 20 with two layers passed at all three contexts. The first new refinement trial at context 16, width 20, and four layers passed at step 5,500. [17:00 report](lain/notes/chapter2-evening-contours.md)
+
+- Begin at context 16 with the measured two-layer width of 20. At each depth in 4, 8, 16, 32, 64, 96, and 128, try the smallest passing width from the preceding depth first. Probe narrower widths after a pass and look for a wider passing point after a miss. Carry the smallest observed passing width into the next depth. If the slice yields no passing point, carry the previous passing width forward as the next starting point.
+- At each depth, bracket the observed boundary using measured outcomes at admissible even widths. Width must divide evenly across the GPT's attention heads. A budget-exhausted trial remains tied to its recipe and seed. The unmeasured shapes between observations remain open.
+- Use seed 17, batch size 128, a cap of 12,000 steps, and the same exact greedy-replay and maximum token loss criterion. Use peak learning rate 0.003 through depth 32 and 0.0015 at depths 64, 96, and 128, where the previous deep sweep used that rate. After context 16, run separate ladders for contexts 32 and 64, then test passing widths with seed 41. The remaining width-256 trials in the 4,000-step grid come after the refinement runs.
+
+The GPU runs one trial at a time through 18:13:55 Madrid time on December 3. Checkpoint writes are disabled. Hourly summaries are in `lain/runs/chapter2-refinement-hourly.md`, and `lain/runs/chapter2-depth-refinement/ladder.jsonl` records each depth's tested widths and the width carried forward.
