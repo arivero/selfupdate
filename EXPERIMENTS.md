@@ -405,3 +405,9 @@ The detached overnight queue is scheduled through 08:00 CET, after the 30,000-st
 The full grid crosses contexts 16, 32, and 64 with widths 12, 16, 20, 24, 32, 48, 64, 96, 128, 192, and 256 and depths 1, 2, 4, 8, 16, 32, 64, 96, and 128. The 297-trial plan begins with width 64 and depth 128 at all three contexts. It has priority over the narrower context-nine refinements. The detached run uses the 4,000-step matched budget and the 08:00 CET cutoff. The coverage and measured frontier refresh under `lain/runs/chapter2-shape-frontier/`.
 
 The context-nine one-layer retry passed at width 24 with 33,192 parameters and perplexity 1.000066404. A 30,000-step width-16, two-layer run is the smallest positive point by parameter count so far, at 23,728 parameters and perplexity 1.001045490. The width-96, one-layer confidence run passed the 0.0001-nat cap with perplexity 1.000021626.
+
+### First Chapter II research note (2026-12-02)
+
+The morning snapshot records the exact context bound, measured width and depth slices, and an intervention that withholds the older prefix. [Research note](lain/notes/chapter2-first-results.md) · [PDF](lain/notes/chapter2-first-results.pdf)
+
+The exact grid and a parallel 12,000-step sweep continue through 16:00 Madrid time with hourly monitoring. Both record metrics and results with checkpoint writes disabled.
