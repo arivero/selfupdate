@@ -449,3 +449,11 @@ The carry-forward refinement returned 84 outcomes and 54 passes. All 21 depth br
 At the 13:05 Madrid snapshot, the 4,000-step grid had 293 of 297 results and 55 passes. The width-256 trials remain first in the running queue. After that queue exits, the GPU turns to parameter counts below the existing minimum of 23,728, starting with context 9. The first three trials use width 14 at two layers, width 12 at four layers, and width 10 at eight layers. Each has between 20,090 and 20,830 parameters. Subsequent trials probe smaller widths and check selected shapes at contexts 16, 32, and 64.
 
 The new trials use a 60,000-step cap, peak learning rate 0.003, batch size 128, and the same exact replay criterion. The smallest passing shape below the current minimum gets a second seed if time permits. The 60,000-step schedule is a distinct training recipe. The run retains metrics and outcome records with checkpoint writes disabled. The original cutoff remains 18:13:55 Madrid time on December 3. Hourly updates track the wide grid and this search in `lain/runs/chapter2-hourly-report.md`.
+
+### Final Chapter II results (2026-12-04 snapshot)
+
+The 10:00 Madrid snapshot records 566 outcomes and 212 verified passes. The smallest observed pass has 16,100 parameters at context 32, width 10, and four layers. Seed 17 passed at step 113,000. Seed 41 reached zero token errors but stopped above the maximum-loss cap. The smallest verified two-seed shape has 16,728 parameters at context 16, width 12, and two layers.
+
+The context-64 probe first replayed the full chapter exactly at step 165,000. At step 240,000 the full-context error count was zero, and suffix-nine and swapped-prefix errors were 3,379 and 3,171 out of 3,634 positions. These interventions showed no sustained late improvement. The planned width-2, 96-layer diagnostic had no recorded outcome by the cutoff.
+
+[Final report](lain/notes/chapter2-final-report.md) · [PDF](lain/notes/chapter2-final-report.pdf) · [Outcome table](lain/notes/chapter2-final-results.csv) · [Prefix trajectory](lain/notes/chapter2-final-prefix-metrics.csv)
