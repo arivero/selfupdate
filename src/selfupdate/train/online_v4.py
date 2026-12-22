@@ -1234,6 +1234,10 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
             "pipeline-v4 with LoRA needs the runtime's peft_model handle to "
             "compute adapters-off teacher projections")
     adapters_off = peft_model.disable_adapter if peft_model is not None else None
+    if cfg.train.v4_error_transport_items:
+        # Refuse an unsupported model at launch, before any training.
+        from ..eval.error_transport_relay import refuse_unsupported
+        refuse_unsupported(cfg, stack)
 
     # MoE routing intervention (teacher_forced / router_aligned): the wrapped
     # routers record teacher top-k during the SAME adapters-off teacher forward that
@@ -2097,6 +2101,12 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
                         epoch=epoch + 1,
                         teacher_rows_by_cohort=teacher_eval_rows,
                         rotator=rotator)
+                    if cfg.train.v4_error_transport_items:
+                        from ..eval.error_transport_relay import (
+                            after_student_trajectory)
+                        after_student_trajectory(
+                            cfg, stack, ds, device, log, epoch + 1,
+                            adapters_off)
                 baseline = _epoch_end_telemetry(
                     cfg, stack, tok, log, epoch=epoch, baseline=baseline,
                     started_at=started_at,

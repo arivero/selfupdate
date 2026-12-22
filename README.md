@@ -109,6 +109,12 @@ Locality certification runs at training end and withholds checkpoint
 publication if gradients escape the owned block or touch the frozen
 vocabulary stack.
 
+`scripts/error_transport_report.py` replays a small item set from a saved
+checkpoint. It separates each block's local fit from the drift of its attention
+context and tabulates the first wrong token by task. The identity uses standard
+calculus; its application to frozen teacher K/V is new here and unreviewed. See
+[docs/training_pipeline_v4.md](docs/training_pipeline_v4.md#error-transport-diagnostic).
+
 Migration from removed evaluator entry points is documented in
 [`docs/v4_6_migration.md`](docs/v4_6_migration.md).
 

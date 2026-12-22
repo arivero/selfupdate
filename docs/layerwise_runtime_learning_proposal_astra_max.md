@@ -199,6 +199,56 @@ from that rehearsal. The query-blind condition is the memory test. A separate
 query-conditioned adaptation condition may see the evaluation question after
 it arrives, but must be labelled and charged for its extra work.
 
+### Later note: recall under key drift
+
+*Added in December 2026 for [issue #3](https://github.com/arivero/selfupdate/issues/3).
+Unreviewed, and separate from the signed proposal.*
+
+The memory above is a linear associative memory with a projected key. The
+[literature assessment](related_work_distillation_libraries.md#7-closed-form-factual-storage-and-measured-capacity)
+compares it with the closed-form gated MLP of Garcia et al. Two points bear on
+the experiments below.
+
+**Fit and recall are different criteria.** Each predictor row is one
+association. A memory of rank $r$ fits arbitrary targets exactly only for up to
+$r$ linearly independent keys. For $F\gt r$ random isotropic associations its
+best relative squared error is $1-r/F$ on average, while decoding margins can
+still be positive. With $r=32$, value width 512 and $F=128$ the error is 0.75
+and all 128 associations decode; at $F=2048$ about one in five does. Keys and
+teacher increments from a language model are correlated, so real figures will be
+less favourable. Comparison C should therefore report decoding margins next to
+the squared local loss. `scripts/check_associative_margin_cpu.py` reproduces
+the numbers.
+
+**Future check: margin under key drift.** Defined here and not yet run. It
+needs a saved checkpoint and existing validation items, trains nothing, and
+running it is a separate decision.
+
+1. **Keys.** At every block and answer-predictor row take the normalized MLP
+   input twice, with adapters on: $k$ from the teacher input and the training
+   context, $\tilde{k}$ from the realized student input and context. Both
+   inputs and both contexts are those of the
+   [error-transport diagnostic](training_pipeline_v4.md#error-transport-diagnostic).
+2. **Margin.** With $G$ and $U$ as in the assessment and $y$ the canonical next
+   token, $m(k)=\min_{v\ne y}G(k)\cdot(U_y-U_v)$ over the whole vocabulary.
+3. **Report.** Per block and per task: the number of rows with $m(k)\gt0$, the
+   fraction of them with $m(\tilde{k})\gt0$, and the relative drift between
+   $\tilde{k}$ and $k$. The margin certainly survives when $m(k)$ exceeds the
+   range over the vocabulary of $U(G(\tilde{k})-G(k))$. `decision_rows` returns
+   both margins and this condition.
+4. **Controls.** Epoch zero; a random change of the key with the same norm; the
+   key of another item; and the deployed margin of the greedy-prefix
+   certificate, which stays the reference for recall.
+5. **Reading.** A positive $m(k)$ that is lost at $\tilde{k}$ points to
+   addressing. A nonpositive $m(k)$ means that this MLP does not favour the
+   token even at its training key. Survival counts only where it exceeds epoch
+   zero and the wrong-key control.
+
+At the last block the margin against one competitor is one additive term of the
+deployed margin, up to a positive scale. At interior blocks later blocks
+transform it, so the statistic describes a block and does not establish recall.
+All blocks are reported alike.
+
 ## 5. Runtime state is part of the algorithm
 
 Use one owner for each layer's mutable write state, immutable versions for

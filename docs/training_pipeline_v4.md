@@ -226,6 +226,129 @@ inputs remain teacher hidden states. Despite its historical name,
   embed/norm/head. The dispatch refuses to publish a checkpoint when it
   fails.
 
+### Error-transport diagnostic
+
+An evaluation-only reading of the student-trajectory relay, run on demand or
+as an opt-in row of a training run. For
+each block it separates the local-fit residual from the residual caused by the
+change of attention context, and it carries both to the output logits. The
+algebra and the worked fixtures are in
+[`hidden_loss.md`](hidden_loss.md#error-transport-through-the-deployed-student).
+It is unreviewed and complements the per-epoch battery, which stays
+mandatory.
+
+**Aligned rows.** The rows are the query rows of `_V4Cohort`: every
+answer-predictor row (`answer_offset - 1` convention) and the last answer
+token. In the `flow` view the student row sits at the teacher position `p`. In
+the `removed` view, the natural deployment prompt, it sits at `p - gap`. Both
+rows must hold the same token; a mismatch is refused.
+
+**Boundaries.** Boundary 0 is the frozen embedding. Boundaries 1 to `n - 1`
+are raw block outputs. Boundary `n` is `BlockStack.loss_view`, post-final-norm,
+the coordinate consumed by the frozen head.
+
+| Quantity | Source |
+|---|---|
+| Teacher states | `_online_teacher_capture`: adapters off, passage visible, full sequence |
+| Training context | Adapters-off K/V of the teacher inputs with passage keys masked, as in local training. Under `student_refresh` the K/V are taken with adapters on. |
+| Student states | `_relay_segment` from the embedding, one block at a time: the function of the validation relay |
+| Student context | Adapters-on K/V of the realized student states, at the student's own positions |
+| Recurrent mixers | Input rows outside the query set, with passage rows zeroed. The query rows pass jointly. |
+
+Running both `--kv-source` settings splits the context residual once more. The
+`student_refresh` run keeps the part caused by the student's own states and
+positions; the difference between the two runs is the part caused by the
+adapted K/V projections. Local training gives the K/V adapters of attention
+blocks no gradient, so that part is zero for a v4.6 checkpoint trained from
+zero-initialized adapters. V6 checkpoints do adapt them. Recurrent blocks have
+no K/V, and both settings coincide there.
+
+**What each number is.**
+
+| Reported number | Status |
+|---|---|
+| Boundary residuals, both replay errors, margins, logit changes, KL, correct prefix | Measured, to the declared precision |
+| Range and squared-norm KL bounds, argmax condition, certified prefix | Certified bound |
+| Norm budget with secant gains | Bound for the measured rows only |
+| Lost margin split by block and source | Estimate. The error of the sum is measured and reported. |
+
+The declared precision is relative to the state norm: 1e-4 in `float32` and
+5e-2 in `bfloat16`, or `--tolerance`. Token ranges, masks, context sources,
+input hashes and the source commit are written with every report.
+
+**Command.** The report replays a small, evenly spaced item set from a saved
+PEFT checkpoint on one device:
+
+```bash
+$PY scripts/error_transport_report.py --model Qwen/Qwen3-0.6B \
+  --adapter runs/<run>/checkpoint --per-kind 8 --out runs/<run>/error_transport
+$PY scripts/error_transport_report.py --model Qwen/Qwen3-0.6B \
+  --epoch-zero --per-kind 8 --out runs/<run>/error_transport_e0
+$PY scripts/check_error_transport_cpu.py    # CPU self-check, tiny random models
+```
+
+It exits with 0 when complete, 1 when a numerical check fails and 2 when
+requested evidence is missing; the report is written in every case. Staged
+runs need the serving collation of `scripts/merge_v4_adapters.py` first. For a
+v6 checkpoint pass its recorded prompts with `--responses`. V6 trained on
+student inputs toward its own targets, so there the local residual is a
+diagnostic under v4.6 conventions and differs from the v6 objective.
+`--logits-only` gives the table alone, on several devices with `--device auto`,
+from the model's own final logits.
+
+**First wrong token.** Cloze and next-continuation items are tabulated
+separately. The teacher is the base model with the passage visible; the student
+sees the natural passage-removed prompt; both condition on the canonical
+target. An independent cached greedy decode checks the correct prefix.
+
+| Column | Meaning |
+|---|---|
+| items, evaluated, decoded, hidden states | Requested items and the evidence available for them |
+| certified prefix, correct prefix | Mean length certified by the margin inequality, and mean length actually emitted |
+| correct, uncertified | Correct decisions whose sufficient inequality fails |
+| teacher prefers another token | First wrong decision with a nonpositive teacher margin |
+| margin lost | First wrong decision where the teacher preferred the canonical token |
+| early stop | The wrong token is the stop token |
+| canonical logit, student-token logit | Change from teacher to student, after removing the vocabulary mean |
+| lost margin, from local fit, from context | Loss of the canonical token against the student's token, and its two sources |
+
+Items without a checkpoint, record, canonical target or recorded prompt stay in
+the table and are listed under missing evidence.
+
+**In a training run.** `train.v4_error_transport_items: N` logs one
+`error_transport_eval` row right after each `student_trajectory_eval` row. The
+row covers the first `N` training items (all of them if the set is smaller) in
+the `flow` view. The default is `0`, which is off.
+
+The relay runs after each epoch divisible by `v4_relay_every_cohorts` (the
+unit is epochs). A run with fewer epochs than that value logs no row.
+Validation refuses `N > 0` unless all of these hold:
+
+- one process with every block resident (`v4_stage: -1`,
+  `v4_stage_scoped: false`, `v4_weight_residency: resident`);
+- LoRA enabled;
+- `v4_relay_every_cohorts > 0`;
+- `v4_context_source: teacher_uncensored`;
+- `moe_mode: dense_or_black_box`.
+
+The trainer also refuses compressed attention and multi-stream boundaries at
+launch.
+
+The cost at each relay epoch is, per item, one extra teacher forward and one
+extra relay. Each block also runs twice more over the full sequence to record
+the two K/V contexts, and a few times on the query rows. The K/V of every block
+are held for one item at a time, on the training device. An error in the diagnostic, out of memory included, stops the
+run. The teacher side is recomputed from the live adapters-off model for every
+`v4_teacher_source`. In the CPU check on a tiny Qwen3 model
+(`check_error_transport_cpu.py --only trainer`), weights and logged losses are
+identical with the option on and off.
+
+**Scope.** One item at a time in one resident process. Compressed attention,
+multi-stream boundaries, staged or rotary processes and
+`v4_context_source: flow_censored_teacher` are refused.
+
+This checkout holds no checkpoint, so no trained-model value is reported here.
+
 ## Checkpoints
 
 Each stage saves an ordinary PEFT checkpoint plus `v4_stage_manifest.json`

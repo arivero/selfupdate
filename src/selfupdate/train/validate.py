@@ -129,6 +129,25 @@ def validate_knob_schedule(cfg) -> None:
         bad.append("invalid v4_weight_residency")
     if train.v4_relay_every_cohorts < 0:
         bad.append("v4_relay_every_cohorts must be non-negative")
+    if train.v4_error_transport_items < 0:
+        bad.append("v4_error_transport_items must be non-negative")
+    elif train.v4_error_transport_items:
+        if not train.v4_relay_every_cohorts:
+            bad.append("v4_error_transport_items follows the student-"
+                       "trajectory relay, which v4_relay_every_cohorts=0 disables")
+        if (train.v4_stage != -1 or train.v4_stage_scoped
+                or train.v4_weight_residency != "resident"):
+            bad.append("v4_error_transport_items requires every block "
+                       "resident in one process")
+        if not train.lora.enabled:
+            bad.append("v4_error_transport_items requires LoRA: the teacher "
+                       "is the model with adapters disabled")
+        if train.v4_context_source != "teacher_uncensored":
+            bad.append("v4_error_transport_items requires "
+                       "v4_context_source=teacher_uncensored")
+        if train.moe_mode != "dense_or_black_box":
+            bad.append("v4_error_transport_items requires "
+                       "moe_mode=dense_or_black_box")
     if train.v4_progress_every_s < 0:
         bad.append("v4_progress_every_s must be non-negative")
     if train.v4_weight_residency != "resident":

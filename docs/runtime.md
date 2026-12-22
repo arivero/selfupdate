@@ -24,6 +24,8 @@ Native stage-owned evaluation and cache provenance are documented in
 | `scripts/merge_v4_adapters.py` | optional transient serving collation of disjoint LoRA shards; never an evaluation or durable run artifact |
 | `scripts/compare_v4_shard_numerics.py` | compare single-process and independently sharded results |
 | `src/selfupdate/eval/distributed_pp.py` | synchronous live-owner standard, recall, a/b/a′ evaluation |
+| `src/selfupdate/eval/error_transport.py`, `error_transport_relay.py`, `first_wrong_token.py` | evaluation-only split of the relay error into local fit and context drift: on demand, or per relay epoch with `train.v4_error_transport_items` (default 0) |
+| `scripts/error_transport_report.py`, `check_error_transport_cpu.py` | replay of a saved checkpoint for that diagnostic, and its CPU self-check |
 
 Every Python entry point inserts this checkout's `src/` directory into
 `sys.path`. The shared node-local environment intentionally contains no

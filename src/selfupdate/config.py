@@ -338,6 +338,12 @@ class TrainConfig:
     # Positive means run the exact synchronized b trajectory at native battery
     # epoch boundaries.
     v4_relay_every_cohorts: int = 4
+    # Error-transport diagnostic on the first N training items, logged as one
+    # evaluation-only row right after each student-trajectory relay. It splits
+    # every boundary error into transported error, local fit and drift of the
+    # attention context (docs/training_pipeline_v4.md). 0 disables. Needs LoRA
+    # and every block resident in one process.
+    v4_error_transport_items: int = 0
     # Optional CPU-only progress heartbeat for long local walks.  It logs
     # completed block/cohort writes at this wall-clock interval without reading
     # a CUDA tensor or synchronizing the device; 0 keeps the normal quiet hot
