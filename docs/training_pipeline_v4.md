@@ -46,10 +46,57 @@ window is introduced.
   privileged key: the RAG passage AND the prompt text announcing it (both are
   inside `t_privileged`, see `masking.py`). Fill content is irrelevant
   because the fill is never attended. `mask.compaction: flow_mask` is the
-  method; `intact` is the diagnostic control.
+  method; `intact` is the diagnostic control; `remove` is the
+  [deployed student view](#deployed-student-view).
 - **Loss positions** (`v4_loss_positions`): `answer` (teacher-realized answer
-  tokens, default) or `aligned` (the whole cached span). `thinking_answer`
-  is reserved until per-record thinking spans exist.
+  tokens, default), `aligned` (the whole cached span) or `visible` (every row
+  the student sees). `thinking_answer` is reserved until per-record thinking
+  spans exist.
+
+## Deployed student view
+
+`mask.compaction: remove` with `v4_loss_positions: visible` trains each block
+on exactly the rows it will compute in deployment. The law is unchanged:
+block `L` still maps detached teacher `h[L-1]` to teacher `h[L]` with frozen
+adapters-off K/V, and layers stay independent. Two things differ.
+
+- **Rows and positions.** The teacher reads the ordinary prompt with the
+  passage. The student block receives the teacher's states for every token
+  except the passage, numbered from zero as in the passage-removed prompt, and
+  its K/V are projected at those positions. Sliding windows and recurrent
+  mixers therefore see deployed distances and no passage slots.
+- **Loss.** With `answer`, the rows before the answer supply K/V in training
+  from the teacher, which has read the passage, but in deployment from the
+  student, where nothing was trained to reproduce them; and the row that
+  predicts the first answer token is not trained at all. `aligned` still omits
+  the rows before the passage. `visible` trains every row whose K/V the answer
+  will read.
+
+The validation relay then runs the deployed forward, so
+`student_trajectory_eval.student_exact_seq_rate` is the fraction of answers
+that greedy decoding without the passage reproduces token for token. Under
+`flow_mask` the relay keeps the passage slots, and the same field is not a
+deployment score.
+
+`v4_log_loss_left: true` measures every block's local loss before the first
+update and logs the share still left, `local_loss_left` per block and
+`local_loss_left_mean` over blocks. The starting loss is the passage's whole
+effect on that block, so the share is what the student has not learned yet.
+
+First version: online teacher, every block resident in one process,
+`moe_mode: dense_or_black_box`; no shared-KV or compressed-context layers and
+no error-transport row. `visible` may also be combined with `flow_mask`.
+Self-check: `scripts/check_v4_deployed_view_cpu.py`.
+First experiment, written as a prompt for an agent:
+[deployed_view_experiment_prompt.md](deployed_view_experiment_prompt.md).
+
+Evidence so far is from small models only (4- and 8-layer Qwen3-style, 48
+invented facts, Adam, December 2026). Exact recall without the passage was
+90-100% with both options and 94-100% for an end-to-end control; with only one
+of the two options it was 0-10%. It stayed at zero until about 14% of the
+starting loss was left and passed 90% at about 5%. Use a loss that keeps the
+size of the state (`nmse`, `huber`): direction-only losses (`cosine`, `l2mse`)
+reached the same share left and recited 12-15%.
 
 ## Structural consequence: no sequential dependency at all
 
