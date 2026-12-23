@@ -63,8 +63,8 @@ assume that it will work.
 ## 3. Setup
 
 ```bash
-git log --oneline -3    # must list "Train v4.6 blocks on the rows the deployed
-                        # student computes"; if it does not, stop and ask
+ls scripts/check_v4_deployed_view_cpu.py   # must exist; if it does not, this
+                                           # checkout lacks the change: stop, ask
 git switch -c deployed-view-run
 scripts/venv_setup.sh && scripts/venv_check.sh
 export PY=/tmp/$USER/selfupdate-venv/bin/python
