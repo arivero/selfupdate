@@ -10,7 +10,10 @@ A focused executable check with no stored fingerprint, on tiny random models:
 * ``student``  the trainer's validation relay is the model's own forward on
                the prompt without the passage;
 * ``train``    the trainer runs, changes only its own block's adapters, and
-               logs the share of the starting local loss that is left.
+               logs the share of the starting local loss that is left;
+* ``solve``    ``solve_block_memory.py`` puts the deployed prompt on the
+               teacher's states in every block, leaves base weights alone, and
+               its saved adapter reloads to the same model.
 
 Run one group with ``--only NAME``.
 """
@@ -18,6 +21,7 @@ Run one group with ``--only NAME``.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import sys
 import tempfile
@@ -224,8 +228,67 @@ def check_train(folder: Path) -> None:
             setattr(online_v4, key, value)
 
 
+@torch.no_grad()
+def check_solve(folder: Path) -> None:
+    """40 deployed tokens against 64 MLP features: every equation is exact."""
+    from peft import PeftModel
+
+    from solve_block_memory import save, solve_memory
+
+    draw = torch.Generator().manual_seed(3)
+    seen = [0, 1, *range(6, 14)]                    # rows 2 to 5: the passage
+    items = [(torch.randint(3, 64, (14,), generator=draw).tolist(), seen)
+             for _ in range(4)]
+    windows = torch.randint(3, 64, (2, 8), generator=draw)
+    for name, model in tiny_models():
+        if name not in FAMILIES:
+            continue
+        model.eval()
+        stack = BlockStack(model)
+        if name.startswith("gemma4"):
+            try:
+                solve_memory(stack, items, windows)
+            except NotImplementedError:
+                print(f"PASS solve: {name}: refused, as documented")
+                continue
+            raise AssertionError(f"{name} should have been refused")
+        untouched = copy.deepcopy(model)
+        deltas, _report = solve_memory(
+            stack, items, windows, rank=32, protect_weight=0.0, strength=1e-12)
+        worst = 0.0
+        for ids, rows in items:
+            want = untouched.model(
+                input_ids=torch.tensor([ids]), output_hidden_states=True,
+                use_cache=False).hidden_states
+            deltas.on = True
+            got = model.model(
+                input_ids=torch.tensor([[ids[i] for i in rows]]),
+                output_hidden_states=True, use_cache=False).hidden_states
+            deltas.on = False
+            for layer in range(1, stack.n_layers + 1):
+                worst = max(worst, relative_gap(
+                    got[layer][0], want[layer][0, rows]))
+        assert worst < 1e-3, (name, worst)
+        for (key, new), old in zip(model.state_dict().items(),
+                                   untouched.state_dict().values()):
+            assert torch.equal(new, old), f"{name}: base weight {key} changed"
+        deltas.on = True
+        probe = torch.tensor([[items[0][0][i] for i in seen]])
+        solved = model(input_ids=probe).logits
+        deltas.remove()
+        target = folder / name.replace(" ", "_")
+        save(model, None, deltas, stack.blocks, target)
+        loaded = PeftModel.from_pretrained(untouched, target).eval()
+        reload_gap = relative_gap(loaded(input_ids=probe).logits, solved)
+        assert reload_gap < 1e-5, (name, reload_gap)
+        print(f"PASS solve: {name}: the prompt without the passage follows the "
+              f"teacher in every block (gap {worst:.0e}), base weights "
+              "untouched, saved adapter reloads")
+
+
 GROUPS = {"rows": check_rows, "teacher": check_teacher,
-          "student": check_student, "train": check_train}
+          "student": check_student, "train": check_train,
+          "solve": check_solve}
 
 
 def main() -> None:
