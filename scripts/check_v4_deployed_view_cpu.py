@@ -1,0 +1,243 @@
+#!/usr/bin/env python
+"""CPU self-check for the deployed student view (``mask.compaction: remove``).
+
+A focused executable check with no stored fingerprint, on tiny random models:
+
+* ``rows``     a cohort holds every token except the passage, numbered from
+               zero, and ``v4_loss_positions: visible`` trains all of them;
+* ``teacher``  each row's block input and target are the teacher's states for
+               that token in the ordinary prompt, passage included;
+* ``student``  the trainer's validation relay is the model's own forward on
+               the prompt without the passage;
+* ``train``    the trainer runs, changes only its own block's adapters, and
+               logs the share of the starting local loss that is left.
+
+Run one group with ``--only NAME``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import torch
+
+from check_error_transport_cpu import (adapted_model, tiny_models,
+                                       tiny_tokenizer, write_jsonl)
+from selfupdate.chatfmt import adapt_records
+from selfupdate.config import ExperimentConfig
+from selfupdate.data.dataset import DistillDataset
+from selfupdate.masking import AlignedPair, ContextMasker, SegmentedExample
+from selfupdate.teacher.cache import TeacherCache, TeacherCacheWriter
+from selfupdate.train import online_v4
+from selfupdate.train.blocks import BlockStack
+from selfupdate.train.lora import attach_lora
+from selfupdate.train.validate import validate_knob_schedule
+from selfupdate.utils.runlog import RunLog
+
+FAMILIES = ("qwen3", "qwen3_5 hybrid", "gemma4", "gemma4 per-layer inputs")
+CPU = torch.device("cpu")
+
+
+def config(folder: Path) -> ExperimentConfig:
+    cfg = ExperimentConfig()
+    cfg.model.device = "cpu"
+    cfg.data.examples_path = str(folder / "examples.jsonl")
+    cfg.mask.compaction = "remove"
+    train = cfg.train
+    train.lora.enabled, train.lora.r, train.lora.alpha = True, 2, 4
+    train.epochs, train.micro_batch, train.lr = 3, 2, 1e-3
+    train.v4_teacher_source = "online"
+    train.v4_loop_order = "item_major"
+    train.v4_teacher_residency = "gpu_corpus"
+    train.v4_optimizer = "adam"
+    train.v4_loss_positions = "visible"
+    train.v4_relay_every_cohorts = 1
+    train.v4_log_loss_left = True
+    validate_knob_schedule(cfg)
+    return cfg
+
+
+def dataset(folder: Path):
+    """Three Machado items with short answers in the trainer's own format."""
+    source = ROOT / "data/combined/examples_v5rs_window.jsonl"
+    rows = [json.loads(line) for line in source.open(encoding="utf-8")]
+    records = [next(r for r in rows if r["kind"] == kind
+                    and r["corpus"] == "mach")
+               for kind in ("next", "prev", "cloze")]
+    tokenizer = tiny_tokenizer(records)
+    write_jsonl(folder / "examples.jsonl", records)
+    writer = TeacherCacheWriter(folder / "cache", "tiny")
+    masker = ContextMasker(tokenizer)
+    for record in adapt_records(records, tokenizer):
+        answer = [*tokenizer.encode("La tierra de Alvargonzález",
+                                    add_special_tokens=False),
+                  tokenizer.eos_token_id]
+        pair = masker.build(SegmentedExample.from_record(record),
+                            answer_ids=answer)
+        writer.add(pair.example_id, {}, {
+            "A": pair.aligned_len, "t0": pair.t_aligned.start,
+            "s0": pair.s_aligned.start, "position_gap": pair.position_gap,
+            "n_teacher": len(pair.teacher_ids)}, extra={"answer_ids": answer})
+    writer.finalize()
+    cache = TeacherCache(folder / "cache")
+    return tokenizer, cache, DistillDataset(
+        folder / "examples.jsonl", cache, tokenizer, need_layers=[],
+        student_compaction="remove")
+
+
+def models(tokenizer):
+    for name, model in tiny_models(vocab=len(tokenizer), length=4096):
+        if name in FAMILIES:
+            yield name, model.eval()
+
+
+def relative_gap(got: torch.Tensor, want: torch.Tensor) -> float:
+    return float((got - want).norm() / want.norm())
+
+
+def check_rows(folder: Path) -> None:
+    _tokenizer, _cache, ds = dataset(folder)
+    cfg = config(folder)
+    cohort = online_v4._V4Cohort(cfg, ds, [0, 1, 2], CPU)
+    for b, pair in enumerate(ds.pairs):
+        length = len(pair.student_ids)
+        assert length < len(pair.teacher_ids), "the item has a passage"
+        assert cohort.t_len[b] == length
+        trained = cohort.qpos[b][cohort.loss_valid[b]].tolist()
+        assert trained == list(range(length))
+        first_answer = pair.s_answer.start
+        assert first_answer - 1 in trained
+        assert cohort.eval_ids[b].tolist() == pair.student_ids[first_answer:]
+    cfg.train.v4_loss_positions = "answer"
+    narrow = online_v4._V4Cohort(cfg, ds, [0], CPU)
+    trained = narrow.qpos[0][narrow.loss_valid[0]].tolist()
+    assert ds.pairs[0].s_answer.start - 1 not in trained
+
+    # Interleaved passages leave several gaps in the teacher sequence.
+    split = AlignedPair("split", list(range(12)), [0, 1, 4, 5, 9, 10, 11],
+                        slice(9, 12), slice(4, 7), slice(10, 12), slice(5, 7),
+                        t_privileged=[(2, 4), (6, 9)])
+    assert online_v4._visible_rows(split) == split.student_ids
+    print("PASS rows: every token but the passage is trained, numbered from "
+          "zero; `answer` leaves out the token that predicts the first one")
+
+
+@torch.no_grad()
+def check_teacher(folder: Path) -> None:
+    tokenizer, _cache, ds = dataset(folder)
+    cfg = config(folder)
+    for name, model in models(tokenizer):
+        stack = BlockStack(model)
+        n = stack.n_layers
+        cohort = online_v4._V4Cohort(cfg, ds, [0, 1, 2], CPU)
+        capture = online_v4._online_teacher_capture(
+            cfg, stack, None, cohort, range(1, n + 1), CPU, n)
+        worst = 0.0
+        for b, pair in enumerate(ds.pairs):
+            states = model.model(
+                input_ids=torch.tensor([pair.teacher_ids]),
+                output_hidden_states=True, use_cache=False).hidden_states
+            rows = cohort.source[b, : cohort.t_len[b]]
+            assert [pair.teacher_ids[r] for r in rows] == pair.student_ids
+            for layer in range(1, n + 1):
+                for got, want in (
+                        (capture["inputs"][layer], states[layer - 1]),
+                        (capture["targets"][layer], states[layer])):
+                    worst = max(worst, relative_gap(
+                        got[b, : len(rows)], want[0, rows]))
+        assert worst < 1e-5, (name, worst)
+        print(f"PASS teacher: {name}: inputs and targets are the ordinary "
+              f"prompt's states (gap {worst:.0e})")
+
+
+@torch.no_grad()
+def check_student(folder: Path) -> None:
+    tokenizer, _cache, ds = dataset(folder)
+    cfg = config(folder)
+    for name, model in models(tokenizer):
+        base = adapted_model(model, size=0.3).get_base_model().eval()
+        stack = BlockStack(base)
+        cohort = online_v4._V4Cohort(cfg, ds, [0, 1, 2], CPU)
+        relay = online_v4._relay_segment(
+            cfg, stack, ds, [cohort], CPU, range(1, stack.n_layers + 1), None)
+        final = stack.loss_view(stack.n_layers, relay[0]["h"])
+        worst = 0.0
+        for b, pair in enumerate(ds.pairs):
+            deployed = base.model(
+                input_ids=torch.tensor([pair.student_ids]),
+                use_cache=False).last_hidden_state[0]
+            worst = max(worst, relative_gap(
+                final[b, : len(pair.student_ids)], deployed))
+        assert worst < 1e-5, (name, worst)
+        print(f"PASS student: {name}: the relay is the model's forward on "
+              f"the prompt without the passage (gap {worst:.0e})")
+
+
+def check_train(folder: Path) -> None:
+    tokenizer, cache, _ds = dataset(folder)
+    cfg = config(folder)
+    skipped = {key: getattr(online_v4, key) for key in (
+        "_epoch_zero_telemetry", "_epoch_end_telemetry")}
+    online_v4._epoch_zero_telemetry = lambda *_a, **_k: None
+    online_v4._epoch_end_telemetry = lambda *_a, baseline, **_k: baseline
+    try:
+        for name, model in models(tokenizer):
+            torch.manual_seed(23)
+            peft = attach_lora(model, cfg.train.lora)
+            stack = BlockStack(peft.get_base_model().train())
+            stack.freeze_non_blocks()
+            run = folder / name.replace(" ", "_")
+            log = RunLog(run)
+            online_v4.train_online_v4(
+                cfg, stack, tokenizer, log, cache, peft_model=peft)
+            log.close()
+            rows = [json.loads(line) for line in
+                    (run / "metrics.jsonl").open(encoding="utf-8")]
+            start = next(r for r in rows if r["kind"] == "v4_start_loss")
+            epochs = [r for r in rows if r["kind"] == "v4_epoch"]
+            relays = [r for r in rows if r["kind"] == "student_trajectory_eval"]
+            assert [r["epoch"] for r in relays] == [0, 1, 2, 3]
+            for row in epochs:
+                for layer, loss in row["layer_losses"].items():
+                    left = row["local_loss_left"][layer]
+                    assert abs(left * start["layer_losses"][layer]
+                               - loss) <= 1e-9 + 1e-6 * loss
+            left = [row["local_loss_left_mean"] for row in epochs]
+            assert left == sorted(left, reverse=True) and left[-1] < 1, left
+            if not name.endswith("inputs"):  # the gate has no such inputs
+                gate = online_v4.certify_locality_v4(
+                    cfg, stack, tokenizer, cache, folder, items=2,
+                    peft_model=peft)
+                assert gate["passed"], gate
+            print(f"PASS train: {name}: {left[-1]:.3f} of the starting loss "
+                  "left after three epochs, no gradient outside a block")
+    finally:
+        for key, value in skipped.items():
+            setattr(online_v4, key, value)
+
+
+GROUPS = {"rows": check_rows, "teacher": check_teacher,
+          "student": check_student, "train": check_train}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--only", choices=sorted(GROUPS))
+    chosen = parser.parse_args().only
+    torch.set_num_threads(2)
+    for name, check in GROUPS.items():
+        if chosen in (None, name):
+            with tempfile.TemporaryDirectory() as raw:
+                check(Path(raw))
+
+
+if __name__ == "__main__":
+    main()
