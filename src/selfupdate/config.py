@@ -78,7 +78,10 @@ class MaskConfig:
     max_think_tokens: int = 512
     # how validation censors the privileged block (training uses teacher
     # coordinates with the corresponding v4 attention mask):
-    #   remove     — block deleted outright (zero size)
+    #   remove     — block deleted outright (zero size). In v4 this is the
+    #                deployed student: passage rows are absent and every other
+    #                row trains at the position it has without them. The
+    #                teacher still reads the ordinary prompt.
     #   stub       — replaced by a short uninformative placeholder token
     #   stub_gap   — stub + position-id gap so RoPE geometry matches the teacher
     #   remove_gap — no stub, but the aligned span's position ids are rebased
@@ -324,10 +327,15 @@ class TrainConfig:
     # Which teacher-coordinate positions carry the training loss. answer =
     # teacher-realized answer tokens. aligned = the whole cached
     # aligned span (shared_mid + answer; everything non-censored the cache
-    # carries targets for). thinking_answer is reserved: it needs per-record
-    # thinking-span metadata the dataset does not expose yet, so dispatch
-    # raises rather than silently training on a guess.
-    v4_loss_positions: str = "answer"  # answer | aligned | thinking_answer
+    # carries targets for). visible = every row the student sees, including
+    # the rows before the passage: the deployed model computes all of them
+    # through its adapters, so a row left out of the loss is a row whose K/V
+    # nothing keeps correct. It needs an online or store teacher, because the
+    # cache holds targets for the aligned span only. thinking_answer is
+    # reserved: it needs per-record thinking-span metadata the dataset does
+    # not expose yet, so dispatch raises rather than silently training on a
+    # guess.
+    v4_loss_positions: str = "answer"  # answer | aligned | visible | thinking_answer
     # Student-trajectory validation relay: 0 disables; any positive value
     # enables it AT EPOCH BOUNDARIES in the current implementation. The
     # sub-epoch cohort cadence the name promises is deliberately deferred:
@@ -344,6 +352,13 @@ class TrainConfig:
     # attention context (docs/training_pipeline_v4.md). 0 disables. Needs LoRA
     # and every block resident in one process.
     v4_error_transport_items: int = 0
+    # Measure every owned block's local loss before the first update and log,
+    # with each epoch, the share of it that is still left (per block, and the
+    # unweighted mean over blocks). It is measured with adapters disabled, so
+    # it is the passage's whole effect on that block and the share is the part
+    # of it the student has not learned. Also runs the
+    # student-trajectory relay once at epoch zero. Evaluation only.
+    v4_log_loss_left: bool = False
     # Optional CPU-only progress heartbeat for long local walks.  It logs
     # completed block/cohort writes at this wall-clock interval without reading
     # a CUDA tensor or synchronizing the device; 0 keeps the normal quiet hot
