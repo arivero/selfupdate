@@ -90,13 +90,24 @@ Self-check: `scripts/check_v4_deployed_view_cpu.py`.
 First experiment, written as a prompt for an agent:
 [deployed_view_experiment_prompt.md](deployed_view_experiment_prompt.md).
 
-Evidence so far is from small models only (4- and 8-layer Qwen3-style, 48
-invented facts, Adam, December 2026). Exact recall without the passage was
-90-100% with both options and 94-100% for an end-to-end control; with only one
-of the two options it was 0-10%. It stayed at zero until about 14% of the
-starting loss was left and passed 90% at about 5%. Use a loss that keeps the
-size of the state (`nmse`, `huber`): direction-only losses (`cosine`, `l2mse`)
-reached the same share left and recited 12-15%.
+Evidence so far (December 2026, Adam). In small Qwen3-style models (4 and 8
+layers, 48 invented facts) exact recall without the passage was 90-100% with
+both options and 94-100% for an end-to-end control; with only one of the two
+options it was 0-10%. Use a loss that keeps the size of the state (`nmse`,
+`huber`): direction-only losses (`cosine`, `l2mse`) reached the same share left
+and recited 12-15%.
+
+GPT-1 (117M, 12 blocks) is the only pretrained model tried, in a separate
+program with the same rule. It recited 10 of 16 invented lines, with LoRA rank
+64 and with rank 256; end-to-end training recited 16, and a loss on the answer
+tokens only recited none. The first line came back with 3% of the starting loss
+left, and 10 of 16 with 1%. The small models needed only 14% and 5%, so do not
+carry their thresholds over to a real model. Rank 256 at 3e-4 changed ordinary
+text a third as much as rank 64 at 3e-3.
+
+`scripts/solve_block_memory.py` reaches the same targets without training, by
+one equation per block. See the
+[measured note](related_work_distillation_libraries.md#measured-the-compatible-variant).
 
 ## Structural consequence: no sequential dependency at all
 
