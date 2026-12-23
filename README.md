@@ -37,7 +37,9 @@ optimizer weight and never enter backward.
   hidden-state trajectory.
 - Only the owned block receives gradients.  Embedding, final norm, vocabulary
   head, foreign blocks, and all validation paths remain frozen.
-- Censorship is `flow_mask`; `intact` is the diagnostic control.
+- Censorship is `flow_mask` (passage slots kept and masked) or `remove`
+  (passage rows absent, every other row at its deployed position); `intact`
+  is the diagnostic control.
 - `CE-eval-loss` and `KL-eval-loss` are whole-training-set evaluation metrics,
   never objectives.
 - The staged checkpoint manifest assigns every block to exactly one owner;
