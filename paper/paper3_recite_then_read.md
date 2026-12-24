@@ -179,7 +179,7 @@ Answering taught questions directly needs the memory on, so there protection mat
 - The sets are small. The 95% interval for 32 of 38 is 70 to 93%. A repeat of the last row of Table 5 on another processor, with the script's default texts protected, gave 33 with the topic and 31 without it.
 - As a way to store text this is wasteful. The adapter has 16 million numbers for 1,100 tokens. The result is that reading can become remembering under the one-block rule, not that weights are a good place for a library.
 - "Contains a reference answer" is a lenient score, the same for every method. Chance plays a part: see the 4 right answers without any passage in Section 6.
-- The end-to-end control lives outside this branch, whose rules allow no such training. It ran for 60 updates at one learning rate and was not tuned.
+- The end-to-end control lives on a separate branch, because this one's rules allow no such training. It ran for 60 updates at one learning rate and was not tuned.
 - Nothing here has run on a GPU, on a pretrained Qwen, or on the project's Spanish corpora.
 
 ## 10. What to run next
@@ -202,7 +202,7 @@ python scripts/rag_to_memory.py score --experiment E.yaml --passages $P \
     --adapter runs/RUN_NAME_solved/checkpoint
 ```
 
-This is Table 5. Table 4 teaches the questions of `data/squad/questions32.jsonl` instead (`prepare --teach questions`, set by set) and protects ordinary text with `--protect-weight 0.3 --windows 192`. For block-local training, run `scripts/train.py` in place of the solver: Adam, learning rate 3e-4, rank 256, 400 passes over 16 items or 8 passages. `E.yaml` needs `mask.compaction: remove`, `v4_loss_positions: visible` and `hidden_loss: row_nmse`; see `configs/experiments/h100_smoke/qwen3_0p6b_v4_deployed_5items.yaml`. $\lambda$ is $10^{-5}$ times the mean diagonal element of the matrix to be inverted. The texts come from SQuAD (CC BY-SA 4.0). `paper/paper3_data` has one line per run with its scores.
+This is Table 5. Table 4 teaches the questions of `data/squad/questions32.jsonl` instead (`prepare --teach questions`, set by set) and protects ordinary text with `--protect-weight 0.3 --windows 192`. For block-local training, run `scripts/train.py` in place of the solver: Adam, learning rate 3e-4, rank 256, 400 passes over 16 items or 8 passages. `E.yaml` needs `mask.compaction: remove`, `v4_loss_positions: visible` and `hidden_loss: row_nmse`; see `configs/experiments/h100_smoke/qwen3_0p6b_v4_deployed_5items.yaml`. $\lambda$ is $10^{-5}$ times the mean diagonal element of the matrix to be inverted. The texts come from SQuAD (CC BY-SA 4.0). Every run's scores are in `paper/paper3_data`; all other programs, with the end-to-end control, are on the branch [`paper3-programs`](https://github.com/arivero/selfupdate/tree/paper3-programs/paper/paper3_programs).
 
 ## References
 
