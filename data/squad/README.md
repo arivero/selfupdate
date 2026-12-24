@@ -1,0 +1,18 @@
+# SQuAD excerpts
+
+Passages and questions from the development set of SQuAD 1.1 (P. Rajpurkar et
+al., 2016, https://rajpurkar.github.io/SQuAD-explorer/), licensed CC BY-SA 4.0.
+The passages come from English Wikipedia. Used in
+[paper 3](../../paper/paper3_recite_then_read.md) and by
+`scripts/rag_to_memory.py`.
+
+| File | Passages | Questions | Added by us |
+|---|---|---|---|
+| `recite16.jsonl` | 16, each repeated exactly by SmolLM2-135M-Instruct when it has it in the prompt | 38, all answered correctly by that model with the passage | `topic` |
+| `questions32.jsonl` | 32; the first 16 are set A, the rest set B | 32 to teach, 47 that are never taught | `teach`, `reworded` |
+| `chats_smollm2.txt` | 260 others | one per passage, with SmolLM2-135M-Instruct's own answer, right or wrong | the conversations themselves: ordinary text for `solve_block_memory.py` to protect |
+
+`chats_smollm2.txt` holds its 260 conversations twice, because the solver takes
+its windows from the second half of a file. One of them is about passage 15 of
+`recite16.jsonl`, which we noticed only afterwards. None of the windows drawn by
+the commands in the paper contains it.
