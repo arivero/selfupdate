@@ -44,7 +44,7 @@ train:
   micro_batch: 5
   batching: bucketed
   lr: 3.0e-4
-  hidden_loss: nmse
+  hidden_loss: row_nmse   # every token against its own size; see docs/hidden_loss.md
   v4_teacher_source: online
   v4_loop_order: item_major
   v4_teacher_residency: gpu_corpus
