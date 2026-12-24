@@ -6,8 +6,9 @@ ran and tidied only so that it runs from any checkout. The results are in
 
 **This branch is not meant to be merged.** The rules of `lwteacher` allow no
 end-to-end training there, and the controls here are just that. Everything meant
-for further use is on `lwteacher` already: `scripts/solve_block_memory.py`,
-`scripts/rag_to_memory.py`, the deployed-view training mode and `data/squad`.
+for further use goes to `lwteacher` with pull request #5:
+`scripts/solve_block_memory.py`, `scripts/rag_to_memory.py`, the deployed-view
+training mode and `data/squad`.
 
 | Folder | Content | In the paper |
 |---|---|---|
