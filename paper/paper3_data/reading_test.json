@@ -1,0 +1,54 @@
+{
+ "questions": 200,
+ "source": "SQuAD 1.1 dev, passages of at most 220 tokens, seed 0",
+ "rows": [
+  {
+   "passage": "none",
+   "asked_for_a_few_words": false,
+   "contains_reference": 0.015,
+   "f1": 0.048
+  },
+  {
+   "passage": "in the system turn",
+   "asked_for_a_few_words": false,
+   "contains_reference": 0.355,
+   "f1": 0.144
+  },
+  {
+   "passage": "before the question",
+   "asked_for_a_few_words": false,
+   "contains_reference": 0.365,
+   "f1": 0.133
+  },
+  {
+   "passage": "after the question",
+   "asked_for_a_few_words": false,
+   "contains_reference": 0.32,
+   "f1": 0.104
+  },
+  {
+   "passage": "none",
+   "asked_for_a_few_words": true,
+   "contains_reference": 0.035,
+   "f1": 0.052
+  },
+  {
+   "passage": "in the system turn",
+   "asked_for_a_few_words": true,
+   "contains_reference": 0.375,
+   "f1": 0.154
+  },
+  {
+   "passage": "before the question",
+   "asked_for_a_few_words": true,
+   "contains_reference": 0.345,
+   "f1": 0.162
+  },
+  {
+   "passage": "after the question",
+   "asked_for_a_few_words": true,
+   "contains_reference": 0.325,
+   "f1": 0.121
+  }
+ ]
+}
