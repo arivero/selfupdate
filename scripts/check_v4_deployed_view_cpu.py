@@ -11,6 +11,8 @@ A focused executable check with no stored fingerprint, on tiny random models:
                the prompt without the passage;
 * ``train``    the trainer runs, changes only its own block's adapters, and
                logs the share of the starting local loss that is left;
+* ``loss``     ``row_nmse`` still sees every other row when the first row is a
+               thousand times larger, as in pre-norm models; ``nmse`` does not;
 * ``solve``    ``solve_block_memory.py`` puts the deployed prompt on the
                teacher's states in every block, leaves base weights alone, and
                its saved adapter reloads to the same model.
@@ -43,6 +45,7 @@ from selfupdate.teacher.cache import TeacherCache, TeacherCacheWriter
 from selfupdate.train import online_v4
 from selfupdate.train.blocks import BlockStack
 from selfupdate.train.lora import attach_lora
+from selfupdate.train.losses import hidden_match
 from selfupdate.train.validate import validate_knob_schedule
 from selfupdate.utils.runlog import RunLog
 
@@ -228,6 +231,21 @@ def check_train(folder: Path) -> None:
             setattr(online_v4, key, value)
 
 
+def check_loss(_folder: Path) -> None:
+    draw = torch.Generator().manual_seed(5)
+    teacher = torch.randn(40, 16, generator=draw)
+    student = teacher + 0.1 * torch.randn(40, 16, generator=draw)
+    teacher[0] *= 1000.0
+    student[0] = teacher[0]
+    alone = float(hidden_match(student[1:], teacher[1:], "row_nmse"))
+    rows = float(hidden_match(student, teacher, "row_nmse"))
+    pooled = float(hidden_match(student, teacher, "nmse"))
+    assert abs(rows / alone - 39 / 40) < 1e-4, (rows, alone)
+    assert pooled < 1e-3 * alone, (pooled, alone)
+    print(f"PASS loss: with one giant first row, row_nmse reads {rows:.1e} "
+          f"({alone:.1e} without that row) and nmse {pooled:.1e}")
+
+
 @torch.no_grad()
 def check_solve(folder: Path) -> None:
     """40 deployed tokens against 64 MLP features: every equation is exact."""
@@ -288,7 +306,7 @@ def check_solve(folder: Path) -> None:
 
 GROUPS = {"rows": check_rows, "teacher": check_teacher,
           "student": check_student, "train": check_train,
-          "solve": check_solve}
+          "loss": check_loss, "solve": check_solve}
 
 
 def main() -> None:
