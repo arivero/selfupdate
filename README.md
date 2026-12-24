@@ -6,6 +6,11 @@ run. Local learning produced limited, task-dependent recall gains, but no v6
 method met the campaign's promotion criteria. The campaign queue is empty.
 The supported runtime described below remains available for reproduction.
 
+[Paper 3 (24 December 2026)](paper/paper3_recite_then_read.md)
+([PDF](paper/paper3_recite_then_read.pdf)) continues from there: what
+block-local recall needs, a first pretrained model on which it works in this
+repository, and why the student should recite a passage before it answers.
+
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
 sets out experiments on layerwise learning during concurrent inference, with
 explicit timing, memory, retention and evaluation criteria, including an
