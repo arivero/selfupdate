@@ -1,0 +1,53 @@
+cache:
+  generation_batch: 32
+  generation_extra_tokens: 8
+  root: runs/paper3_small/caches
+  runtime_policy: durable
+  source_compaction: remove
+  store_full_teacher_inputs: false
+  teacher_batch: 8
+data:
+  examples_path: paper/paper3_programs/small_models/examples.jsonl
+eval:
+  every_epochs: 50
+  generation_batch: 8
+  recall_corpora:
+  - machado
+  - quijote_ch4
+  standard_damage_batch_size: 8
+  standard_damage_every_epochs: 0
+  standard_damage_limit: 100
+mask:
+  compaction: flow_mask
+  mode: rag_system
+model:
+  device: cpu
+  name: paper/paper3_programs/small_models/base4
+run_name: paper3_small_ablate_view
+train:
+  batching: bucketed
+  epochs: 200
+  hidden_loss: nmse
+  lora:
+    alpha: 64
+    dropout: 0.0
+    enabled: true
+    r: 32
+  lr: 0.001
+  micro_batch: 12
+  pipeline_revision: '4.6'
+  pipeline_version: 4
+  run_class: open
+  seed: 17
+  v4_context_source: teacher_uncensored
+  v4_kv_source: teacher_frozen
+  v4_log_loss_left: true
+  v4_loop_order: item_major
+  v4_loss_positions: visible
+  v4_optimizer: adam
+  v4_relay_every_cohorts: 25
+  v4_stage: -1
+  v4_stage_devices: []
+  v4_stage_splits: []
+  v4_teacher_residency: gpu_corpus
+  v4_teacher_source: online

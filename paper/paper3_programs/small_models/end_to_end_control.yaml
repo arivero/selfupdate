@@ -1,0 +1,15 @@
+run_name: paper3_small_control
+model: {name: HERE/base4, device: cpu}
+data: {examples_path: HERE/examples_closed.jsonl}
+mask: {mode: rag, compaction: remove}
+cache: {topk: 40}
+train:
+  method: kd
+  online_teacher: true
+  lr: 1.0e-3
+  epochs: 60
+  micro_batch: 1
+  grad_accum: 12
+  grad_checkpointing: false
+  lora: {enabled: true, r: 32, alpha: 64}
+eval: {every_epochs: 60}
