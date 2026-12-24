@@ -35,6 +35,27 @@ metrics pass `s` and `t` through the frozen final norm/head (or a frozen
 sample/sketch) as a measurement device.  `lens_kl`/`lens_js` likewise compare
 local distributions while leaving the vocabulary stack unchanged.
 
+`nmse` divides by the mean teacher size over all rows.  `row_nmse` divides each
+row's error by that row's own teacher size:
+
+```text
+nmse     = mean_i |s_i - t_i|^2 / mean_i |t_i|^2
+row_nmse = mean_i ( |s_i - t_i|^2 / |t_i|^2 )
+```
+
+Prefer `row_nmse` when the first token is among the rows
+(`v4_loss_positions: visible`).  Pre-norm models give that token a giant state:
+in SmolLM2-135M, block 12 makes its mean square 31,000 times a typical token's.
+Under `nmse` every error is then measured in units of that one token, so the
+shares of loss left cannot be compared from block to block, and block 12 follows
+tiny errors in its giant output: its loss jumped to 29 times its start and had
+11% left after 200 passes, against 4% under `row_nmse`.
+
+Recall did not depend on the choice.  After 200 passes with Adam the model
+recited 9 of 16 answers under `nmse` and 10 under `row_nmse`.  Adam rescales
+every block's gradient; plain SGD does not, and its steps in blocks 12 to 28
+would be 30 to 600 times smaller (derived, not run).
+
 `vocab_cycle_mse` measures the complete frozen vocabulary round trip.  With
 input embedding rows `W_in`, output-head rows `W_out`, and final norm `N`,
 

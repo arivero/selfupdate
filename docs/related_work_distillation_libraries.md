@@ -262,7 +262,14 @@ the passage in its prompt. The scores are exact greedy recitation without it.
 
 Matching the state of every layer therefore ran out of room at one to two
 thousand tokens here, even at full rank, long before the information count above
-matters. The script has not been run on a pretrained Qwen.
+matters.
+
+On SmolLM2-135M-Instruct the script itself wrote 16 short passages (1,100
+tokens) at rank 256 with almost no protection of ordinary text; 13 were recited
+exactly. Switched on only to recite, that memory let the untouched model answer
+32 of 38 questions it had never been taught. See
+[paper 3](../paper/paper3_recite_then_read.md). The script has not been run on a
+pretrained Qwen.
 
 ### Testable consequence
 

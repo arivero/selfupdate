@@ -93,17 +93,25 @@ First experiment, written as a prompt for an agent:
 Evidence so far (December 2026, Adam). In small Qwen3-style models (4 and 8
 layers, 48 invented facts) exact recall without the passage was 90-100% with
 both options and 94-100% for an end-to-end control; with only one of the two
-options it was 0-10%. Use a loss that keeps the size of the state (`nmse`,
-`huber`): direction-only losses (`cosine`, `l2mse`) reached the same share left
-and recited 12-15%.
+options it was 0-10%. Use a loss that keeps the size of the state (`row_nmse`,
+`nmse`, `huber`): direction-only losses (`cosine`, `l2mse`) reached the same
+share left and recited 12-15%.
 
-GPT-1 (117M, 12 blocks) is the only pretrained model tried, in a separate
-program with the same rule. It recited 10 of 16 invented lines, with LoRA rank
-64 and with rank 256; end-to-end training recited 16, and a loss on the answer
-tokens only recited none. The first line came back with 3% of the starting loss
-left, and 10 of 16 with 1%. The small models needed only 14% and 5%, so do not
-carry their thresholds over to a real model. Rank 256 at 3e-4 changed ordinary
-text a third as much as rank 64 at 3e-3.
+SmolLM2-135M-Instruct (30 blocks) is the first pretrained model run through this
+trainer. After 400 passes over 16 questions 1.3% of the loss was left; without
+the passage it gave the right fact for 30 of 32 questions in two such runs.
+Prefer `hidden_loss: row_nmse` on pre-norm models: with `nmse` the giant state of
+the first token makes the losses of the later blocks unreadable. Recall was the
+same with both. See [hidden_loss.md](hidden_loss.md#absolute-local-metrics) and
+[paper 3](../paper/paper3_recite_then_read.md).
+
+GPT-1 (117M, 12 blocks) was run in a separate program with the same rule. It
+recited 10 of 16 invented lines, with LoRA rank 64 and with rank 256; end-to-end
+training recited 16, and a loss on the answer tokens only recited none. The
+first line came back with 3% of the starting loss left, and 10 of 16 with 1%.
+The small models needed only 14% and 6%, so do not carry their thresholds over
+to a real model. Rank 256 at 3e-4 changed ordinary text a third as much as rank
+64 at 3e-3.
 
 `scripts/solve_block_memory.py` reaches the same targets without training, by
 one equation per block. See the

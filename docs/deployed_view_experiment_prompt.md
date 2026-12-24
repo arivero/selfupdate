@@ -42,7 +42,7 @@ Two lessons from GPT-1 set the numbers below.
 
 - It needs a much better fit. The first line came back with 3% of the starting
   local loss left, and 10 of 16 with 1%, at rank 64 and at rank 256 alike. In
-  the small models recitation began at 14% and passed 90% at 5%.
+  the small models recitation began at 12-14% and passed 90% at 5-7%.
 - Matching the state of every layer costs rank for every token. At rank 256 the
   equations of step 7 held 508 tokens (23 of 23 lines) but only part of 1,064
   (34 of 48). Training at rank 256 needed fewer steps than at rank 64 (400
@@ -50,8 +50,11 @@ Two lessons from GPT-1 set the numbers below.
   is small: 5 items, about 500 question and answer tokens, rank 256.
 
 The GPT-1 runs used a separate program with the same rule, because this trainer
-does not support GPT-1. This trainer has not been run on a GPU or on Qwen. Do
-not assume that it will work.
+does not support GPT-1. This trainer has run on one pretrained model, on a CPU:
+in two runs of 16 questions SmolLM2-135M-Instruct recited 22 of 32 answers with
+1.3% of the loss left, and gave the right fact for 30 of 32. See
+[paper 3](../paper/paper3_recite_then_read.md). It has not been run on a GPU or
+on Qwen. Do not assume that it will work.
 
 ## 2. Rules
 
@@ -85,7 +88,7 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 export TQDM_DISABLE=1 HF_HUB_DISABLE_PROGRESS_BARS=1 TRANSFORMERS_VERBOSITY=error
 export CFG=configs/experiments/h100_smoke/qwen3_0p6b_v4_deployed_5items.yaml
 
-$PY scripts/check_v4_deployed_view_cpu.py   # expect 17 lines starting with PASS
+$PY scripts/check_v4_deployed_view_cpu.py   # expect 18 lines starting with PASS
 $PY scripts/check_error_transport_cpu.py    # expect PASS lines, no traceback
 $PY scripts/audit_configs.py                # ten old findings, none about $CFG
 ```
@@ -181,11 +184,14 @@ have not learned yet, averaged over blocks. It starts at 1.
   of its value over the last 300 epochs, repeat once with `lora.r: 512` and
   `lora.alpha: 1024`. If that also stalls above 0.03, go on to step 5 and let
   section 6 decide.
-- If one or two blocks stay far above the rest, report their loss separately
-  for the first token and for the other tokens. Pre-norm models can hold a very
-  large state on the first token. Do not change the loss.
-- Keep `hidden_loss: nmse`. In the small model the direction-only losses
-  `cosine` and `l2mse` reached the same share left and recited only 12-15%.
+- If one or two blocks stay far above the rest, name them in the report. Do not
+  change the loss.
+- Keep `hidden_loss: row_nmse`, which measures every token against its own size.
+  Pre-norm models give the first token a giant state, and plain `nmse` measures
+  every error in units of that one token, so its shares left cannot be compared
+  between blocks. Recall on SmolLM2-135M was the same with both. Direction-only
+  losses (`cosine`, `l2mse`) reached the same share left in the small model and
+  recited only 12-15%.
 
 Score the checkpoint:
 
@@ -253,6 +259,28 @@ done
 
 Report both as rows of their own. They do not enter the verdict: in the sweep a
 block reads what the blocks below it produce, as in v5, so it is not v4.6.
+
+Step 8. Recite, then read. This repeats Section 6 of paper 3 on this model. Only
+the recitation of 16 short passages is taught. Then 38 questions that were never
+taught are answered in two steps: recite with the memory on, read with it off.
+
+```bash
+P=data/squad/recite16.jsonl
+sed -e "s/^run_name: .*/run_name: recite16/" \
+    -e "s#examples_path: .*#examples_path: /tmp/recite16_items.jsonl#" \
+    -e "s/^    r: .*/    r: 512/" $CFG > /tmp/recite16.yaml
+$PY scripts/rag_to_memory.py prepare --experiment /tmp/recite16.yaml --passages $P
+$PY scripts/build_teacher_cache.py --experiment /tmp/recite16.yaml
+$PY scripts/solve_block_memory.py --experiment /tmp/recite16.yaml \
+    --protect-weight 0.01
+$PY scripts/rag_to_memory.py score --experiment /tmp/recite16.yaml \
+    --passages $P --adapter runs/recite16_solved/checkpoint
+```
+
+Print the whole result. With these commands and `r: 256`, SmolLM2-135M-Instruct
+gave 33 of 38 for `recite_then_read_memory_off` and 31 of 38 for
+`find_recite_read_by_looking_through_all`. This arm does not enter the verdict
+either.
 
 ## 6. Verdict
 
