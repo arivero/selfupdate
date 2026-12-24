@@ -10,7 +10,7 @@ One JSON object per line in every `.jsonl` file.
 | `first_token.json` | Size of the states after every block, averaged over the 16 prompts of set A (Figure 1). |
 | `reading_test.json` | 200 random SQuAD questions with and without the passage. |
 | `small_models.json` | The small models of Table 2 and Section 3.2, with the runs that compare the two normalizations. Curves are `[pass, facts recited of 48]` and `[pass, share of the starting loss]`. |
-| `gpt1_solver.jsonl`, `gpt1_training.jsonl` | The GPT-1 runs of Tables 2 and 3. `exact` is the share of lines recited, `left` the share of the starting loss, `kl` and `agree` the change on ordinary text. They come from a separate program, because this repository's trainer does not support GPT-1. Runs on only some of the blocks are left out, as this branch's rules ask. |
+| `gpt1_solver.jsonl`, `gpt1_training.jsonl` | The GPT-1 runs of Tables 2 and 3. `exact` is the share of lines recited, `left` the share of the starting loss, `kl` and `agree` the change on ordinary text. They come from a separate program, because this repository's trainer does not support GPT-1; it is on the branch `paper3-programs`. Runs on only some of the blocks are left out, as this branch's rules ask. |
 
 Tags in `smollm2_scores.jsonl`:
 
@@ -20,7 +20,7 @@ Tags in `smollm2_scores.jsonl`:
 - `solved`: the same script with its defaults (WikiText and Don Quijote protected with weight 0.1). Layout `after` puts the passage after the question.
 - `solved-independent`: `--inputs teacher`, every block solved on its own.
 - `block-local`: `scripts/train.py`, 400 passes, `row_nmse`, rank 256, learning rate 3e-4.
-- `end-to-end`: the control, 60 updates of ordinary distillation. Its code is not on this branch.
+- `end-to-end`: the control, 60 updates of ordinary distillation. Its code is on the branch `paper3-programs`, because the rules of `lwteacher` allow no such training.
 - `end-to-end-check`: the adapter of set A scored once more on another processor. One recited answer and one reading question changed, so differences of one or two answers mean nothing.
 
 In the recitation runs `direct` counts questions asked without reciting, and `on`
