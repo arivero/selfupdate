@@ -1,0 +1,16 @@
+\usepackage[a4paper,top=2.3cm,bottom=2.4cm,left=2.35cm,right=2.35cm]{geometry}
+\usepackage{microtype,booktabs,xcolor,needspace,enumitem,titlesec,fancyhdr,graphicx,float,upquote,array,calc,longtable}
+\setmainfont{Latin Modern Roman}\setmonofont[Scale=0.92]{Latin Modern Mono}\setsansfont{Latin Modern Sans}
+\definecolor{link}{HTML}{1757AC}\AtBeginDocument{\hypersetup{colorlinks=true,linkcolor=link,urlcolor=link,citecolor=link,pdftitle={Recite, Then Read},pdfauthor={Alejandro Rivero; Claude Opus 5.6},pdfsubject={Turning a small model's RAG ability into memory, one block at a time}}}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}\titlespacing*{\section}{0pt}{2.2ex plus .6ex minus .2ex}{0.9ex}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}\titlespacing*{\subsection}{0pt}{1.7ex plus .4ex minus .2ex}{0.6ex}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.62\baselineskip plus 2pt}
+\setlist{topsep=2pt,itemsep=2.5pt,parsep=0pt,leftmargin=1.6em}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\small\thepage}
+\newcommand{\papertitle}[3]{\begin{center}{\LARGE\bfseries #1\par}\vspace{1.1em}{\normalsize #2\par}\vspace{0.6em}{\small #3\par}\end{center}\vspace{0.4em}}
+\newcommand{\paperabstract}[1]{\begin{quote}\small\textbf{Abstract.} #1\end{quote}\vspace{0.3em}}
+\newcommand{\papertable}[2]{\begin{table}[!htb]\small #1\par\vspace{0.55em}\centering #2\end{table}}
+\newcommand{\paperfigure}[2]{\begin{figure}[!htb]\centering\includegraphics[width=\linewidth]{#1}\par\vspace{0.4em}\begin{minipage}{\linewidth}\small #2\end{minipage}\end{figure}}
+\setlength{\textfloatsep}{1.6em plus .4em minus .4em}\setlength{\intextsep}{1.2em plus .4em minus .3em}\setlength{\floatsep}{1.4em plus .4em minus .3em}
+\renewcommand{\topfraction}{.85}\renewcommand{\bottomfraction}{.6}\renewcommand{\textfraction}{.12}\renewcommand{\floatpagefraction}{.75}
+\clubpenalty=9000\widowpenalty=9000\emergencystretch=2em
