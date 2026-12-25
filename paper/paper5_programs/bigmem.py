@@ -139,9 +139,12 @@ def batches(lens, budget):
     return out
 
 
-def size(x):
-    q = x.square().mean(-1)
+def floor(q):
     return q.clamp_min(1e-3 * q.median()).clamp_min(1e-12)
+
+
+def size(x):
+    return floor(x.square().mean(-1))
 
 
 # ---------------------------------------------------------------- the ridge equation
@@ -398,7 +401,8 @@ class Whole:
             self.mem = None; return
         self.mem = [{n: tuple(None if x is None else x.to(DEV).float() for x in p) for n, p in (b if isinstance(b, dict) else {"down_proj": b}).items()} for b in mem]
 
-    def greedy(self, prompts, limits, bs=32):
+    def greedy(self, prompts, limits, bs=None):
+        bs = bs or (32 if self.net.H * self.net.M < 2e7 else 8)                # Qwen3-4B leaves 3 GB of the card for the attention cache
         END, order, out = self.net.end, sorted(range(len(prompts)), key=lambda i: (limits[i], len(prompts[i]))), [None] * len(prompts)
         for b in range(0, len(order), bs):
             ix = order[b:b + bs]; w = max(len(prompts[i]) for i in ix)
@@ -409,7 +413,7 @@ class Whole:
                 out[i] = r[:r.index(END) + 1] if END in r else r
         return out
 
-    def recite(self, items, bs=32):
+    def recite(self, items, bs=None):
         P = [[t[i] for i in v][:s] for t, v, s in items]; W = [[t[i] for i in v][s:] for t, v, s in items]
         G = self.greedy(P, [len(w) + 4 for w in W], bs)
         return G, [g == w for g, w in zip(G, W)]

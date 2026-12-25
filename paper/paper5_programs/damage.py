@@ -47,10 +47,14 @@ class Battery:
         return dict(reading=(x, [right(f["refs"], t) for t, (_, f) in zip(x, s.F)]), known=(y, [right(r, t) for t, (_, r) in zip(y, s.K)]), copy=(z, [norm(c) in norm(t) for t, c in zip(z, s.C)]))
 
     def logp(s, t, full=False):
-        out = []
-        for b in t.split(8):
-            lp = s.w.m(input_ids=b).logits.float().log_softmax(-1); out.append((lp.argmax(-1), lp[:, :-1].gather(2, b[:, 1:, None])[..., 0], lp.half() if full and not out else None))
-        return torch.cat([x for x, _, _ in out]), torch.cat([x for _, x, _ in out]), out[0][2]      # the full distribution only for the first 8 windows
+        out, dist, c = [], [], 8 if s.net.H * s.net.M < 2e7 else 2             # c windows at a time get their logits
+        for n, b in enumerate(t.split(8)):
+            for h, x in zip(s.w.m.model(input_ids=b).last_hidden_state.split(c), b.split(c)):
+                lp = s.w.m.lm_head(h).float().log_softmax(-1); out.append((lp.argmax(-1), lp[:, :-1].gather(2, x[:, 1:, None])[..., 0]))
+                if full and n == 0:
+                    dist.append(lp.half())                                     # the full distribution only for the first 8 windows
+                del lp
+        return torch.cat([x for x, _ in out]), torch.cat([x for _, x in out]), torch.cat(dist) if full else None
 
     def benchmark(s):
         res = {}
@@ -83,7 +87,7 @@ if __name__ == "__main__":
     net = Net(sys.argv[1]); w = Whole(net); B = Battery(w); t = time.time(); show(dict(model=net.name, memory="none", arithmetic="tf32" if FAST else "32 bits", **B.score(), seconds=round(time.time() - t)))
     for job in sys.argv[2].split(","):
         t = time.time(); mem = torch.load(WORK / "mem" / net.name / f"{job}.pt"); w.put(mem)
-        w.push = []; w.m(input_ids=B.T["prose"][:8]); push = sorted(w.push)[len(w.push) // 2]; w.push = None
+        w.push = []; w.m.model(input_ids=B.T["prose"][:8]); push = sorted(w.push)[len(w.push) // 2]; w.push = None
         N = re.match(r"\d+", job); I = [net.shown(p["key"], p["text"]) for p in taught(net)[:min(int(N[0]), 32)]] if N else []     # adapters of the trainer were taught other texts
         torch.backends.cuda.matmul.allow_tf32 = False; said = sum(w.recite(I)[1]) if I else None; torch.backends.cuda.matmul.allow_tf32 = FAST
         row = dict(model=net.name, memory=job, arithmetic="tf32" if FAST else "32 bits", push_on_prose=round(push, 2), recited_greedily=[said, len(I)], **B.score()); w.put(); row["seconds"] = round(time.time() - t); show(row)

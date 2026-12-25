@@ -32,10 +32,11 @@ def train(net, items, j, windows, log=print):
     t0 = time.time(); torch.cuda.reset_peak_memory_stats(); N = len(items); gen = torch.Generator(DEV).manual_seed(1); cpu = torch.Generator().manual_seed(1); E = net.embed(); END = net.end
     TB = batches([len(t) for t, _, _ in items], 16384); T = [F.embedding(pad([items[i][0] for i in b], END), E).float() for b in TB]
     S = [F.embedding(torch.tensor([t[k] for k in v], device=DEV), E).float() for t, v, _ in items]; mem, left, moved = [], [], []
-    free = F.embedding(windows.to(DEV), E).float() if j["mu"] else None; P = free; NF = NP = []; NM = []
+    wait = "cpu" if net.H * net.M > 1e7 else DEV      # large models: the states of the ordinary text wait in main memory
+    free = torch.cat([F.embedding(x, E).float().to(wait) for x in windows.to(DEV).split(32)]) if j["mu"] else None; P = free; NF = NP = []; NM = []
     if j["near"]:
         X = [x["ids"] for x in json.loads((WORK / f"neighbours_{net.name}.json").read_text())]; NB = batches([len(x) for x in X], 1536)
-        NF = NP = [F.embedding(pad([X[i] for i in b], END), E).float() for b in NB]; NM = [torch.tensor([[1.0] * len(X[i]) + [0.0] * (h.shape[1] - len(X[i])) for i in b], device=DEV) for b, h in zip(NB, NF)]
+        NF = NP = [F.embedding(pad([X[i] for i in b], END), E).float().to(wait) for b in NB]; NM = [torch.tensor([[1.0] * len(X[i]) + [0.0] * (h.shape[1] - len(X[i])) for i in b], device=DEV) for b, h in zip(NB, NF)]
     del E; order = []; SB = batches([len(v) for _, v, _ in items], 16384); stack = lambda X: torch.nn.utils.rnn.pad_sequence(X, batch_first=True)
     for L in range(net.n):
         l = net.block(L); Y = [None] * N
@@ -45,14 +46,14 @@ def train(net, items, j, windows, log=print):
                 Y[i] = T[b][r, torch.tensor(items[i][1], device=DEV)]
         lo = 1e-3 * torch.cat([y.square().mean(-1) for y in Y]).median(); w = [1 / y.square().mean(-1).clamp_min(lo) for y in Y]
         if free is not None:
-            free = torch.cat([net.step(l, x) for x in free.split(32)]); wf = 1 / size(free)
-        NF = [net.step(l, x) for x in NF]; NW = [m / size(x) for x, m in zip(NF, NM)]
+            free = torch.cat([net.step(l, x.to(DEV)).to(wait) for x in free.split(32)]); wf = 1 / floor(torch.cat([x.to(DEV).square().mean(-1) for x in free.split(32)])).to(wait)
+        NF = [net.step(l, x.to(DEV)).to(wait) for x in NF]; NW = [m / size(x.to(DEV)) for x, m in zip(NF, NM)]
         if j["active"] is not None and L not in j["active"]:                   # this block stays as it is
             for b in SB:
                 o = net.step(l, stack([S[i] for i in b]))
                 for r, i in enumerate(b):
                     S[i] = o[r, :len(S[i])].clone()
-            P = torch.cat([net.step(l, x) for x in P.split(32)]) if free is not None else None; NP = [net.step(l, x) for x in NP]; left.append(float("nan")); moved.append(0.0); mem.append({}); del l; continue
+            P = torch.cat([net.step(l, x.to(DEV)).to(wait) for x in P.split(32)]) if free is not None else None; NP = [net.step(l, x.to(DEV)).to(wait) for x in NP]; left.append(float("nan")); moved.append(0.0); mem.append({}); del l; continue
         par = adapt(l, j["rank"], gen, j["only"]); flat = [p for ab in par.values() for p in ab]; opt = torch.optim.Adam(flat, lr=j["lr"], fused=True)
         with torch.enable_grad():
             for s in range(j["steps"]):
@@ -63,13 +64,13 @@ def train(net, items, j, windows, log=print):
                     g["lr"] = j["lr"] * min(1, (s + 1) / 30) * (1 - .95 * s / j["steps"])
                 x, y, q = stack([S[i] for i in b]), stack([Y[i] for i in b]), stack([w[i] for i in b])
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    o = net.step(l, x); k = torch.randint(len(P), (8,), generator=cpu) if free is not None else None; f = None if k is None else net.step(l, P[k])
-                    z = int(torch.randint(len(NP), (1,), generator=cpu)) if NP else None; v = None if z is None else net.step(l, NP[z])
+                    o = net.step(l, x); k = torch.randint(len(P), (8,), generator=cpu) if free is not None else None; f = None if k is None else net.step(l, P[k].to(DEV))
+                    z = int(torch.randint(len(NP), (1,), generator=cpu)) if NP else None; v = None if z is None else net.step(l, NP[z].to(DEV))
                 loss = ((o.float() - y).square().mean(-1) * q).sum() / (q > 0).sum()
                 if k is not None:
-                    loss = loss + j["mu"] * ((f.float() - free[k]).square().mean(-1) * wf[k]).mean()
+                    loss = loss + j["mu"] * ((f.float() - free[k].to(DEV)).square().mean(-1) * wf[k].to(DEV)).mean()
                 if z is not None:
-                    loss = loss + j["mu"] * ((v.float() - NF[z]).square().mean(-1) * NW[z]).sum() / NM[z].sum()
+                    loss = loss + j["mu"] * ((v.float() - NF[z].to(DEV)).square().mean(-1) * NW[z]).sum() / NM[z].sum()
                 opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
         err = 0.0
         for b in SB:
@@ -78,8 +79,8 @@ def train(net, items, j, windows, log=print):
                 S[i] = o[r, :len(S[i])].clone(); err += ((S[i] - Y[i]).square().mean(-1) * w[i]).mean().item() / N
         left.append(err)
         if free is not None:
-            P = torch.cat([net.step(l, x) for x in P.split(32)]); moved.append((((P - free).square().mean(-1)) * wf).mean().item())
-        NP = [net.step(l, x) for x in NP]
+            P = torch.cat([net.step(l, x.to(DEV)).to(wait) for x in P.split(32)]); moved.append((((P - free).square().mean(-1)) * wf).mean().item())
+        NP = [net.step(l, x.to(DEV)).to(wait) for x in NP]
         mem.append({n: ((SCALE * A).detach().cpu(), B.detach().cpu()) for n, (A, B) in par.items()}); del l, par, flat, opt, Y
         if L % 7 == 6 or L == net.n - 1:
             log(f"  block {L + 1:2d}: error left {left[-1]:.5f}" + (f", ordinary text moved {moved[-1]:.5f}" if moved else "") + f" | {time.time() - t0:.0f}s, card {torch.cuda.max_memory_allocated() / 1e9:.1f} GB", flush=True)
