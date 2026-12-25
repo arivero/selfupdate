@@ -1,3 +1,11 @@
+== reference points: untrained, then the teacher with the passage in its prompt
+exact 0/5 = 0.0000
+standard macro 0.4567 {'arc_easy': 0.58, 'arc_challenge': 0.39, 'hellaswag': 0.4}
+exact 5/5 = 1.0000
+== the control's own evaluation
+epoch 99: eval CER 0.070 line-exact 0.733
+epoch 199: eval CER 0.066 line-exact 0.733
+epoch 299: eval CER 0.070 line-exact 0.733
 {'1.0e-4': 0.024668988184504578, '3.0e-4': 0.015914569469007146, '1.0e-3': 0.03237409440694188} -> 3.0e-4
 === 15:07:34 main run at 3.0e-4
 exit 0

@@ -16,6 +16,12 @@ repository, and why the student should recite a passage before it answers.
 many memories one at a time, and recites chapter IX of *Don Quijote* with
 `scripts/recite_text.py`.
 
+[Paper 5](paper/paper5_room_after_all.md)
+([PDF](paper/paper5_room_after_all.pdf)) repeats these tests with Qwen3 models
+on one 12 GB card and measures the damage. Taught one block at a time, with
+similar ordinary requests protected, Qwen3-1.7B recites 31 of 32 passages and
+keeps nearly all its other abilities while the memory is on.
+
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
 sets out experiments on layerwise learning during concurrent inference, with
 explicit timing, memory, retention and evaluation criteria, including an

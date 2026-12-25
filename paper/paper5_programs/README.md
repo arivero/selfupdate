@@ -14,10 +14,14 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `validate.py ridge`, `validate.py climb MODEL N` | the refined solution against 64-bit arithmetic; the sweep against greedy recitation by the whole model |
 | `capacity.py MODEL scan` | which of paper 4's 420 passages the teacher copies without an error (run this first) |
 | `capacity.py MODEL JOB,... [save]` | one memory of N passages: `32r256` rank, `u0.1` weight of ordinary text, `a21-30` only these blocks, `t` the teacher's states as inputs (v4.6's rule) |
-| `train_sweep.py MODEL JOB,...` | training instead of the equation, one block after the other: `32s400r64u1` is 32 passages, 400 steps per block, rank 64, weight 1 for ordinary text |
-| `damage.py MODEL JOB,...` | what the model can still do while a saved memory is on: paper 4's tests and the repository's 300 benchmark questions |
+| `neighbours.py MODEL` | 600 ordinary requests that resemble the taught ones, with the untouched model's own answers (needed for the letter `n` below) |
+| `train_sweep.py MODEL JOB,...` | training instead of the equation, one block after the other: `32s1000r64u1a15-28n` is 32 passages, 1,000 steps per block, rank 64, weight 1 for ordinary text, only the blocks 15 to 28, similar requests protected; `d` at the end trains only the matrix that the equation changes |
+| `damage.py MODEL JOB,... [exact]` | what the model can still do while a saved memory is on: paper 4's tests and the repository's 300 benchmark questions, and greedy recitation; `exact` uses full 32-bit products throughout |
+| `from_peft.py MODEL NAME FOLDER` | turns an adapter of the repository's trainer into a memory for `damage.py` |
 | `switch.py MODEL JOB:N,...` | the rule that switches a memory on, tried on ordinary requests |
 | `chain.py MODEL IX+poem 1 1024` | whole texts from one request each: chapters of *Don Quijote* and Machado's poem |
-| `summary.py`, `figs.py` | tables and figures |
+| `summary.py`, `tables.py`, `table4.py`, `figs.py`, `build.sh` | tables, figures and the PDF |
 
-`train_sweep.py` never sends a gradient from one block to another. There is no end-to-end training in this folder.
+`train_sweep.py` never sends a gradient from one block to another. There is no end-to-end training in this folder. The end-to-end control of Section 7 ran in a separate checkout of the branch `classic_kd`, as its task asks.
+
+The largest runs need the card to themselves. A sweep over Qwen3-4B with 300 passages takes up to 10 GB, one training sweep over Qwen3-1.7B about 6.5 GB.
