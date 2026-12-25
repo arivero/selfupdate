@@ -25,6 +25,13 @@ text. ``--inputs`` sets what a block learns on:
 ``--method equation`` solves each block with the ridge equation of
 ``solve_block_memory.py`` instead of training it.
 
+A memory taught on its texts alone ruins the model while it is on. With
+``--protect-weight 1 --windows 384`` the training also holds each block to the
+untouched model's states on ordinary text (``--protect``: any text files). In
+paper 5 (Section 5) memories trained that way left most of the model's other
+abilities intact. Add conversations that resemble the taught requests to the
+ordinary text: they suffer first.
+
 Build the teacher's answers first, with the same YAML. Only the answers are
 read from that cache, so an ``--index-only`` one will do:
 
@@ -73,6 +80,7 @@ from solve_block_memory import PROTECT, ordinary_text, ridge, size, supported
 
 WARMUP = 30             # steps until the full learning rate
 SLICE = 8192            # words, and states, compared at once for the scores
+PLAIN = 8               # windows of ordinary text per training step
 
 
 def complete(folder: Path) -> bool:
@@ -280,13 +288,17 @@ def climb(file, L, states, tokens, target=None, write=True) -> float:
     return total / states.start[-1]
 
 
-def train_block(file, L, inputs, target, train, log=None) -> Adapters:
-    """Adapters that turn the inputs of block L into the target."""
+def train_block(file, L, inputs, target, train, log=None, plain=None,
+                plain_target=None, protect_weight=0.0) -> Adapters:
+    """Adapters that turn the inputs of block L into the target. With a
+    ``protect_weight`` every step also asks the block to leave some windows of
+    ordinary text (``plain``) where the untouched block puts them."""
     from selfupdate.data.dataset import LengthBucketBatchSampler
     from selfupdate.train.losses import hidden_match
 
     linears, seed = file.linears(L), train.seed * 1000 + L
     draw, parts = torch.Generator().manual_seed(seed), {}
+    pick = torch.Generator().manual_seed(seed + 1)
     for name, linear in linears.items():
         down = torch.empty(train.lora.r, linear.in_features)
         torch.nn.init.kaiming_uniform_(down, a=math.sqrt(5), generator=draw)
@@ -312,6 +324,14 @@ def train_block(file, L, inputs, target, train, log=None) -> Adapters:
                          for row, i in zip(out, items)])
         want = torch.cat([target(i) for i in items]).to(file.device)
         loss = hidden_match(got, want, train.hidden_loss)
+        if protect_weight:
+            some = torch.randint(len(plain), (PLAIN,), generator=pick).tolist()
+            out = file.run(L, plain.padded(some, file.device))
+            loss = loss + protect_weight * hidden_match(
+                torch.cat([row[:plain.lengths[i]]
+                           for row, i in zip(out, some)]),
+                torch.cat([plain_target(i) for i in some]).to(file.device),
+                train.hidden_loss)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         if train.v4_grad_clip > 0:
@@ -376,7 +396,7 @@ def sweep(file, items, windows, folder: Path, train, *, method="train",
           protect_weight=0.01, strength=1e-5, log=None) -> dict:
     """Climb once. ``items`` holds (teacher ids, rows the student sees, first
     row of the answer among them); ``windows`` is [n, length] ordinary text,
-    of which the first ``solve_on`` enter the equations."""
+    of which the first ``solve_on`` enter the equations or the training."""
     folder.mkdir(parents=True, exist_ok=True)
     width = file.stack.embed_tokens.weight.shape[1]
     if states is not None:
@@ -422,7 +442,10 @@ def sweep(file, items, windows, folder: Path, train, *, method="train",
         else:
             before = climb(file, L, student, tokens, target, write=False)
             if method == "train":
-                adapters = train_block(file, L, learns_on, target, train, log)
+                adapters = train_block(
+                    file, L, learns_on, target, train, log,
+                    keeps_on.first(solve_on), plain.__getitem__,
+                    protect_weight if solve_on else 0.0)
             else:
                 adapters = solve_block(
                     file, L, learns_on, target, keeps_on.first(solve_on),
@@ -575,13 +598,15 @@ def main() -> None:
     ap.add_argument("--states", type=Path,
                     help="folder for the states of all texts; default RAM")
     ap.add_argument("--protect", nargs="+", default=list(PROTECT),
-                    help="ordinary text: enters the equations, and its second "
-                         "part shows the damage")
-    ap.add_argument("--protect-weight", type=float, default=0.01,
-                    help="equation only: weight of all ordinary text against "
-                         "all item tokens")
+                    help="ordinary text: enters the equations and, with a "
+                         "weight, the training; its second part shows the "
+                         "damage")
+    ap.add_argument("--protect-weight", type=float,
+                    help="weight of all ordinary text against all item "
+                         "tokens; 0.01 for the equation and 0 for training "
+                         "if not given")
     ap.add_argument("--windows", type=int, default=96,
-                    help="equation only: windows of ordinary text")
+                    help="windows of ordinary text")
     ap.add_argument("--ridge", type=float, default=1e-5,
                     help="equation only")
     args = ap.parse_args()
@@ -608,15 +633,19 @@ def main() -> None:
     if train.lora.dropout:
         raise SystemExit("train.lora.dropout must be 0")
     cfg.run_name += "_sweep" + ("_equation" if args.method == "equation"
+                                else "_protected" if args.protect_weight
                                 else "") + (
         "_teacher_inputs" if args.inputs == "teacher" else "")
 
     tokenizer = AutoTokenizer.from_pretrained(cfg.model.name)
     items, names = load_items(cfg, tokenizer)
     solving = args.method == "equation"
+    if args.protect_weight is None:
+        args.protect_weight = 0.01 if solving else 0.0
+    protecting = solving or args.protect_weight > 0
     solve_on, look_at = ordinary_text(
-        tokenizer, args.protect, args.windows if solving else 1, 16)
-    windows = torch.cat([solve_on, look_at]) if solving else look_at
+        tokenizer, args.protect, args.windows if protecting else 1, 16)
+    windows = torch.cat([solve_on, look_at]) if protecting else look_at
     how = ({"rank": train.lora.r, "ridge": args.ridge,
             "protect_weight": args.protect_weight}
            if solving else
@@ -626,7 +655,9 @@ def main() -> None:
             "seed": train.seed, "betas": list(train.v4_adam_betas),
             "eps": train.v4_adam_eps, "clip": train.v4_grad_clip,
             "weight_decay": train.v4_adam_weight_decay,
-            "bucket": train.length_bucket_width})
+            "bucket": train.length_bucket_width,
+            **({"protect_weight": args.protect_weight,
+                "protect_windows": len(solve_on)} if protecting else {})})
     plan = {"model": cfg.model.name, "dtype": cfg.model.dtype,
             "method": args.method, "inputs": args.inputs, **how,
             "texts": hashlib.sha256(json.dumps(
@@ -651,7 +682,7 @@ def main() -> None:
     result = sweep(
         file, items, windows, folder, train, method=args.method,
         inputs=args.inputs, tokens=args.tokens, states=args.states,
-        solve_on=len(solve_on) if solving else 0,
+        solve_on=len(solve_on) if protecting else 0,
         protect_weight=args.protect_weight, strength=args.ridge, log=log)
     target = run_dir / "checkpoint"
     write_checkpoint(file, folder, target, cfg.model.name)
