@@ -1,7 +1,66 @@
 # Experiment plan & status board
 
-Updated: 2026-07-03 15:00 — ALL QUEUES DRAINED; 27/27 tests green; artifacts final. Metrics: `runs/results.md` (auto) · report: `runs/report.pdf` · logs: `runs/pipeline_*.log`.
+Updated: 2026-07-03 ~12:30 — **repo moved to the 4× L40S machine** (Tier 2).
+On the 3060 machine all queues drained on 2026-07-03 at 15:00, with 27/27 tests green. Its final rows are in waves D to F below.
+Metrics: `runs/results.md` (auto) · report: `runs/report.pdf` · logs: `runs/pipeline_*.log`.
 Base model control: CER 0.932, general-CE 3.278.
+
+## THE GOAL (2026-07-03, standing): a good loss for layerwise training
+
+KD+backprop distilling a prompt is textbook — it is only the baseline/
+reference. The research question: **a loss that trains blocks independently
+and still produces behavior.** "Good" means: recites like KD+CE at matched
+budget, stays block-local (or names the minimal locality concession),
+comparable forgetting, and survives scale. Constraints established today:
+storage is NOT the problem (block-local nmse stores recall = KD through
+layer ~24: lens + graft evidence); the deficit is the last-mile READOUT,
+and readouts must be co-trained, never borrowed (both graft directions
+fail). See docs/hidden_loss.md.
+
+## Wave H — the loss search (🟢 the priority lane)
+
+| candidate | locality | status |
+|---|---|---|
+| nmse (all schedules × FT/LoRA) | strict | ❌ x9, stores but no readout |
+| + last-block CE | strict | ❌ one block can't coordinate |
+| + lens-CE all / deep blocks | strict | 🟡 running (FT + LoRA cells) |
+| l2mse (pure direction) | strict | 🟡 running |
+| + lens-KL to teacher layer-L lens | strict | ⏳ queued (softer than gold-CE) |
+| + tail-CE (k=4 joint window) | k-block concession | seeds 0.142/0.193; k-sweep: k1 0.88, k2 0.53, k4 0.14 |
+| **tail-CE x v2 data** | k=4 concession | **CROWN: CER 0.112 / 90.5% exact; whole-poem anchored 0.034, 312 verses before first error; self-chained 0.436 (all-time bests by 4x)** |
+| + lens-KL deep | strict | ❌ 0.725 — depth doesn't rescue KL; gold CE is the signal |
+| tc at 14B (localization at scale) | strict, zero-comm | 🟡 running (H100) |
+
+## PROJECT SPLIT (2026-07-03 end of day): two tracks
+
+- **Track A — KD/memorization science**: where does KD store content vs
+  model size. Assets: 5-point scale ladder (0.6B..32B), premise-margin trend,
+  teacher ceilings (32B anomaly 0.325 — fix the teacher prompt first!), tc
+  weight-delta peaks (L22/28 vs L35/40 — constant-from-top vs proportional
+  needs a 3rd point), cue-addressable-memory + Quijote verse-drift
+  conversational findings, per-epoch gen_ce instrumentation.
+- **Track B — lw methods**: the loss search. Founding results: tail-CE
+  (champion), deep lens-CE (strict locality), the k-sweep, the storage/
+  readout decomposition with the full ablation 2x2 (docs/hidden_loss.md).
+Queues are frozen at this point; git history holds the full grid.
+
+## Wave G — L40S: scale ladder + backlog drain (🟢 running, scheduler on all 4 cards)
+
+`runs/` and `caches/` did not travel from the 3060, so the queue
+(`scripts/queue.tsv`) rebuilds foundations (kd_ce, kd_full, lw_summed, lw_seq,
+lw_summed_ce — doubles as new-hardware replication), drains waves D/E +
+watchdog backlog, and adds the new arm:
+
+| run | status | note |
+|---|---|---|
+| kd_lora_ce_hi_4b (Qwen3-4B) | ⏳ premise-gated | hi recipe, online teacher |
+| kd_lora_ce_hi_8b (Qwen3-8B) | ⏳ premise-gated | memory-curve point 4 |
+| kd_lora_ce_hi_14b (Qwen3-14B) | ⏳ premise-gated | + recite_long whole-poem |
+
+Premise gates are automated: `evaluate.py --base` → `scripts/premise_gate.py`
+(train unlocks only if base CER > 0.7 — bigger Qwen may already know Machado).
+Not queued (needs dev work first): 32B (2-GPU sharding), 30B-A3B MoE
+(post-combine matching), thinking-mode arm.
 
 ## Wave A — method grid, Qwen3-0.6B, v1 data (✅ done)
 

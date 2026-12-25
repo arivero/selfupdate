@@ -145,3 +145,35 @@ Test-gap note: the suite could not run green during review because the GPU
 was fully packed by the scheduler (all failures were CUDA OOM at fixture
 load); a full-suite run is queued behind a 9 GB free-VRAM requirement
 (`runs/.tests_green`).
+
+## Tokenization is Qwen-family-only by construction (audited 2026-07-03; GENERALIZED same day — see src/selfupdate/chatfmt.py)
+
+Verified on all five ladder models (0.6B/1.7B/4B/8B/14B): identical chat
+template (manual rendering in masking.py == apply_chat_template, student and
+teacher views), same special tokens (<|im_end|> = 151645 = eos), same vocab,
+no BOS. So the current grid is sound. But three Qwen-isms will break silently
+on other families (Llama/SmolLM/Gemma are on the ladder):
+- masking.py hardcodes <|im_start|>/<|im_end|> and the empty-<think> block;
+  Llama-style templates also prepend a BOS that segment-encoding would drop.
+- eval/recite.py line ~70 hardcodes convert_tokens_to_ids("<|im_end|>").
+- teacher/generate.py assumes </think> exists.
+FIXED via src/selfupdate/chatfmt.py: segment pieces are derived from any
+tokenizer's own chat template (sentinel splitting), records re-render at load
+time from their raw question/answer_text fields (exact identity on Qwen —
+tests/test_chatfmt.py), and generation stops use stop_token_id(). Thinking
+mode and rag_tool stay Qwen-only and raise explicit errors elsewhere.
+Remaining for a new family: run build_teacher_cache premise check and eyeball
+one adapted record; Gemma additionally needs sliding-window mask support.
+Qualitative forgetting probe: scripts/sanity_chat.py (trivial questions incl.
+a Quijote control we never train on; queue writes eval/sanity.json per run).
+
+## gpu_scheduler on shared Slurm nodes: device numbering (RESOLVED 2026-07-03 — verbatim ids)
+
+Inside an allocation like CUDA_VISIBLE_DEVICES=0,2,3, the scheduler's
+free_mb probe (`nvidia-smi -i N`) uses PHYSICAL indices while job placement
+(CUDA_VISIBLE_DEVICES=N) uses LOGICAL ones — so the probe can read a
+stranger's card (observed 2026-07-03: probe read rplaza's physical GPU1).
+Benign with MAX_PER_GPU=1 (one job per card, placement correct); wrong if
+tighter packing is ever used on shared nodes. Fix: in gpu_scheduler.sh map
+probe indices through the CUDA_VISIBLE_DEVICES list before calling
+nvidia-smi -i.

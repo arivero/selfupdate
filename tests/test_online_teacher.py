@@ -19,19 +19,16 @@ from selfupdate.train.layerwise import _online_targets
 from selfupdate.train.lora import attach_lora
 
 MODEL = "Qwen/Qwen3-0.6B"
-CACHE_GLOB = "caches/Qwen3-0.6B-rag-remove-*"
 EXAMPLES = "data/poem/examples.jsonl"
 
 
 def _cache_dir():
-    # resolve via config (same as production) — a glob can pick up caches of
-    # OTHER datasets in the same mode (e.g. the v2 examples cache)
-    import sys
-    sys.path.insert(0, "src")
+    """The cache whose config-hash matches base.yaml exactly — a glob would
+    also match caches of other datasets (v2) for the same model+mask."""
     from selfupdate.config import load_config
     from selfupdate.teacher.cache import resolve_cache_dir
 
-    root, _ = resolve_cache_dir(load_config("configs/base.yaml"))
+    root, _ = resolve_cache_dir(load_config("configs/base.yaml", None))
     return root if root.exists() else None
 
 

@@ -37,23 +37,44 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from ..config import ExperimentConfig
 from ..data.dataset import DistillDataset, collate_items
+from ..eval.general import general_ce
 from ..eval.recite import recite_eval
 from ..teacher.cache import TeacherCache, resolve_cache_dir
 from ..utils.runlog import setup_run_dir
 from ..utils.seeding import seed_everything
 from .blocks import BlockStack
-from .losses import answer_ce, hidden_match
+from .losses import answer_ce, hidden_match, lens_kl
 
 
-def local_block_step(stack, L, h_in, pos_emb, target, s0, A, kind, autocast=True):
+def local_block_step(stack, L, h_in, pos_emb, target, s0, A, kind, autocast=True,
+                     lens_ce_w=0.0, gold=None, ans_off=None, lens_kl_w=0.0):
     """One local forward+backward for block L. ``h_in`` must be detached, so
     the recorded graph — and therefore the backward — is confined to block L:
     no gradient from this loss can reach any other block, the lm_head, or the
     logits. Returns (loss value, detached block output). Autocast wraps only
-    the forward+loss; backward runs outside it."""
+    the forward+loss; backward runs outside it.
+
+    ``lens_ce_w > 0`` adds a per-block behavioral auxiliary: block L's output
+    is decoded through the frozen final norm + lm_head (the logit lens) and
+    CE'd against the gold answer — Belilovsky-style local auxiliary heads,
+    for free. The head is frozen and ``h_in`` detached, so locality is
+    untouched: only block L's params see this gradient."""
     with torch.autocast(h_in.device.type, dtype=torch.bfloat16, enabled=autocast):
         h_out = stack.run_block(L, h_in, pos_emb)
         loss = hidden_match(stack.loss_view(L, h_out)[0, s0: s0 + A], target, kind)
+        if lens_ce_w > 0 or lens_kl_w > 0:
+            s_lens = stack.lm_head(
+                stack.final_norm(h_out)[0, s0 + ans_off - 1: s0 + A - 1])
+            if lens_ce_w > 0:
+                loss = loss + lens_ce_w * answer_ce(s_lens, gold)
+            if lens_kl_w > 0:
+                # teacher's layer-L lens distribution as target (target is
+                # the aligned-span teacher hidden, raw for L<n by the cache
+                # convention — norm it the same way as the student side)
+                with torch.no_grad():
+                    t_lens = stack.lm_head(
+                        stack.final_norm(target[ans_off - 1: A - 1]))
+                loss = loss + lens_kl_w * lens_kl(s_lens, t_lens)
     loss.backward()
     return loss.item(), h_out.detach()
 
@@ -73,6 +94,32 @@ def last_block_step(stack, h_in, pos_emb, target, s0, A, ans_off, gold, kind,
             loss = loss + ce_w * answer_ce(logits, gold)
     loss.backward()
     return loss.item(), h_out.detach()
+
+
+def tail_step(stack, L0, h_in, pos_emb, targets, s0, A, ans_off, gold, kind,
+              ce_w, autocast=True):
+    """Joint step for the tail window [L0..n]: blocks are CONNECTED, so the
+    answer-CE at the top can assign credit across the final blocks — the
+    logit-lens finding says block-local matching stores recall fine up to
+    the tail, and the behavioral deficit lives in the last-mile readout.
+    Per-block hidden losses are kept (storage signal). The window is rooted
+    at a detached ``h_in``: no gradient reaches blocks < L0, and the frozen
+    norm/head receive none. Peak graph = ``n - L0 + 1`` blocks."""
+    n = stack.n_layers
+    with torch.autocast(h_in.device.type, dtype=torch.bfloat16, enabled=autocast):
+        h = h_in
+        losses = []
+        for L in range(L0, n + 1):
+            h = stack.run_block(L, h, pos_emb)
+            losses.append(hidden_match(
+                stack.loss_view(L, h)[0, s0: s0 + A], targets[L], kind))
+        total = sum(losses)
+        if ce_w > 0:
+            logits = stack.lm_head(
+                stack.final_norm(h)[0, s0 + ans_off - 1: s0 + A - 1])
+            total = total + ce_w * answer_ce(logits, gold)
+    total.backward()
+    return [l.item() for l in losses], h.detach()
 
 
 def train_layerwise(cfg: ExperimentConfig) -> Path:
@@ -146,7 +193,7 @@ def _make_dataset(cfg, cache, tok, layers, with_teacher_ids=False):
     return DistillDataset(
         cfg.data.examples_path, cache, tok,
         need_layers=layers, need_logits=False,
-        rebase_gap=(cfg.mask.compaction == "stub_gap"),
+        rebase_gap=(cfg.mask.compaction in ("stub_gap", "remove_gap")),
         with_teacher_ids=with_teacher_ids,
     )
 
@@ -257,6 +304,9 @@ def _train_teacher_censored(cfg, stack, tok, log, peft_model):
             r = recite_eval(stack.model, tok, records, limit=8)
             log.log(kind="eval", epoch=epoch, cer=r["cer"], line_exact=r["line_exact"],
                     prefix_lines=r["prefix_lines"],
+                    # per-epoch forgetting reference: CER says when the poem
+                    # arrives, gen_ce says when the model starts paying for it
+                    gen_ce=general_ce(stack.model, tok)["mean_ce"],
                     vram_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2),
                     minutes=round((time.time() - t0) / 60, 1))
             print(f"epoch {epoch}: eval CER {r['cer']:.3f} line-exact {r['line_exact']:.3f}")
@@ -289,19 +339,40 @@ def _train_summed(cfg, stack, cache, tok, log, peft_model=None):
                 h = stack.embed(ids)
                 pos_emb = stack.rope(h, pos)
                 layer_losses = []
+                tail0 = n - cfg.train.tail_ce_blocks + 1 if cfg.train.tail_ce_blocks > 0 else n + 1
                 for L in range(1, n + 1):
                     target = targets[L] if online else it.hidden[L].to(device)
+                    gold = ids[0, it.ans0: it.s0 + it.A]
+                    if L == tail0:
+                        tail_targets = {
+                            LL: (targets[LL] if online else it.hidden[LL].to(device))
+                            for LL in range(tail0, n + 1)
+                        }
+                        tail_losses, h = tail_step(
+                            stack, tail0, h.detach(), pos_emb, tail_targets,
+                            it.s0, it.A, it.ans0 - it.s0, gold,
+                            cfg.train.hidden_loss, cfg.train.tail_ce_weight,
+                        )
+                        layer_losses.extend(tail_losses)
+                        break
                     if L == n:
-                        gold = ids[0, it.ans0: it.s0 + it.A]
                         loss_val, h = last_block_step(
                             stack, h.detach(), pos_emb, target, it.s0, it.A,
                             it.ans0 - it.s0, gold, cfg.train.hidden_loss,
-                            cfg.train.last_block_ce_weight,
+                            max(cfg.train.last_block_ce_weight,
+                                cfg.train.lens_ce_weight
+                                if L >= cfg.train.lens_ce_from else 0.0),
                         )
                     else:
+                        lens_w = (cfg.train.lens_ce_weight
+                                  if L >= cfg.train.lens_ce_from else 0.0)
+                        kl_w = (cfg.train.lens_kl_weight
+                                if L >= cfg.train.lens_kl_from else 0.0)
                         loss_val, h = local_block_step(
                             stack, L, h.detach(), pos_emb, target,
                             it.s0, it.A, cfg.train.hidden_loss,
+                            lens_ce_w=lens_w, gold=gold,
+                            ans_off=it.ans0 - it.s0, lens_kl_w=kl_w,
                         )
                     layer_losses.append(loss_val)
                 accum += 1
@@ -315,9 +386,12 @@ def _train_summed(cfg, stack, cache, tok, log, peft_model=None):
                     step += 1
         if (epoch + 1) % cfg.eval.every_epochs == 0 or epoch == cfg.train.epochs - 1:
             r = recite_eval(stack.model, tok, records, limit=8,
-                            rebase_gap=(cfg.mask.compaction == "stub_gap"))
+                            rebase_gap=(cfg.mask.compaction in ("stub_gap", "remove_gap")))
             log.log(kind="eval", epoch=epoch, cer=r["cer"], line_exact=r["line_exact"],
                     prefix_lines=r["prefix_lines"],
+                    # per-epoch forgetting reference: CER says when the poem
+                    # arrives, gen_ce says when the model starts paying for it
+                    gen_ce=general_ce(stack.model, tok)["mean_ce"],
                     vram_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2),
                     minutes=round((time.time() - t0) / 60, 1))
             print(f"epoch {epoch}: eval CER {r['cer']:.3f} line-exact {r['line_exact']:.3f}")
@@ -438,9 +512,12 @@ def _train_sequential(cfg, stack, cache, tok, log):
             act_cache.advance(stack, L, ds, device)
         if L % 7 == 0 or L == n:
             r = recite_eval(stack.model, tok, records, limit=8,
-                            rebase_gap=(cfg.mask.compaction == "stub_gap"))
+                            rebase_gap=(cfg.mask.compaction in ("stub_gap", "remove_gap")))
             log.log(kind="eval", layer=L, cer=r["cer"], line_exact=r["line_exact"],
                     prefix_lines=r["prefix_lines"],
+                    # per-epoch forgetting reference: CER says when the poem
+                    # arrives, gen_ce says when the model starts paying for it
+                    gen_ce=general_ce(stack.model, tok)["mean_ce"],
                     vram_gb=round(torch.cuda.max_memory_allocated() / 2**30, 2),
                     minutes=round((time.time() - t0) / 60, 1))
             print(f"after layer {L}: eval CER {r['cer']:.3f}")

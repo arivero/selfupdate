@@ -125,3 +125,86 @@ Known limitation, deliberate: local targets came from the *initial* frozen
 teacher. The composition of individually-well-fitted blocks is not guaranteed
 to minimize any end-to-end objective — measuring how much recitation this
 loses relative to KD **is the experiment**, not a bug to engineer away.
+
+## Storage vs readout: the lens decomposition (2026-07-03) and where it sits
+
+Logit-lens depth profiles on matched runs (mean gold-token logprob of the
+answer, decoded through the frozen final norm + lm_head):
+
+| layer | kd_full | lw_seq | lw_summed |
+|---|---|---|---|
+| 20 | -10.5 | -11.1 | -11.2 |
+| 24 | -7.30 | **-7.23** | -8.16 |
+| 28 | **-0.40** | -2.70 | -4.12 |
+
+Under matched training signals, block-local hidden matching STORES the poem
+as well as global KD through layer ~24; the entire behavioral gap opens in
+the last four blocks — the readout. Memorization decomposes into storage
+(depth-distributed, method-invariant, achievable block-locally) and readout
+(a tail circuit that needs multi-block behavioral credit). Corroborations in
+this repo: wave-C ablation (deep layers 25-28 necessary for recitation),
+convergence analysis (shared per-layer delta-magnitude profiles across
+methods), and the single-block-CE hybrid failing while full-backprop KD+CE
+recites.
+
+Positioning against the bibliography (README):
+
+- PKD (Sun 2019, supervise all depths) vs MiniLM (Wang 2020, supervise the
+  top): both half-right — depth-spread supervision wins storage, top
+  supervision is about readout, and MiniLM only works because it backprops
+  through the whole student. Our tail-CE is the synthesis: local below,
+  behavioral credit confined to a bounded top window.
+- Stoehr 2024 (memorization low-layer & localizable) vs Huang 2024
+  (distributed & entangled): the decomposition says both, about different
+  things — storage is distributed and method-invariant, the *recitation
+  behavior* hinges on a small tail circuit. Cf. Hase 2023: where a memory is
+  carried is not where intervening works.
+- Belilovsky 2019 made greedy layerwise training work with per-block
+  auxiliary classifiers; the frozen lens is that auxiliary head for free —
+  grounding for the per-block lens-CE variant (untested bet).
+- Deng 2023 found cross-layer hidden matching "hard to optimize" and escaped
+  via curriculum; the tail window is the orthogonal escape suggested by our
+  lens data.
+
+Mechanism: `tail_ce_blocks` k + `tail_ce_weight` (config), `tail_step()` in
+train/layerwise.py — blocks n-k+1..n connected in one graph, per-block hidden
+losses kept, answer-CE at the top, rooted at a detached input so locality
+below the window is intact (tests/test_tail_ce.py). Cost at scale: k blocks
+of activations instead of all — the 120B story survives with k/n overhead.
+
+### Free-run confirmation: cross-run tail grafts (scripts/tail_graft.py)
+
+Chimeras, k=4, full-corpus free-run CER (no lens anywhere — this answers the
+"lens-at-final-layer is circular for KD" objection):
+
+| model | CER | exact |
+|---|---|---|
+| kd_ce intact | 0.596 | 0.379 |
+| lw_seq intact | 0.928 | 0.000 |
+| lw_seq body + kd_ce tail | 0.926 | 0.000 |
+| kd_ce body + lw_seq tail | 0.932 | 0.054 |
+
+Neither tail transplants: a KD readout cannot decode an lw-trained stream,
+and removing kd_ce's own tail (replacing with lw's) destroys its recitation
+— the readout is necessary AND co-adapted to its body (the delta-direction
+orthogonality, cos ~0.02, is the geometry behind this). Meanwhile lw_tail_ce
+(a tail co-trained on its own lw body) reached CER 0.792 / 5% exact at 20
+epochs — the best layerwise result to date. Together: storage below the tail
+is real and method-invariant in *quality*, but its representation is
+method-specific; readouts must be co-trained, never borrowed.
+
+### The champion 2x2 (tail_graft, k=4, free-run CER / exact)
+
+| body \ tail | champion tail | base (untrained) tail |
+|---|---|---|
+| champion body | **0.142 / 82.3%** | 0.940 / 0% |
+| base body | 0.980 / 0% | 0.922 / 0% (= base) |
+
+Neither half is anything alone. The tail is NOT a database (base body +
+champion tail is WORSE than base alone); the body is unreadable without its
+co-trained readout. Plus the single-layer curves (layer_swap on the
+champion): storage in blocks 1-24 is redundant (ablating almost any single
+one leaves 35-86% exact; layer 7 again the exception), while every tail
+block 25-28 is individually necessary (ablate any one -> 0% exact).
+Memorization under tail-CE = distributed, redundant storage below + a
+compact, fragile, co-adapted retrieval circuit on top.

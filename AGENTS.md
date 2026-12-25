@@ -43,6 +43,34 @@ state (`~/.claude/plans`, agent memory dirs): those do not travel with clones.
   first step): full-FT jobs need launch-requirement ≈ peak + 1.5 GB.
 - Greedy small-job packing starves big-VRAM queue items; give the scheduler
   a drain/priority mode before running mixed grids on the L40S.
+- **Do not abuse filesystem search**: home/repo live on Lustre — recursive
+  `find`/`grep -r` over big trees hammers the metadata servers for everyone.
+  Search only inside the repo (it is small), never sweep `/fs/...`, and prefer
+  `git ls-files`/known paths over crawling.
+
+## L40S cluster environment (Agustina, 2026-07)
+
+- `$HOME` is on Lustre, not under /home. **Always write paths as `~/...`,
+  never `/home/...`** (and avoid hardcoding the absolute Lustre prefix).
+  `~/.cache/huggingface` (model cache), `~/.local/bin` (`hf` CLI) and this
+  repo are all on Lustre — big sequential reads are fine; metadata-heavy
+  crawls are what must be avoided.
+- OpenHPC + Lmod. **No usable system python**: `/usr/bin/python3` is 3.6.8.
+  The conda modules only APPEND to PATH so `module load` does not change
+  `python3` — use absolute paths. Working interpreter for the venv:
+  `/opt/ohpc/pub/apps/anaconda/anaconda-2025/bin/python3` (3.13.5).
+  `python-math/3.11.4` worked historically but pyproject now needs ≥3.12.
+- Driver 560.35 = CUDA 12.6: default pip torch (≥2.12) ships cu130 wheels
+  that FAIL on this driver. Install with
+  `--index-url https://download.pytorch.org/whl/cu128`.
+- No nvcc on PATH; `cudatoolkit/12.9` + `cudnn/9.10` modules exist if a build
+  ever needs them (pip wheels bundle their own CUDA runtime — normally not).
+- No vllm module; LLM-adjacent modules are llama.cpp/b4706,
+  llama-cpp-python/0.3.1, ollama/0.15.1 (irrelevant to training; pip-install
+  vllm into the venv if trace harvesting needs it).
+- Scheduler invocation here: `GPUS="0 1 2 3" MAX_PER_GPU=3
+  nohup setsid bash scripts/gpu_scheduler.sh >> runs/pipeline_sched_main.log
+  2>&1 &` plus `scripts/results_refresher.sh` alongside.
 
 ## What this repo is (one paragraph)
 
@@ -73,7 +101,45 @@ python3 -m venv --system-site-packages .venv   # reuse system torch if recent
   (teacher CE with context ≪ without); if not, the model already knows the
   corpus — pick another corpus/model.
 
+## Multi-node on the shared Lustre (Slurm cluster, 2026-07)
+
+The repo, venv, HF cache and runs/ are ONE directory visible from every node
+(agpul01-09 = 4x L40S each, agpuh01-02 = H100). That is an advantage — one
+results.md/report aggregates all nodes, done-file idempotency is global (a
+run finished anywhere is finished everywhere), models download once — IF
+these conventions hold:
+
+- **This cluster does NOT constrain GPU devices by cgroup**: on a shared
+  node, `CUDA_VISIBLE_DEVICES=1` is PHYSICAL GPU 1 regardless of what Slurm
+  allocated you. Never renumber device ids from 0 — pass the allocation's
+  ids VERBATIM (`GPUS="$(tr ',' ' ' <<<"$CUDA_VISIBLE_DEVICES")"`), or set
+  `GPUS` explicitly to the free physical cards. Incident 2026-07-03: a
+  renumbered lane briefly loaded a model onto another user's card
+  (rlaplaza, agpuh01 GPU 1) before being aborted. Verbatim ids also make
+  the scheduler's `nvidia-smi -i` VRAM probes read the right cards.
+- **One queue file per node/lane** (`QUEUE=scripts/queue_<lane>.tsv`). Two
+  schedulers must never share a queue: done-files appear only at completion,
+  so both would launch the same pending item.
+- **Per-node scheduler state** (`SCHED=runs/.sched-$(hostname -s)`): the lock
+  reaper uses `kill -0 <pid>`, and foreign-node pids look dead — a shared
+  .sched dir would reap live locks and duplicate jobs.
+- **Per-node job log** (`JOBLOG=runs/pipeline_sched_<host>.log`).
+- `evaluate.py --base` needs `--out` per lane (default runs/base-eval-full
+  is the 0.6B control; concurrent base evals would clobber it).
+- results_refresher + report_shipper run on ONE node only (currently the
+  origin L40S node).
+- The venv works on every node (same OS/arch; cu128 wheels cover both
+  sm89/L40S and sm90/H100).
+- `scripts/slurm_h100.sbatch` is the template: submit from the repo root,
+  it wires all of the above (H100 lane = scripts/queue_h100.tsv, 32B arm).
+
 ## Operational conventions
+
+- **Never abort a training run before it has seen ≥12,000 training items**
+  (user rule, 2026-07-03). Rationale: kd_ce_long showed 20-epoch runs
+  undertrain; early "plateaus" (see lw_tail_ce's noisy epochs 5-17) recover.
+  Applies even to runs that look stuck or dominated — matched item budget is
+  what makes the grid comparable.
 
 - Configs: `configs/base.yaml` + one small YAML per run in
   `configs/experiments/`; run outputs land in `runs/<run_name>/`

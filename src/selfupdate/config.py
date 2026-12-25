@@ -34,6 +34,7 @@ class DataConfig:
     long_windows: list = field(default_factory=list)  # e.g. [24, 48]
     paraphrase: bool = False
     part_chunk_lines: int = 0
+    catechism: bool = False  # drill Q&A (follow/precede/cloze/section anchors)
 
 
 @dataclass
@@ -41,9 +42,19 @@ class MaskConfig:
     mode: str = "rag"  # rag | thinking
     max_think_tokens: int = 512
     # how the student's side compacts the privileged block:
-    #   remove   — block deleted outright (zero size)
-    #   stub     — replaced by a short uninformative placeholder token
-    #   stub_gap — stub + position-id gap so RoPE geometry matches the teacher
+    #   remove     — block deleted outright (zero size)
+    #   stub       — replaced by a short uninformative placeholder token
+    #   stub_gap   — stub + position-id gap so RoPE geometry matches the teacher
+    #   remove_gap — no stub, but the aligned span's position ids are rebased
+    #                by the gap. Added 2026-07-03 to complete the 2x2
+    #                (stub tokens x RoPE geometry): wave F concluded
+    #                "teacher-geometry imitation is harmful" from the
+    #                stub_gap-vs-stub delta, where the stub tokens are a
+    #                confound; remove-vs-remove_gap isolates pure geometry.
+    #                Constant-offset invariance (test_position_invariance)
+    #                says the rebase is output-neutral for the base model, so
+    #                any difference is purely about which geometry the
+    #                distilled memory is written at.
     compaction: str = "remove"
 
 
@@ -84,6 +95,25 @@ class TrainConfig:
     # input, so the backward stays confined to block n — output supervision
     # without giving up block-locality.
     last_block_ce_weight: float = 0.0
+    # tail-CE hybrid (summed schedule): the last `tail_ce_blocks` blocks train
+    # JOINTLY — gradient flows within that window so the answer-CE at the top
+    # can do multi-block credit assignment — while everything below stays
+    # block-local. Motivated by the logit-lens finding (2026-07-03): lw stores
+    # recall as well as KD through layer n-4; the deficit is confined to the
+    # readout in the final blocks. 0 = off (pure block-local, the default).
+    tail_ce_blocks: int = 0
+    tail_ce_weight: float = 0.0
+    # per-block lens-CE (summed schedule): every block >= lens_ce_from gets a
+    # behavioral auxiliary through the frozen logit lens — Belilovsky-style
+    # local heads. Strictly block-local (unlike tail_ce): the personalization
+    # / parallelism story is fully preserved. 0 = off.
+    lens_ce_weight: float = 0.0
+    lens_ce_from: int = 1
+    # per-block lens-KL: match the TEACHER's layer-L lens distribution
+    # (softer than gold-CE; strictly local; applies to blocks < n — the last
+    # block has last_block_ce/lens_ce for behavior)
+    lens_kl_weight: float = 0.0
+    lens_kl_from: int = 1
     grad_checkpointing: bool = True
     # sequential schedule
     plateau_patience: int = 3
