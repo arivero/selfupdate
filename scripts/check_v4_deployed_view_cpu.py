@@ -15,7 +15,10 @@ A focused executable check with no stored fingerprint, on tiny random models:
                thousand times larger, as in pre-norm models; ``nmse`` does not;
 * ``solve``    ``solve_block_memory.py`` puts the deployed prompt on the
                teacher's states in every block, leaves base weights alone, and
-               its saved adapter reloads to the same model.
+               its saved adapter reloads to the same model;
+* ``sweep``    ``sweep_blocks.py`` never holds more than one block, gives the
+               memory that the whole model then shows, and a stopped run ends
+               as if it had not been stopped.
 
 Run one group with ``--only NAME``.
 """
@@ -23,7 +26,9 @@ Run one group with ``--only NAME``.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
+import io
 import json
 import sys
 import tempfile
@@ -304,9 +309,89 @@ def check_solve(folder: Path) -> None:
               "untouched, saved adapter reloads")
 
 
+def check_sweep(folder: Path) -> None:
+    """One block in memory, compared with the whole model at the end."""
+    from peft import PeftModel
+
+    from solve_block_memory import size
+    from sweep_blocks import BlockFile, sweep, write_checkpoint
+
+    draw = torch.Generator().manual_seed(3)
+    seen = [0, 1, *range(6, 14)]                    # rows 2 to 5: the passage
+    items = [(torch.randint(3, 64, (14,), generator=draw).tolist(), seen, 6)
+             for _ in range(5)]
+    windows = torch.randint(3, 64, (3, 8), generator=draw)
+    train = ExperimentConfig().train
+    train.lora.r, train.lora.alpha, train.hidden_loss = 4, 8, "row_nmse"
+    train.lr, train.epochs, train.micro_batch = 1e-2, 30, 2
+    for name, model in tiny_models():
+        if name not in FAMILIES:
+            continue
+        source = folder / name.replace(" ", "_")
+        model.eval().save_pretrained(source, max_shard_size="40KB")
+        if name.startswith("gemma4"):
+            try:
+                BlockFile(str(source), torch.float32, CPU)
+            except NotImplementedError:
+                print(f"PASS sweep: {name}: refused, as documented")
+                continue
+            raise AssertionError(f"{name} should have been refused")
+        file = BlockFile(str(source), torch.float32, CPU)
+        blocks, read, real = file.stack.blocks, file.read, []
+
+        def watched(module):
+            out = read(module)
+            real.append(sum(not next(b.parameters()).is_meta for b in blocks))
+            return out
+
+        file.read = watched
+
+        def last_state(whole, ids):
+            kept = []
+            handle = BlockStack(whole).blocks[-1].register_forward_hook(
+                lambda _module, _args, out: kept.append(out))
+            with torch.no_grad():
+                whole(input_ids=torch.tensor([ids]))
+            handle.remove()
+            return kept[0][0]
+
+        for method, inputs in (("equation", "own"), ("train", "own"),
+                               ("train", "teacher")):
+            run = source / f"{method}_{inputs}"
+            args = dict(method=method, inputs=inputs, tokens=30, solve_on=2)
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = sweep(file, items, windows, run, train, **args)
+            assert max(real) == 1, f"{name}: {max(real)} blocks in memory"
+            assert all(p.is_meta for p in file.model.parameters())
+            write_checkpoint(file, run, run / "adapter", str(source))
+            taught = PeftModel.from_pretrained(
+                copy.deepcopy(model), run / "adapter").eval()
+            whole = 0.0
+            for ids, rows, _ in items:
+                want = last_state(model, ids)[rows]
+                got = last_state(taught.get_base_model(),
+                                 [ids[i] for i in rows])
+                whole += float(((got - want).square().mean(-1)
+                                / size(want)).mean()) / len(items)
+            told = result["last_block_miss"]
+            assert abs(whole - told) < 1e-3 * whole + 1e-7, (name, whole, told)
+            for late in ("003", "004"):             # stopped after block 2
+                (run / f"{late}.safetensors").unlink()
+            with contextlib.redirect_stdout(io.StringIO()):
+                again = sweep(file, items, windows, run, train, **args)
+            assert again.pop("resumed_blocks") == 2
+            assert result.pop("resumed_blocks") == 0
+            for key in ("read_mb", "highest_memory_gb"):
+                del again[key], result[key]
+            assert again == result, (name, again, result)
+            print(f"PASS sweep: {name}, {method} on {inputs} states: one "
+                  f"block in memory; the whole model shows the same error "
+                  f"{told:.1e}; a stopped run ends the same")
+
+
 GROUPS = {"rows": check_rows, "teacher": check_teacher,
           "student": check_student, "train": check_train,
-          "loss": check_loss, "solve": check_solve}
+          "loss": check_loss, "solve": check_solve, "sweep": check_sweep}
 
 
 def main() -> None:

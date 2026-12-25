@@ -17,6 +17,9 @@ recitations of it before the last request; the student sees only the request.
     python scripts/recite_text.py recite --experiment E.yaml --text T.txt \\
         --adapters runs/NAME_m*_solved/checkpoint
 
+``sweep_blocks.py`` can take the place of ``solve_block_memory.py``: it holds
+one block of the model at a time and also trains instead of solving.
+
 E.yaml needs ``mask: {mode: rag_system, compaction: remove}``, a model whose
 chat template closes every turn with the same token (Qwen, SmolLM2), and
 ``model: {dtype: float32}`` for all steps: in 16-bit arithmetic one rounding
