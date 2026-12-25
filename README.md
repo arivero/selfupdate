@@ -11,6 +11,11 @@ The supported runtime described below remains available for reproduction.
 block-local recall needs, a first pretrained model on which it works in this
 repository, and why the student should recite a passage before it answers.
 
+[Paper 4](paper/paper4_how_much_fits.md)
+([PDF](paper/paper4_how_much_fits.pdf)) asks how much such a memory holds, uses
+many memories one at a time, and recites chapter IX of *Don Quijote* with
+`scripts/recite_text.py`.
+
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
 sets out experiments on layerwise learning during concurrent inference, with
 explicit timing, memory, retention and evaluation criteria, including an
