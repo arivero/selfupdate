@@ -6,6 +6,11 @@ run. Local learning produced limited, task-dependent recall gains, but no v6
 method met the campaign's promotion criteria. The campaign queue is empty.
 The supported runtime described below remains available for reproduction.
 
+[Paper 3 (24 December 2026)](paper/paper3_recite_then_read.md)
+([PDF](paper/paper3_recite_then_read.pdf)) continues from there: what
+block-local recall needs, a first pretrained model on which it works in this
+repository, and why the student should recite a passage before it answers.
+
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
 sets out experiments on layerwise learning during concurrent inference, with
 explicit timing, memory, retention and evaluation criteria, including an
@@ -37,7 +42,9 @@ optimizer weight and never enter backward.
   hidden-state trajectory.
 - Only the owned block receives gradients.  Embedding, final norm, vocabulary
   head, foreign blocks, and all validation paths remain frozen.
-- Censorship is `flow_mask`; `intact` is the diagnostic control.
+- Censorship is `flow_mask` (passage slots kept and masked) or `remove`
+  (passage rows absent, every other row at its deployed position); `intact`
+  is the diagnostic control.
 - `CE-eval-loss` and `KL-eval-loss` are whole-training-set evaluation metrics,
   never objectives.
 - The staged checkpoint manifest assigns every block to exactly one owner;

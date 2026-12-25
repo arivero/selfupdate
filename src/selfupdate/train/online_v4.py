@@ -15,7 +15,9 @@ exists only for the evaluation relay (M3) and the generation probes.
 Censorship is pure attention censorship: every privileged key (the RAG
 passage AND the prompt text announcing it, ``t_privileged``) is removed from
 the additive attention mask.  Fill content is irrelevant because the fill is
-never attended.
+never attended.  Under ``mask.compaction: remove`` the passage rows are absent
+instead: block L runs on the teacher's rows for the tokens the deployed student
+will see, at the positions they will have there.
 
 Because both the block input and the attention context are teacher-fixed,
 there is NO sequential dependency between answer tokens and NO dependency
@@ -245,6 +247,11 @@ class _V4Cohort:
     the v4 answer-evaluation coordinates, so every teacher-realized answer token
     is counted exactly once per epoch).  ``loss_valid`` marks the training
     subset; ``eval_rows``/``eval_ids`` the evaluation subset.
+
+    Under ``mask.compaction=remove`` all of it is in deployed coordinates
+    instead: the passage rows do not exist and the remaining rows are numbered
+    as the deployed student numbers them.  ``source`` then names the teacher
+    row behind each deployed row; it is None when both share coordinates.
     """
 
     def __init__(self, cfg, ds, indices: list[int], device):
@@ -253,9 +260,25 @@ class _V4Cohort:
         self.example_ids = [p.example_id for p in pairs]
         spans = [ds.cache.span(p.example_id) for p in pairs]
         self.t_len = [int(s["n_teacher"]) for s in spans]
-        self.T = max(self.t_len)
+        self.T = teacher_T = max(self.t_len)
         B = len(pairs)
         censor = cfg.mask.compaction == "flow_mask"
+        removed = cfg.mask.compaction == "remove"
+        self.source = None
+        if removed:
+            rows_of = [_visible_rows(pair) for pair in pairs]
+            for pair, rows in zip(pairs, rows_of):
+                if [pair.teacher_ids[r] for r in rows] != list(pair.student_ids):
+                    raise RuntimeError(
+                        f"{pair.example_id}: the student sequence is not the "
+                        "teacher sequence without its passage (a stub or a "
+                        "fill has no teacher row to learn from)")
+            self.t_len = [len(rows) for rows in rows_of]
+            self.T = max(self.t_len)
+            self.source = torch.zeros((B, self.T), dtype=torch.long)
+            for b, rows in enumerate(rows_of):
+                self.source[b, : len(rows)] = torch.tensor(
+                    rows, dtype=torch.long)
 
         keep = torch.zeros((B, self.T), dtype=torch.bool)
         qpos_rows, loss_rows, eval_marks, eval_ids = [], [], [], []
@@ -264,12 +287,20 @@ class _V4Cohort:
             if censor:
                 for start, stop in _priv_ranges(pair):
                     keep[b, start:stop] = False
-            t0 = pair.t_aligned.start
-            ans0, ans1 = pair.t_answer.start, pair.t_answer.stop
+            row_ids = pair.student_ids if removed else pair.teacher_ids
+            aligned = pair.s_aligned if removed else pair.t_aligned
+            answer = pair.s_answer if removed else pair.t_answer
+            t0 = aligned.start
+            ans0, ans1 = answer.start, answer.stop
             if cfg.train.v4_loss_positions == "answer":
                 loss = list(range(ans0, ans1))
             elif cfg.train.v4_loss_positions == "aligned":
-                loss = list(range(t0, pair.t_aligned.stop))
+                loss = list(range(t0, aligned.stop))
+            elif cfg.train.v4_loss_positions == "visible":
+                # Every row the deployed student computes through its
+                # adapters: the rows before the passage and the question too,
+                # because the answer rows read their K/V.
+                loss = keep[b, : aligned.stop].nonzero().flatten().tolist()
             else:
                 raise NotImplementedError(
                     "v4_loss_positions=thinking_answer needs per-record "
@@ -281,13 +312,13 @@ class _V4Cohort:
             # Evaluation predictor rows: positions p in
             # [ans0-1, t_aligned.stop-1) predict teacher_ids[p+1] — every
             # answer token exactly once, the _bk convention.
-            ev0, ev1 = ans0 - 1, pair.t_aligned.stop - 1
+            ev0, ev1 = ans0 - 1, aligned.stop - 1
             rows = sorted(set(loss) | set(range(ev0, ev1)))
             index_of = {p: i for i, p in enumerate(rows)}
             qpos_rows.append(rows)
             loss_rows.append([index_of[p] for p in loss])
             eval_marks.append([index_of[p] for p in range(ev0, ev1)])
-            eval_ids.append([pair.teacher_ids[p + 1] for p in range(ev0, ev1)])
+            eval_ids.append([row_ids[p + 1] for p in range(ev0, ev1)])
 
         self.Q = max(len(r) for r in qpos_rows)
         self.qpos = torch.zeros((B, self.Q), dtype=torch.long)
@@ -298,9 +329,10 @@ class _V4Cohort:
         self.eval_rows = [torch.tensor(r, dtype=torch.long) for r in eval_marks]
         self.eval_ids = [torch.tensor(i, dtype=torch.long) for i in eval_ids]
         self.n_eval = sum(len(i) for i in eval_ids)
-        self.t0 = torch.tensor([p.t_aligned.start for p in pairs],
-                               dtype=torch.long)
-        self.teacher_ids = torch.zeros((B, self.T), dtype=torch.long)
+        self.t0 = torch.tensor(
+            [(p.s_aligned if removed else p.t_aligned).start for p in pairs],
+            dtype=torch.long)
+        self.teacher_ids = torch.zeros((B, teacher_T), dtype=torch.long)
         repaired_context = (
             cfg.train.v4_context_source == "flow_censored_teacher")
         self.student_ids = (
@@ -336,6 +368,15 @@ class _V4Cohort:
         mask = torch.zeros(allowed.shape, dtype=dtype, device=self.device)
         mask.masked_fill_(~allowed, torch.finfo(dtype).min)
         return mask[:, None]
+
+    def from_teacher(self, states: torch.Tensor, b0: int = 0,
+                     b1: int | None = None) -> torch.Tensor:
+        """Rows ``b0:b1`` of ``[b, T_teacher, ...]`` in this cohort's rows."""
+        if self.source is None:
+            return states
+        index = self.source[b0:b1].to(states.device)
+        index = index.reshape(*index.shape, *([1] * (states.dim() - 2)))
+        return states.gather(1, index.expand(-1, -1, *states.shape[2:]))
 
     def gather_full_inputs(self, cache, layer: int) -> torch.Tensor:
         """[B, T, ...] padded full-sequence i{layer} (prefill input).
@@ -386,6 +427,13 @@ def _priv_ranges(pair) -> list[tuple[int, int]]:
         # [s_aligned.start, t_aligned.start).
         ranges = [(pair.s_aligned.start, pair.t_aligned.start)]
     return [(int(a), int(b)) for a, b in ranges if int(b) > int(a)]
+
+
+def _visible_rows(pair) -> list[int]:
+    """Teacher rows that remain when the passage is removed, in order."""
+    hidden = _priv_ranges(pair)
+    return [row for row in range(len(pair.teacher_ids))
+            if not any(start <= row < stop for start, stop in hidden)]
 
 
 class _TeacherTensors:
@@ -482,8 +530,9 @@ def _online_teacher_capture(cfg, stack, adapters_off, cohort, owned,
     {L: [B,Q,H]}, and (when the final layer is owned) the post-norm teacher
     rows at the eval positions.
     """
-    B, T = len(cohort.indices), cohort.T
+    B = len(cohort.indices)
     ids_full = cohort.teacher_ids.to(device)
+    T = ids_full.shape[1]  # the teacher's length, whatever the cohort's rows
     # Batch-chunk the teacher forward: a full-attention block over a long
     # cohort materializes O(chunk*heads*T*T) SDPA scores, which OOMs at the
     # whole cohort (B=32, T~4096) on 80 GB. Each item's forward is
@@ -534,7 +583,8 @@ def _online_teacher_capture(cfg, stack, adapters_off, cohort, owned,
             # full-causal. NO_PREPARED here would discard that mask.
             for layer in range(1, n_layers + 1):
                 if layer in owned:
-                    inputs_parts[layer].append(h_context.clone())
+                    inputs_parts[layer].append(
+                        cohort.from_teacher(h_context, b0, b1).clone())
                     if stack.is_kv_shared_layer(layer):
                         layer_type = _v4_layer_type(stack, layer)
                         source = context_shared.get(layer_type)
@@ -565,8 +615,9 @@ def _online_teacher_capture(cfg, stack, adapters_off, cohort, owned,
                 else:
                     h_context = h_teacher
                 if layer in owned:
-                    view = (h_teacher if layer < n_layers else
-                            stack.loss_view(n_layers, h_teacher))
+                    view = cohort.from_teacher(
+                        h_teacher if layer < n_layers else
+                        stack.loss_view(n_layers, h_teacher), b0, b1)
                     idx = qpos_chunk.reshape(
                         *qpos_chunk.shape, *([1] * (view.dim() - 2)))
                     idx = idx.expand(-1, -1, *view.shape[2:])
@@ -884,7 +935,10 @@ def _student_trajectory_eval(cfg, stack, ds, cohorts, cache, device, log,
                             range(1, stack.n_layers + 1), None,
                             rotator=rotator)
     _relay_eval_tail(cfg, stack, ds, cohorts, cache, device, log, epoch,
-                     finals, trajectory="student_censored_flow_full_walk",
+                     finals, trajectory=(
+                         "student_passage_removed_full_walk"
+                         if cfg.mask.compaction == "remove" else
+                         "student_censored_flow_full_walk"),
                      teacher_rows_by_cohort=teacher_rows_by_cohort)
 
 
@@ -1207,6 +1261,15 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
                 "v4_context_source=flow_censored_teacher currently supports "
                 "attention K/V blocks only; linear-attention layers present: "
                 f"{recurrent}")
+    removed = cfg.mask.compaction == "remove"
+    if removed:
+        shared = [layer for layer in range(1, n + 1)
+                  if stack.is_kv_shared_layer(layer)]
+        if getattr(stack, "needs_deepseek_masks", False) or shared:
+            raise NotImplementedError(
+                "mask.compaction=remove re-projects K/V at deployed positions "
+                "and does not yet cover compressed context or shared-KV "
+                f"layers (shared-KV layers present: {shared})")
     device = torch.device(cfg.model.device)
     loss_fn = HiddenLoss.from_config(cfg.train, stack)
     B = cfg.train.micro_batch
@@ -1319,13 +1382,16 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
             "configured_hidden_loss"),
         attention_context=(
             "frozen_adapters_off_flow_censored_kv_full_sequence"
-            if repaired_context else "frozen_teacher_kv_full_sequence"),
+            if repaired_context else
+            "frozen_teacher_kv_of_deployed_rows_at_deployed_positions"
+            if removed else "frozen_teacher_kv_full_sequence"),
         linear_attention_rule=(
             "full_sequence_teacher_forced_own_recurrence_flow_censored"),
         sliding_attention_rule="frozen_teacher_kv_windowed_mask",
         kv_gradient="none_query_side_only",
         kv_source=cfg.train.v4_kv_source,
-        censorship="privileged_keys_removed_from_attention",
+        censorship=("privileged_rows_absent_from_student_sequence"
+                    if removed else "privileged_keys_removed_from_attention"),
         loss_positions=cfg.train.v4_loss_positions,
         update_law="one_write_per_block_per_cohort_unaveraged_sum",
         loop_order=cfg.train.v4_loop_order,
@@ -1374,8 +1440,8 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
             targets = cohort.gather_targets(cache, layer).to(device)
         ple_full = stack.per_layer_inputs(
             (cohort.student_ids if repaired_context
-             and cohort.student_ids is not None else cohort.teacher_ids
-             ).to(device))
+             and cohort.student_ids is not None
+             else cohort.from_teacher(cohort.teacher_ids)).to(device))
         ple_query = (cohort.gather_query_inputs(
             ple_full[:, :, layer - 1]) if ple_full is not None else None)
         if layer_type == "linear_attention":
@@ -1789,6 +1855,38 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
                 cuda_synchronized=False,
             )
 
+    @torch.no_grad()
+    def local_losses_before_training() -> dict[str, float]:
+        """Mean local loss of every owned block with its adapters disabled.
+
+        Same route, cells and weighting as an epoch's ``layer_losses``.  The
+        student block is then the frozen block, so this is what the passage
+        contributes to that block's output, also after a warm start.
+        """
+        sums = {layer: torch.zeros((), dtype=torch.float64, device=device)
+                for layer in owned}
+        cells = 0
+        ctx = (contextlib.nullcontext() if adapters_off is None
+               else adapters_off())
+        with ctx:
+            for cohort_idx, cohort in enumerate(cohorts):
+                capture = None
+                if online_source and any(
+                        tensors.get(layer, cohort_idx) is None
+                        for layer in owned):
+                    capture = _online_teacher_capture(
+                        cfg, stack, adapters_off, cohort, owned, device, n)
+                    if capture["eval_rows_teacher"] is not None:
+                        teacher_eval_rows[cohort_idx] = [
+                            r.detach() for r in capture["eval_rows_teacher"]]
+                for layer in owned:
+                    result = local_forward_loss(layer, cohort_idx, capture)
+                    sums[layer] += (result["mean_loss"].double()
+                                    * result["cells"])
+                cells += cohort.cells
+        return {str(layer): float(total.item()) / max(cells, 1)
+                for layer, total in sums.items()}
+
     stopped = False
     expected_eval = sum(c.n_eval for c in cohorts)
     # A negative stage is the fully resident, non-PPP diagnostic lane. Every
@@ -1880,6 +1978,16 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
                 "foreign_blocks_materialized": True,
             })
     tracker.log(log, epoch=0, phase="epoch0", started_at=started_at)
+    start_losses = None
+    if cfg.train.v4_log_loss_left:
+        start_losses = local_losses_before_training()
+        log.log(kind="v4_start_loss", epoch=0, layer_losses=start_losses,
+                evaluation_only=True, used_for_backward=False,
+                optimizer_weight=0.0)
+        if cfg.train.v4_relay_every_cohorts:
+            _student_trajectory_eval(
+                cfg, stack, ds, cohorts, cache, device, log, epoch=0,
+                teacher_rows_by_cohort=teacher_eval_rows, rotator=rotator)
     for epoch in range(cfg.train.epochs):
         if stopped:
             break
@@ -1984,6 +2092,16 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
             layer_losses[str(layer)] = float(state["loss_sum"].item() / cells)
             grad_norms[str(layer)] = float(state["grad_sq"].sqrt().item())
             token_events += state["cells"]
+        loss_left = {}
+        if start_losses is not None and layer_losses:
+            # This epoch's mean loss (each visit measured before its own
+            # write) over the loss before any training.  The mean runs over
+            # blocks because their loss scales are not comparable.
+            share = {layer: loss / max(start_losses[layer], 1e-30)
+                     for layer, loss in layer_losses.items()}
+            loss_left = {
+                "local_loss_left": share,
+                "local_loss_left_mean": sum(share.values()) / len(share)}
         elapsed = max(time.time() - epoch_started, 1e-9)
         util_samples = epoch_state.get("_util", [])
         train_util = (sum(util_samples) / len(util_samples)
@@ -1996,6 +2114,7 @@ def train_online_v4(cfg, stack, tok, log, cache, peft_model=None,
                 **(rotator.take_counters() if rotator is not None
                    and hasattr(rotator, "take_counters") else {}),
                 layer_losses=layer_losses,
+                **loss_left,
                 token_events=token_events,
                 token_events_per_second=token_events / elapsed,
                 physical_writes=sum(

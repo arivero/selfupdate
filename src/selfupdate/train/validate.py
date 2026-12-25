@@ -97,8 +97,29 @@ def validate_knob_schedule(cfg) -> None:
         if train.expert_routing_source != "black_box":
             bad.append("DeepSeek v4 supports black_box routing only")
 
-    if cfg.mask.compaction not in ("flow_mask", "intact"):
-        bad.append("v4 requires flow_mask censorship or intact control")
+    if cfg.mask.compaction not in ("flow_mask", "intact", "remove"):
+        bad.append("v4 requires flow_mask or remove censorship, or the "
+                   "intact control")
+    single_resident = (train.v4_stage == -1 and not train.v4_stage_scoped
+                       and train.v4_weight_residency == "resident")
+    if cfg.mask.compaction == "remove":
+        # Deliberately narrow first version: the store-fill relay and the
+        # staged battery still assume that teacher and student share rows.
+        if train.v4_teacher_source != "online":
+            bad.append("mask.compaction=remove requires "
+                       "v4_teacher_source=online")
+        if not single_resident:
+            bad.append("mask.compaction=remove requires every block resident "
+                       "in one process")
+        if train.v4_context_source != "teacher_uncensored":
+            bad.append("mask.compaction=remove requires "
+                       "v4_context_source=teacher_uncensored")
+        if train.moe_mode != "dense_or_black_box":
+            bad.append("mask.compaction=remove requires "
+                       "moe_mode=dense_or_black_box")
+        if train.v4_error_transport_items:
+            bad.append("v4_error_transport_items has no passage-visible "
+                       "replay under mask.compaction=remove")
     if cfg.cache.runtime_policy not in ("durable", "node_epoch0"):
         raise ValueError("cache.runtime_policy must be durable or node_epoch0")
     if cfg.cache.runtime_policy == "node_epoch0":
@@ -120,8 +141,23 @@ def validate_knob_schedule(cfg) -> None:
 
     if train.v4_loop_order not in ("layer_major", "item_major"):
         bad.append("v4_loop_order must be layer_major or item_major")
-    if train.v4_loss_positions not in ("answer", "aligned", "thinking_answer"):
+    if train.v4_loss_positions not in (
+            "answer", "aligned", "visible", "thinking_answer"):
         bad.append("invalid v4_loss_positions")
+    if train.v4_loss_positions == "visible":
+        if train.v4_teacher_source == "cache":
+            bad.append("v4_loss_positions=visible requires an online or store "
+                       "teacher: the cache has no targets before the aligned "
+                       "span")
+        if train.moe_mode != "dense_or_black_box":
+            bad.append("v4_loss_positions=visible requires "
+                       "moe_mode=dense_or_black_box")
+    if train.v4_log_loss_left:
+        if not single_resident:
+            bad.append("v4_log_loss_left requires every block resident in "
+                       "one process")
+        if train.moe_mode != "dense_or_black_box":
+            bad.append("v4_log_loss_left requires moe_mode=dense_or_black_box")
     if train.v4_teacher_residency not in (
             "auto", "gpu_corpus", "cpu_stream", "rebuild"):
         bad.append("invalid v4_teacher_residency")

@@ -1,0 +1,21 @@
+{
+ "what": "Step 8 of docs/deployed_view_experiment_prompt.md on SmolLM2-135M-Instruct, rank 256, on a CPU: a repeat of the last row of Table 5 with the solver's default texts protected at weight 0.01",
+ "result": {
+  "passages": 16,
+  "questions": 38,
+  "untouched_with_passage": "37/38",
+  "never_taught_direct": "5/38",
+  "recited_exactly": "13/16",
+  "recite_then_read_memory_on": "1/38",
+  "recite_then_read_memory_off": "33/38",
+  "passage_found_by_topic": "28/38",
+  "find_recite_read_by_topic": "25/38",
+  "passage_found_by_looking_through_all": "33/38",
+  "find_recite_read_by_looking_through_all": "31/38",
+  "not_recited_exactly": [
+   "Franz Pieper on Luther's teaching",
+   "farming in California",
+   "corporal punishment"
+  ]
+ }
+}

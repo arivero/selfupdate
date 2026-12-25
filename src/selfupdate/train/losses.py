@@ -8,8 +8,8 @@ cached teacher.
 
 Four families of hidden-match kinds:
 
-- geometric (``nmse``, ``l2mse``, ``cosine``, ``huber``): compare hidden
-  vectors directly, in the residual-stream metric.
+- geometric (``nmse``, ``row_nmse``, ``l2mse``, ``cosine``, ``huber``): compare
+  hidden vectors directly, in the residual-stream metric.
 - local-increment (``delta_cosine``): compare the current student block's
   update ``student_h - teacher_input`` with the same teacher block's update
   ``teacher_h - teacher_input``.  The input is the detached teacher anchor,
@@ -40,8 +40,9 @@ import torch.nn.functional as F
 
 from ..eval.teacher_output import EVALUATION_ONLY_OUTPUT_NAMES
 
-GEOMETRIC_KINDS = ("nmse", "l2mse", "cosine", "huber", "charbonnier",
-                   "clipped_nmse", "contrastive", "relational_state", "zero")
+GEOMETRIC_KINDS = ("nmse", "row_nmse", "l2mse", "cosine", "huber",
+                   "charbonnier", "clipped_nmse", "contrastive",
+                   "relational_state", "zero")
 LOCAL_INCREMENT_KINDS = ("delta_cosine",)
 VOCAB_KINDS = ("vocab_mse", "vocab_cycle_mse", "vocab_cosine_sampled", "lens_kl", "lens_js",
                "tuned_lens_kl", "vocab_fisher")
@@ -66,7 +67,9 @@ def hidden_match(
     """Per-layer hidden-state matching loss (geometric kinds).
 
     nmse — MSE normalized by the teacher's mean squared norm, so layers of
-    different scales weigh comparably. l2mse — MSE between L2-normalized
+    different scales weigh comparably. row_nmse — the same, but every row is
+    normalized by its own teacher size, so that one giant row (the first token
+    of pre-norm models) does not set the scale. l2mse — MSE between L2-normalized
     vectors (PKD-style stabilizer, direction only). cosine — 1 minus mean
     per-position cosine similarity (direction only, linear in angular error
     near the optimum). huber — smooth-L1 in units of the teacher RMS
@@ -80,6 +83,12 @@ def hidden_match(
         return student_h.sum() * 0.0
     if kind == "nmse":
         return F.mse_loss(student_h, teacher_h) / teacher_h.pow(2).mean().clamp_min(1e-8)
+    if kind == "row_nmse":
+        # Pre-norm models give the first token a state thousands of times
+        # larger than any other. Pooled as in nmse, it sets everyone's scale.
+        size = teacher_h.pow(2).mean(-1)
+        size = size.clamp_min(1e-3 * size.median()).clamp_min(1e-8)
+        return ((student_h - teacher_h).pow(2).mean(-1) / size).mean()
     if kind == "l2mse":
         return F.mse_loss(F.normalize(student_h, dim=-1), F.normalize(teacher_h, dim=-1))
     if kind == "cosine":

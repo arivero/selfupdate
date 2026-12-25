@@ -229,6 +229,48 @@ rules, each an owner decision.
 4. **Depth.** Vocabulary values have a direct meaning only near the output.
    Writing them in late blocks alone would break depth-uniform treatment.
 
+### Measured: the compatible variant
+
+`scripts/solve_block_memory.py` implements the variant of point 1. Its targets
+are teacher hidden states, ordinary text is held in the same equation (point 3)
+and every block gets the same kind of equation (point 4). The result is a LoRA
+on `down_proj`, so base weights stay frozen (point 2). By default a block reads
+what the solved blocks below it produce, which is v5's input rule and not
+v4.6's; `--inputs teacher` keeps v4.6's inputs.
+
+In December 2026 a separate program ran the same solver on GPT-1 (117M, 12
+blocks, MLP width 3,072). The items were invented lines that GPT-1 recites with
+the passage in its prompt. The scores are exact greedy recitation without it.
+
+| Lines | Deployed tokens | Solved, rank 256 | Solved, full rank | End-to-end LoRA, rank 64 |
+|---|---|---|---|---|
+| 16 | 354 | 16 | 16 | 16 |
+| 23 | 508 | 23 | 23 | not run |
+| 48 | 1,064 | 34 | 38 | not run |
+| 96 | 2,132 | 17 | 21 | not run |
+| 156 | 3,467 | 1 | 3 | 153 |
+
+- Lower ranks failed: for the 16 lines, rank 64 gave 3 and rank 128 gave 13.
+- With v4.6's inputs, 48 lines gave 1 instead of 38 at full rank, because the
+  small errors of independent blocks add up.
+- Ordinary text still changed. At rank 256 the most likely next token stayed the
+  same in 77% of places after 16 lines and in 69% after 48. End-to-end training
+  that protects ordinary text kept 88% and recited all 16.
+- The memory is tied to its prompt. With the question in other words it recited
+  2 of 16; the model with the passage managed 11 and end-to-end training 16.
+  After a different opening text it recited none.
+
+Matching the state of every layer therefore ran out of room at one to two
+thousand tokens here, even at full rank, long before the information count above
+matters.
+
+On SmolLM2-135M-Instruct the script itself wrote 16 short passages (1,100
+tokens) at rank 256 with almost no protection of ordinary text; 13 were recited
+exactly. Switched on only to recite, that memory let the untouched model answer
+32 of 38 questions it had never been taught. See
+[paper 3](../paper/paper3_recite_then_read.md). The script has not been run on a
+pretrained Qwen.
+
 ### Testable consequence
 
 On existing validation items, a stored association should keep
