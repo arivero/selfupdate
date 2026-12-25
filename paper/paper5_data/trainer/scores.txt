@@ -68,3 +68,7 @@ run complete: runs/kd_twin_deployed_5items
 exact 3/5 = 0.6000
 standard macro 0.3033 {'arc_easy': 0.29, 'arc_challenge': 0.31, 'hellaswag': 0.31}
 === 17:21:01 done
+== control repeated with 100 epochs
+epoch 99: eval CER 0.074 line-exact 0.733
+exact 3/5 = 0.6000
+standard macro 0.3067 {'arc_easy': 0.31, 'arc_challenge': 0.32, 'hellaswag': 0.29}

@@ -19,7 +19,6 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `damage.py MODEL JOB,... [exact]` | what the model can still do while a saved memory is on: paper 4's tests and the repository's 300 benchmark questions, and greedy recitation; `exact` uses full 32-bit products throughout |
 | `from_peft.py MODEL NAME FOLDER` | turns an adapter of the repository's trainer into a memory for `damage.py` |
 | `switch.py MODEL JOB:N,...` | the rule that switches a memory on, tried on ordinary requests |
-| `chain.py MODEL IX+poem 1 1024` | whole texts from one request each: chapters of *Don Quijote* and Machado's poem |
 | `summary.py`, `tables.py`, `table4.py`, `figs.py`, `build.sh` | tables, figures and the PDF |
 
 `train_sweep.py` never sends a gradient from one block to another. There is no end-to-end training in this folder. The end-to-end control of Section 7 ran in a separate checkout of the branch `classic_kd`, as its task asks.
