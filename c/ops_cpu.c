@@ -43,7 +43,15 @@ void drop(float *x)
     free(p);
 }
 double card_peak(void) { return most; }
-double card_free(void) { return 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE); }
+double card_free(void)                  /* what could be had: also the memory that only holds copies of files */
+{
+    double kb = 0;
+    char line[256];
+    FILE *f = fopen("/proc/meminfo", "r");
+    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %lf", &kb) == 1) break;
+    if (f) fclose(f);
+    return kb ? kb * 1.024e-6 : 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE);
+}
 void move(float *to, const float *from, size_t n) { memcpy(to, from, n * sizeof *to); }
 void zero(float *x, size_t n) { memset(x, 0, n * sizeof *x); }
 void finish(void) {}

@@ -18,7 +18,7 @@ for rows, M, H, rank in ((3000, 700, 96, 96), (9000, 1536, 200, 200), (9000, 153
 # experts: every row visits k of E small maps; the reference is the full system with E U unknowns
 class Visits(C.Structure):
     _fields_ = [("rows", L), ("first", C.POINTER(L)), ("from_", P), ("where", P), ("q", P), ("c", P)]
-lib.card.restype = P; lib.card.argtypes = [C.c_size_t]; lib.move.argtypes = [P, P, C.c_size_t]; lib.equation_experts.argtypes = [C.POINTER(Visits), L, L, L, L, L, C.c_double, C.c_int, P, C.POINTER(C.c_double)]
+lib.card.restype = P; lib.card.argtypes = [C.c_size_t]; lib.move.argtypes = [P, P, C.c_size_t]; lib.equation_experts.argtypes = [C.POINTER(Visits), L, L, L, L, L, C.c_double, C.c_int, C.c_double, P, C.POINTER(C.c_double)]
 def put(a):
     a = np.ascontiguousarray(a, np.float32); d = lib.card(a.size); lib.move(d, p(a), a.size); return d
 import os
@@ -30,7 +30,7 @@ for way, E, k, U, H, rows, parts in [(w, *x) for w in ("written out", "iterated"
         order = np.argsort(who.ravel(), kind="stable"); where = np.empty(n * k); where[order] = np.arange(n * k); first = np.concatenate([[0], np.cumsum(np.bincount(who.ravel(), minlength=E))]); f = np.zeros((n, E, U)); np.put_along_axis(f, who[:, :, None], q, 1)
         full.append(f.reshape(n, -1)); right.append(c); batches.append(Visits(n, (L * (E + 1))(*first), put(order // k), put(where), put(q.reshape(-1, U)[order]), put(c)))
     F, Y = np.concatenate(full), np.concatenate(right); G = F.T @ F; ridge = 1e-5 * np.trace(G) / (E * U); D = np.linalg.solve(G + ridge * np.eye(E * U), F.T @ Y); d = lib.card(E * U * H); rest = C.c_double(); t = time.perf_counter()
-    n = lib.equation_experts((Visits * parts)(*batches), parts, E, k, U, H, 1e-5, 400, d, C.byref(rest)); mine = np.empty((E * U, H), np.float32); lib.move(p(mine), d, mine.size); t = time.perf_counter() - t; mine = mine.astype(float)
+    n = lib.equation_experts((Visits * parts)(*batches), parts, E, k, U, H, 1e-5, 400, 0.0, d, C.byref(rest)); mine = np.empty((E * U, H), np.float32); lib.move(p(mine), d, mine.size); t = time.perf_counter() - t; mine = mine.astype(float)
     cost = lambda D: ((F @ D - Y) ** 2).sum() + ridge * (D ** 2).sum(); far = np.linalg.norm(F @ (mine - D)) / np.linalg.norm(F @ D); more = cost(mine) / cost(D) - 1; ok = far < 1e-3 and more < 1e-6; wrong += not ok
     print(f"{way}: {rows} rows, {k} of {E} experts with {U} units: {n} steps, residual {rest.value:.0e}, fitted values differ by {far:.1e}, cost higher by {more:.1e}, {t:.2f} s", "PASS" if ok else "FAIL")
 sys.exit(wrong)

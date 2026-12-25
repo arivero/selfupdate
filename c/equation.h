@@ -17,8 +17,10 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
  *     where[r k+i] the i-th visit of row r          (card() array)
  *     q[v U ..]    what enters the expert's last matrix, times the visit's share and the row's weight
  *     c[r H ..]    what the row lacks, times its weight
- * D is a card() array, E x U x H. */
+ * D is a card() array, E x U x H. Where the solution has to be approached step by step, that ends after `most` steps, or
+ * when ten steps have taken away less than the share `enough` of the error that is left (0: never). *rest is then the
+ * relative residual of the normal equations. */
 typedef struct { long rows; long *first; float *from, *where, *q, *c; } Visits;
-int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, float *D,
-                     double *rest);
+int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, double enough,
+                     float *D, double *rest);
 #endif

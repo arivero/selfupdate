@@ -483,9 +483,11 @@ work on each token. Which of the two numbers counts?
 
 | Run | Model | Units in all | Units active per token | Forecast, tokens without error: all / active | Status |
 |---|---|---|---|---|---|
-| 1 | Granite 3.1 1B-A400M | 393,216 | 98,304 | 21-33k / 5-8k | started 25 December |
+| 1 | Granite 3.1 1B-A400M | 393,216 | 98,304 | 21-33k / 5-8k | 32 of 32 passages (3,521 tokens) and 127 of 128 (14,757 tokens; the teacher itself recites 127): **all units count**. 200 and 300 passages follow |
 | 2 | Qwen3-30B-A3B | 4,718,592 | 294,912 | 248-393k / 16-25k | files on their way |
 | 3 | Qwen3-32B, dense | 1,638,400 | | 86-137k | planned, about one night |
 | 4 | the better of 2 and 3 | | | as much of *Don Quijote* as fits (664k tokens in all) | planned |
 
 Every trained run measures the damage on the way (`sweep --tests data/eval/memory_tests_v1.jsonl`).
+Which models other cards could be taught, up to four large ones, is calculated in
+[docs/which_model_on_which_card.md](docs/which_model_on_which_card.md).

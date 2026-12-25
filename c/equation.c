@@ -443,7 +443,7 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
 }
 
 /* D is where it starts */
-static int many_rows(const Mixture *w, long N, double ridge, double mean, float *G, float *hG, int most, float *D, double *rest)
+static int many_rows(const Mixture *w, long N, double ridge, double mean, float *G, float *hG, int most, double enough, float *D, double *rest)
 {
     const long E = w->E, U = w->U, H = w->H;
     const size_t all = (size_t)E * U * H, rows = (size_t)N * H;
@@ -474,8 +474,16 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
     for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) move(Y + row * H, v->c, v->rows * H);
     collect(w, Y, R);
     const double size = inner(R, R, all);
+    /* how much of |c - q D|^2 + ridge |D|^2 is there now? every step tells by how much it goes down */
+    double left = ridge * inner(D, D, all), ago[10] = {0};
     apply(w, D, Y), collect(w, Y, Q);
     blend(R, -1, Q, 1, all), blend(R, -ridge, D, 1, all);       /* R = q' (c - q D) - ridge D */
+    row = 0;
+    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
+        move(w->yx, v->c, v->rows * H);
+        blend(w->yx, -1, Y + row * H, 1, v->rows * H);
+        left += inner(w->yx, w->yx, v->rows * H);
+    }
     double rz = 0;
     int steps = 0;
     for (;; steps++) {                                  /* one step length for all columns: they are one large system */
@@ -489,6 +497,9 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
         blend(Q, ridge, P, 1, all);
         const double a = rz / inner(P, Q, all);
         blend(D, a, P, 1, all), blend(R, -a, Q, 1, all);
+        left -= a * rz;
+        if (steps >= 10 && ago[steps % 10] - left < enough * left) { steps++; *rest = sqrt(inner(R, R, all) / size); break; }
+        ago[steps % 10] = left;
     }
     float *gone[] = {R, Z, P, Q, Y};
     for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
@@ -514,7 +525,8 @@ static int written_out(const Visits *v, long batches, long N, long E, long k, lo
     return steps;
 }
 
-int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, float *D, double *rest)
+int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, double enough,
+                     float *D, double *rest)
 {
     long rows = 0, N = 0;
     for (long b = 0; b < batches; b++) { if (v[b].rows > rows) rows = v[b].rows; N += v[b].rows; }
@@ -545,7 +557,7 @@ int equation_experts(const Visits *v, long batches, long E, long k, long U, long
         if (M <= 32768 && small < 0.8 * card_free() && !iterate) steps += written_out(v, batches, N, E, k, U, H, strength, D, rest);
         else {
             w.hq = card(rows * k * U), w.yx = card(rows * k * H), G = card(E * U * U);
-            steps += many_rows(&w, N, ridge, total / M, G, hG, most, D, rest);
+            steps += many_rows(&w, N, ridge, total / M, G, hG, most, enough, D, rest);
         }
     }
     drop(w.hq), drop(w.yx), drop(G), drop(hG);

@@ -370,7 +370,7 @@ static int solve_experts(Block *b, Tape *t, const Options *o, const Lesson *l, d
     for (int part = 0; part < 3; part++)
         if (l[part].x->texts) n = visits_of(b, t, &l[part], part ? o->weight * l[0].x->rows / l[part].x->rows : 1, on_card, &v, n);
     float *D = card(E * U * H), *eye = card(U * U), *h = ram(U * U);
-    const int steps = equation_experts(v, n, E, b->active, U, H, o->strength, o->refine, D, rest);
+    const int steps = equation_experts(v, n, E, b->active, U, H, o->strength, o->refine, 0.01, D, rest);
     for (long i = 0; i < U * U; i++) h[i] = i % (U + 1) == 0;
     move(eye, h, U * U);
     for (long e = 0; e < E; e++) gemm(1, 0, H, U, U, 1, D + e * U * H, H, eye, U, 1, b->m[DOWN].W + e * U * H, U);
