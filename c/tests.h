@@ -4,7 +4,7 @@
  * The file has one item per line, of three sorts:
  *   {"kind": "facts", "system": "...", "request": "...", "answers": ["...", "..."]}
  *        The untouched model knows it if it would say one of these answers token by token; the memory leaves it
- *        alone if the taught model would still say it.
+ *        alone if the taught model would still say it. "beginnings" may be given as well: answers that go on.
  *   {"kind": "arc_easy", "prompt": "...", "choices": ["...", "..."], "target": 0}
  *        A plain text with several endings. The model picks the one with the highest mean log-probability per token.
  *   {"kind": "prose", "text": "..."}

@@ -34,7 +34,7 @@ class Battery:
             ids = n.ids(ordinary_text(n, f)); B = [ids[i:i + 128] for i in range(0, len(ids) - 127, 128)]; B = B[int(.85 * len(B)):]; s.T[name] = torch.tensor([B[i * len(B) // 24] for i in range(24)], device=DEV)
         ids = n.ids(" ".join((ROOT / "data/quijote/pg2000.txt").read_text(encoding="utf-8")[1500000:1560000].split())); s.T["Spanish"] = torch.tensor([ids[i * 256:i * 256 + 128] for i in range(24)], device=DEV)
         s.F, s.K, s.C = F, KNOW, sent; a = s.answers()
-        (WORK / f"answers_{n.name}.json").write_text(json.dumps(dict(reading=[dict(passage=p["n"], question=f["question"], answer=t, right=o) for (p, f), t, o in zip(F, *a["reading"])], facts=[dict(question=q, answer=t, right=o) for (q, _), t, o in zip(KNOW, *a["known"])]), ensure_ascii=False), encoding="utf-8")
+        (WORK / f"answers_{n.name}.json").write_text(json.dumps(dict(reading=[dict(passage=p["n"], question=f["question"], answer=t, right=o, ended=e) for (p, f), t, o, e in zip(F, *a["reading"], s.ended[0])], facts=[dict(question=q, answer=t, right=o, ended=e) for (q, _), t, o, e in zip(KNOW, *a["known"], s.ended[1])]), ensure_ascii=False), encoding="utf-8")
         s.all = dict(reading=[sum(a["reading"][1]), len(F)], known=[sum(a["known"][1]), len(KNOW)], copy=[sum(a["copy"][1]), len(sent)])
         keep = lambda X, ok, m: [x for x, o in zip(X, ok) if o][:m]
         s.F, s.K, s.C = keep(s.F, a["reading"][1], READING), keep(s.K, a["known"][1], KNOWN), keep(s.C, a["copy"][1], COPY)
@@ -42,7 +42,10 @@ class Battery:
         print("untouched model answers", s.all, flush=True)
 
     def answers(s):
-        n = s.net; say = lambda pr, lim: [n.tok.decode(x[:-1] if x and x[-1] == n.end else x) for x in s.w.greedy(pr, lim)]
+        n = s.net; s.ended = []
+
+        def say(pr, lim):
+            g = s.w.greedy(pr, lim); s.ended.append([bool(x) and x[-1] == n.end for x in g]); return [n.tok.decode(x[:-1] if e else x) for x, e in zip(g, s.ended[-1])]
         x = say([n.ids(n.head + READ + p["text"] + n.ask(f["question"])) for p, f in s.F], [32] * len(s.F))
         y = say([n.ids(n.head + n.ask(q)) for q, _ in s.K], [32] * len(s.K))
         z = say([n.ids(n.head + n.ask(f"Repeat this sentence word for word: {c}")) for c in s.C], [len(n.ids(c)) + 8 for c in s.C])

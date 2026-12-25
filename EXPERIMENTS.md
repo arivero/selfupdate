@@ -469,3 +469,23 @@ The 10:00 Madrid snapshot records 566 outcomes and 212 verified passes. The smal
 The context-64 probe first replayed the full chapter exactly at step 165,000. At step 240,000 the full-context error count was zero, and suffix-nine and swapped-prefix errors were 3,379 and 3,171 out of 3,634 positions. These interventions showed no sustained late improvement. The planned width-2, 96-layer diagnostic had no recorded outcome by the cutoff.
 
 [Final report](lain/notes/chapter2-final-report.md) · [PDF](lain/notes/chapter2-final-report.pdf) · [Outcome table](lain/notes/chapter2-final-results.csv) · [Prefix trajectory](lain/notes/chapter2-final-prefix-metrics.csv)
+
+## One 12 GB card: larger models, less harm, and experts (from 2026-12-25)
+
+Branch `paper5`, one RTX 3060. The results so far are in [paper 5](paper/paper5_room_after_all.md). The programs in
+[`c/`](c/README.md) do the sweeps without Python; one block of the model is on the card at a time, so the model's size is
+limited by the disk.
+
+The owner's order of 25 December: finish the experiments that are running, then **one run at a time with the whole card**,
+and models with experts beside the dense ones. Paper 5 found that a memory solved with the equation is free of errors with
+12 to 19 MLP units of the whole model for every token of text. A model with experts has many units, and only a few of them
+work on each token. Which of the two numbers counts?
+
+| Run | Model | Units in all | Units active per token | Forecast, tokens without error: all / active | Status |
+|---|---|---|---|---|---|
+| 1 | Granite 3.1 1B-A400M | 393,216 | 98,304 | 21-33k / 5-8k | started 25 December |
+| 2 | Qwen3-30B-A3B | 4,718,592 | 294,912 | 248-393k / 16-25k | files on their way |
+| 3 | Qwen3-32B, dense | 1,638,400 | | 86-137k | planned, about one night |
+| 4 | the better of 2 and 3 | | | as much of *Don Quijote* as fits (664k tokens in all) | planned |
+
+Every trained run measures the damage on the way (`sweep --tests data/eval/memory_tests_v1.jsonl`).

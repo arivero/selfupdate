@@ -7,6 +7,7 @@
 typedef struct { long texts, rows, *start, *len; float *h; } States;    /* text i has len[i] rows from row start[i] */
 
 States states_new(long texts, const long *len, long width, int on_card);
+States states_file(long texts, const long *len, long width, const char *folder);        /* in a nameless file of this folder */
 void embed(const Model *m, States *s, long text, const int *ids, const long *rows);     /* first states: the tokens' own vectors */
 void climb(const Block *b, Tape *t, States *s);                         /* all states through the block */
 /* the next texts that fit into the tape: how many, from text i on; start gets their places */

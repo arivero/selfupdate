@@ -21,7 +21,9 @@ class Visits(C.Structure):
 lib.card.restype = P; lib.card.argtypes = [C.c_size_t]; lib.move.argtypes = [P, P, C.c_size_t]; lib.equation_experts.argtypes = [C.POINTER(Visits), L, L, L, L, L, C.c_double, C.c_int, P, C.POINTER(C.c_double)]
 def put(a):
     a = np.ascontiguousarray(a, np.float32); d = lib.card(a.size); lib.move(d, p(a), a.size); return d
-for E, k, U, H, rows, parts in ((12, 3, 40, 30, 900, 2), (32, 8, 48, 24, 2500, 3), (12, 3, 40, 30, 300, 1), (32, 8, 48, 24, 1200, 3)):       # many rows, then few
+import os
+for way, E, k, U, H, rows, parts in [(w, *x) for w in ("written out", "iterated") for x in ((12, 3, 40, 30, 900, 2), (32, 8, 48, 24, 2500, 3), (12, 3, 40, 30, 300, 1), (32, 8, 48, 24, 1200, 3))]:
+    os.environ.pop("EQUATION_ITERATE", 0) if way[0] == "w" else C.CDLL(None).setenv(b"EQUATION_ITERATE", b"1", 1)
     scale = np.exp(-np.arange(U) / U * 6) * 5; mix = np.linalg.qr(r.standard_normal((U, U)))[0]; full, right, batches = [], [], []; pop = np.exp(-np.arange(E) / 8)
     for _ in range(parts):
         n = rows // parts; who = np.argsort(-(np.log(pop) + r.gumbel(size=(n, E))), 1)[:, :k]; q = ((r.standard_normal((n, k, U)) + .8 * r.standard_normal((n, 1, U))) * scale) @ mix * r.random((n, k, 1)); c = r.standard_normal((n, H)) + q[:, 0] @ r.standard_normal((U, H)) * .2
@@ -30,5 +32,5 @@ for E, k, U, H, rows, parts in ((12, 3, 40, 30, 900, 2), (32, 8, 48, 24, 2500, 3
     F, Y = np.concatenate(full), np.concatenate(right); G = F.T @ F; ridge = 1e-5 * np.trace(G) / (E * U); D = np.linalg.solve(G + ridge * np.eye(E * U), F.T @ Y); d = lib.card(E * U * H); rest = C.c_double(); t = time.perf_counter()
     n = lib.equation_experts((Visits * parts)(*batches), parts, E, k, U, H, 1e-5, 400, d, C.byref(rest)); mine = np.empty((E * U, H), np.float32); lib.move(p(mine), d, mine.size); t = time.perf_counter() - t; mine = mine.astype(float)
     cost = lambda D: ((F @ D - Y) ** 2).sum() + ridge * (D ** 2).sum(); far = np.linalg.norm(F @ (mine - D)) / np.linalg.norm(F @ D); more = cost(mine) / cost(D) - 1; ok = far < 1e-3 and more < 1e-6; wrong += not ok
-    print(f"{rows} rows, {k} of {E} experts with {U} units: {n} steps, residual {rest.value:.0e}, fitted values differ by {far:.1e}, cost higher by {more:.1e}, {t:.2f} s", "PASS" if ok else "FAIL")
+    print(f"{way}: {rows} rows, {k} of {E} experts with {U} units: {n} steps, residual {rest.value:.0e}, fitted values differ by {far:.1e}, cost higher by {more:.1e}, {t:.2f} s", "PASS" if ok else "FAIL")
 sys.exit(wrong)

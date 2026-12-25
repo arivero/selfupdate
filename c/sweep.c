@@ -59,14 +59,16 @@ static const char USAGE[] =
     "  --weight 1       weight of the ordinary text, and of the similar requests, against the taught texts\n"
     "  --tests F        measures what the memory does to the rest of the model (file format: tests.h)\n"
     "  --states ram     where all states wait: ram, card, or auto\n"
+    "  --teacher-states FOLDER   keeps the teacher's states in a file there: for more text than main memory can hold\n"
+    "  --shown 3        finished recitations in the teacher's prompt\n"
     "  --exact          no reduced precision in the training steps (cards only)\n"
     "  --seed 1\n"
     "\n"
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests;
-    long files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states;
+    long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation;
@@ -122,7 +124,7 @@ static double normal(void)
 
 /* ---------------------------------------------------------------- what is taught */
 typedef struct {
-    int *teacher;                       /* the teacher's tokens: prompt with the text, three finished recitations, request, text */
+    int *teacher;                       /* the teacher's tokens: prompt with the text, some finished recitations, request, text */
     long n, *seen, k, answer;           /* the rows that the student sees too, and where among them the text begins */
 } Item;
 typedef struct { long texts, *len; int **ids; } Tokens; /* ordinary text */
@@ -131,17 +133,17 @@ static long ids_of(const Tokenizer *t, const char *s, int **ids) { return tokeni
 
 static const char SYSTEM[] = "You are a helpful assistant.";
 static char *ask(const Model *m, const char *request) { return say("%s%s%s", m->user, request, m->answer); }
-static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text)
+static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text, long shown_times)
 {
     int *part[4];
     char *request = ask(m, key), *shown = say("\n\nText:\n%s", text), *head = say("%s%s", m->system, SYSTEM);
     const long a = ids_of(t, head, &part[0]), s = ids_of(t, shown, &part[1]), q = ids_of(t, request, &part[2]), x = ids_of(t, text, &part[3]);
-    Item i = {.n = a + s + 4 * (q + x) + 1, .k = a + q + x + 1, .answer = a + q};
+    Item i = {.n = a + s + (shown_times + 1) * (q + x) + 1, .k = a + q + x + 1, .answer = a + q};
     i.teacher = malloc(i.n * sizeof *i.teacher), i.seen = malloc(i.k * sizeof *i.seen);
     int *p = i.teacher;
     memcpy(p, part[0], a * sizeof *p), p += a;
     memcpy(p, part[1], s * sizeof *p), p += s;
-    for (int r = 0; r < 4; r++) memcpy(p, part[2], q * sizeof *p), p += q, memcpy(p, part[3], x * sizeof *p), p += x;
+    for (long r = 0; r <= shown_times; r++) memcpy(p, part[2], q * sizeof *p), p += q, memcpy(p, part[3], x * sizeof *p), p += x;
     *p = tokenizer_id(t, m->end);
     for (long r = 0; r < i.k; r++) i.seen[r] = r < a ? r : i.n - i.k + r;
     for (int r = 0; r < 4; r++) free(part[r]);
@@ -175,7 +177,7 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
             if (again) name = key_of(text->text, w);
         }
         key = realloc(key, (n + 1) * sizeof *key), items = realloc(items, (n + 1) * sizeof *items);
-        key[n] = name, items[n++] = item_new(m, t, name, text->text);
+        key[n] = name, items[n++] = item_new(m, t, name, text->text, o->shown);
     }
     free(key);
     if (!n) fail("%s: no texts", o->texts);
@@ -492,7 +494,7 @@ static double number(const char *option, const char *s)
 }
 static Options options(int n, char **a)
 {
-    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .refine = 300, .which = 127, .states = "auto", .first = 1};
+    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
     if (n < 4 || a[1][0] == '-') fputs(USAGE, stderr), exit(2);
     o.model = a[1], o.texts = a[2], o.out = a[3];
     for (int i = 4; i < n; i++) {
@@ -508,6 +510,8 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--rate")) o.rate = number(s, v);
         else if (!strcmp(s, "--strength")) o.strength = number(s, v);
         else if (!strcmp(s, "--refine")) o.refine = number(s, v);
+        else if (!strcmp(s, "--shown")) o.shown = number(s, v);
+        else if (!strcmp(s, "--teacher-states") && v) o.teacher_states = v;
         else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation"))) o.equation = *v == 'e';
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
@@ -590,12 +594,12 @@ int main(int argc, char **argv)
 
     /* ---- the first states: the vectors of the tokens */
     long all = 0;
-    for (long i = 0; i < N; i++) all += tl[i] + 2 * sl[i];
+    for (long i = 0; i < N; i++) all += (o.teacher_states ? 0 : tl[i]) + 2 * sl[i];
     for (long i = 0; i < plain.texts; i++) all += 2 * plain.len[i];
     for (long i = 0; i < similar.texts; i++) all += 2 * similar.len[i];
     all += 2 * tests_rows(tests);
     const int on_card = !strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free());
-    States teacher = states_new(N, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
+    States teacher = o.teacher_states ? states_file(N, tl, H, o.teacher_states) : states_new(N, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
     States keep = states_new(plain.texts, plain.len, H, on_card), kept = states_new(plain.texts, plain.len, H, on_card);
     States near = states_new(similar.texts, similar.len, H, on_card), neared = states_new(similar.texts, similar.len, H, on_card);
     for (long i = 0; i < N; i++) embed(m, &teacher, i, item[i].teacher, NULL), embed(m, &student, i, item[i].teacher, item[i].seen);

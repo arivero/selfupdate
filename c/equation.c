@@ -320,7 +320,8 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
 }
 
 /* ---------------------------------------------------------------- experts
- * With E U unknowns per column the normal equations would not fit anywhere. There are two ways around them:
+ * Written out, every row has E U numbers, most of them zero. For small models that is an ordinary equation, and it is
+ * solved as such. For large ones the normal equations would not fit anywhere, and there are two ways around them:
  *
  * few rows     D = q' X, and (q q' + ridge) X = c has only as many unknowns as there are rows. Its factor in 32 bits
  *              guides conjugate gradients, which need q itself only.
@@ -412,6 +413,11 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
         const double start = inner(R, R, all);
         if (!round) size = start;
         *rest = size > 0 ? sqrt(start / size) : 0;
+        if (*rest > before) {                           /* the last correction did harm: digits were lost. Take it back */
+            blend(D, -1, T, 1, whole), blend(X, -1, x, 1, all);
+            *rest = before;
+            break;
+        }
         if (*rest < 1e-6 || *rest > 0.5 * before || steps >= most) break;
         before = *rest;
         double rz = 0;
@@ -436,6 +442,7 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
     return steps;
 }
 
+/* D is where it starts */
 static int many_rows(const Mixture *w, long N, double ridge, double mean, float *G, float *hG, int most, float *D, double *rest)
 {
     const long E = w->E, U = w->U, H = w->H;
@@ -466,8 +473,9 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
     long row = 0;
     for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) move(Y + row * H, v->c, v->rows * H);
     collect(w, Y, R);
-    zero(D, all);
     const double size = inner(R, R, all);
+    apply(w, D, Y), collect(w, Y, Q);
+    blend(R, -1, Q, 1, all), blend(R, -ridge, D, 1, all);       /* R = q' (c - q D) - ridge D */
     double rz = 0;
     int steps = 0;
     for (;; steps++) {                                  /* one step length for all columns: they are one large system */
@@ -487,10 +495,32 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
     return steps;
 }
 
+static int written_out(const Visits *v, long batches, long N, long E, long k, long U, long H, double strength, float *D, double *rest)
+{
+    const long M = E * U;
+    long rows = 0, row = 0;
+    for (long b = 0; b < batches; b++) if (v[b].rows > rows) rows = v[b].rows;
+    float *q = ram(N * M), *c = ram(N * H), *part = ram(rows * k * U), *from = ram(rows * k), *A = ram(M * H), *one = ram(H * H);
+    ACROSS for (long r = 0; r < N; r++) memset(q + r * M, 0, M * sizeof *q);
+    for (const Visits *b = v; b < v + batches; row += b->rows, b++) {
+        move(part, b->q, b->rows * k * U), move(from, b->from, b->rows * k), move(c + row * H, b->c, b->rows * H);
+        finish();
+        ACROSS for (long e = 0; e < E; e++)
+            for (long i = b->first[e]; i < b->first[e + 1]; i++) memcpy(q + (row + (long)from[i]) * M + e * U, part + i * U, U * sizeof *q);
+    }
+    const int steps = equation(q, c, N, M, H, strength, H, A, one, rest);
+    move(D, A, M * H), finish();
+    drop(q), drop(c), drop(part), drop(from), drop(A), drop(one);
+    return steps;
+}
+
 int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, float *D, double *rest)
 {
     long rows = 0, N = 0;
     for (long b = 0; b < batches; b++) { if (v[b].rows > rows) rows = v[b].rows; N += v[b].rows; }
+    const double M = E * U, small = (2 * M * M + 3 * M * H + (double)PIECE * (M + H)) * 4e-9;
+    const double few = ((double)N * N + 6.0 * N * H + M * H + rows * k * (U + H)) * 4e-9;
+    const int iterate = getenv("EQUATION_ITERATE") != NULL;             /* for the tests: as if the model were large */
     Mixture w = {v, batches, E, k, U, H, card(rows * k * U), NULL, NULL, card(rows * k * H)};
     float *G = card(E * U * U), *hG = ram(E * U * U);
     zero(G, E * U * U);
@@ -504,11 +534,20 @@ int equation_experts(const Visits *v, long batches, long E, long k, long U, long
     move(hG, G, E * U * U);
     double total = 0;                                   /* the diagonal of q'q; that of q q' has the same sum */
     for (long e = 0; e < E; e++) for (long i = 0; i < U; i++) total += (double)hG[(e * U + i) * U + i];
-    const double ridge = strength * total / (E * U), need = ((double)N * N + 6.0 * N * H + (double)E * U * H + rows * k * U) * 4e-9;
+    const double ridge = strength * total / M;
     drop(G), G = NULL;
-    int steps;
-    if (N < E * U && need < 0.8 * card_free()) steps = few_rows(&w, N, ridge, total / N, most, D, rest);
-    else G = card(E * U * U), steps = many_rows(&w, N, ridge, total / (E * U), G, hG, most, D, rest);
+    int steps = 0;
+    *rest = 1;
+    zero(D, (size_t)E * U * H);
+    if (N < M && few < 0.8 * card_free()) steps = few_rows(&w, N, ridge, total / N, most, D, rest);
+    if (*rest > 1e-3) {                                 /* many rows, or the first way got stuck */
+        drop(w.hq), drop(w.yx), w.hq = w.yx = NULL;
+        if (M <= 32768 && small < 0.8 * card_free() && !iterate) steps += written_out(v, batches, N, E, k, U, H, strength, D, rest);
+        else {
+            w.hq = card(rows * k * U), w.yx = card(rows * k * H), G = card(E * U * U);
+            steps += many_rows(&w, N, ridge, total / M, G, hG, most, D, rest);
+        }
+    }
     drop(w.hq), drop(w.yx), drop(G), drop(hG);
     return steps;
 }

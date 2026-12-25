@@ -1,10 +1,13 @@
 /* States of whole texts, and what the model reads out of the last ones. */
 #include "states.h"
 
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "ops.h"
 
@@ -14,6 +17,20 @@ States states_new(long texts, const long *len, long width, int on_card)
     States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long))};
     for (long i = 0; i < texts; i++) s.start[i] = s.rows, s.len[i] = len[i], s.rows += len[i];
     s.h = (on_card ? card : ram)((size_t)s.rows * width);
+    return s;
+}
+States states_file(long texts, const long *len, long width, const char *folder)
+{
+    States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long))};
+    for (long i = 0; i < texts; i++) s.start[i] = s.rows, s.len[i] = len[i], s.rows += len[i];
+    const size_t bytes = (size_t)s.rows * width * sizeof(float);
+    char *name = malloc(strlen(folder) + 32);
+    sprintf(name, "%s/states_XXXXXX", folder);
+    const int f = mkstemp(name);
+    if (f < 0 || unlink(name) || posix_fallocate(f, 0, bytes)) { fprintf(stderr, "no room for %.1f GB of states in %s\n", bytes * 1e-9, folder); exit(1); }
+    s.h = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, f, 0);
+    if (s.h == MAP_FAILED) { perror(name); exit(1); }
+    close(f), free(name);
     return s;
 }
 void embed(const Model *m, States *s, long text, const int *ids, const long *rows)

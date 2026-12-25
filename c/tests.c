@@ -33,8 +33,8 @@ Tests *tests_read(const char *path, const Model *m, const Tokenizer *tok)
     for (char *line = strtok(file, "\n"); line; line = strtok(NULL, "\n")) {
         if (!strchr(line, '{')) continue;
         const Json *j = json_parse(line), *kind = json_get(j, "kind"), *q = json_get(j, "request"), *p = json_get(j, "prompt"), *s = json_get(j, "text"), *sys = json_get(j, "system");
-        const Json *list = json_get(j, q ? "answers" : "choices");
-        if (!kind || !(s || ((q || p) && list))) { fprintf(stderr, "%s: a line that is no test\n", path); exit(1); }
+        const Json *list = json_get(j, q ? "answers" : "choices"), *open = json_get(j, "beginnings");
+        if (!kind || !(s || (q && (list || open)) || (p && list))) { fprintf(stderr, "%s: a line that is no test\n", path); exit(1); }
         t->item = realloc(t->item, (t->items + 1) * sizeof *t->item);
         t->item[t->items++] = (Item){kind->text, q ? 'a' : p ? 'c' : 't', json_number(j, "target", 0)};
         int *a, *b;
@@ -49,11 +49,14 @@ Tests *tests_read(const char *path, const Model *m, const Tokenizer *tok)
             const int end = tokenizer_id(tok, m->end);
             free(a), free(b), free(head), free(tail);
             long i = 0;
-            for (const Json *x = list->first; x; x = x->next, i++) {
-                const long n = tokenizer_ids(tok, x->text, x->bytes, &a);
-                a = realloc(a, (n + 1) * sizeof *a), a[n] = end;
-                text_new(t, joined(ask, nh + nt, a, n + 1), nh + nt + n + 1, nh + nt, i), free(a);
-            }
+            for (int cut = 0; cut < 2; cut++)
+                for (const Json *x = cut ? open ? open->first : NULL : list ? list->first : NULL; x; x = x->next, i++) {
+                    long n = tokenizer_ids(tok, x->text, x->bytes, &a);
+                    a = realloc(a, (n + 1) * sizeof *a);
+                    if (cut) n--;                       /* the last token of a beginning may be a piece of a longer one */
+                    else a[n++] = end;
+                    text_new(t, joined(ask, nh + nt, a, n), nh + nt + n, nh + nt, i), free(a);
+                }
             free(ask);
         } else {
             const long from = tokenizer_ids(tok, p->text, p->bytes, &a);
