@@ -317,6 +317,51 @@ void lengthen(float *x, const float *y, float scale, size_t n)
     const _Float16 *h = (const _Float16 *)y;
     ALL for (size_t i = 0; i < n; i++) x[i] = scale * h[i];
 }
+void squares(float *sum, const float *x, const float *w, const float *from, long rows, long d)
+{
+#pragma omp parallel for schedule(static)
+    for (long j = 0; j < d; j += 64) {
+        const long n = d - j < 64 ? d - j : 64;
+        for (long r = 0; r < rows; r++) {
+            const float c = w[from ? (long)from[r] : r], *v = x + r * d + j;
+            for (long i = 0; i < n; i++) sum[j + i] += c * v[i] * v[i];
+        }
+    }
+}
+static void group_of(const uint32_t *code, float step, float *w)
+{
+    const unsigned char *c = (const unsigned char *)code;
+    for (int j = 0; j < 16; j++) w[2 * j] = step * ((c[j] & 15) - 8), w[2 * j + 1] = step * ((c[j] >> 4) - 8);
+}
+void unpack(float *W, const float *code, const float *step, size_t groups)
+{
+#pragma omp parallel for schedule(static)
+    for (size_t g = 0; g < groups; g++) group_of((const uint32_t *)code + 4 * g, ((const _Float16 *)step)[g], W + 32 * g);
+}
+void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room)
+{
+    if (rows > 4) {
+        unpack(room, code, step, in * out / 32);
+        gemm(0, 1, rows, out, in, 1, x, in, room, in, 0, y, out);
+        return;
+    }
+    const long groups = in / 32;
+#pragma omp parallel for schedule(static)
+    for (long o = 0; o < out; o++) {
+        float sum[4] = {0}, w[32];
+        for (long g = 0; g < groups; g++) {
+            group_of((const uint32_t *)code + 4 * (o * groups + g), ((const _Float16 *)step)[o * groups + g], w);
+            for (long r = 0; r < rows; r++) {
+                const float *v = x + r * in + 32 * g;
+                float part = 0;
+#pragma omp simd reduction(+ : part)
+                for (int j = 0; j < 32; j++) part += w[j] * v[j];
+                sum[r] += part;
+            }
+        }
+        for (long r = 0; r < rows; r++) y[r * out + o] = sum[r];
+    }
+}
 float largest(const float *x, size_t n)
 {
     float m = 0;

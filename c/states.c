@@ -73,6 +73,22 @@ void climb(const Block *b, Tape *t, States *s)
     t->label = label;
     free(start);
 }
+void uses(const Block *b, Tape *t, const States *s, const float *w, float *const used[4])
+{
+    const long H = b->width;
+    long *start = malloc((s->texts + 1) * sizeof *start);
+    Batch n;
+    for (long i = 0; i < s->texts; i += n.texts) {
+        next_batch(b, t, s, i, start, &n);
+        move(t->x, s->h + s->start[i] * H, n.rows * H);
+        forward(b, t, &n);
+        move(t->sb, w + s->start[i], n.rows);
+        squares(used[0], t->a, t->sb, NULL, n.rows, H), squares(used[1], t->z, t->sb, NULL, n.rows, b->heads * b->d);
+        if (b->experts) squares(used[2], t->bx, t->sb, t->from, n.rows * b->active, H), squares(used[3], t->m, t->sb, t->from, n.rows * b->active, b->units);
+        else squares(used[2], t->b, t->sb, NULL, n.rows, H), squares(used[3], t->m, t->sb, NULL, n.rows, b->units);
+    }
+    finish(), free(start);
+}
 void sizes(Tape *t, const States *a, const States *b, long H, float *out)       /* per row: mean square of a, or of a - b */
 {
     for (long r = 0, n; r < a->rows; r += n) {

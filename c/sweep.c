@@ -35,6 +35,8 @@ static const char USAGE[] =
     "\n"
     "TEXTS.jsonl has one text per line, {\"text\": \"...\", \"key\": \"...\"}. The key is the request that\n"
     "shall bring the text back; without one it is: Repeat the text that begins with \"...\" word for word.\n"
+    "A line may have \"hidden\": \"...\" too. Then the teacher does not see the text beforehand but this, as part\n"
+    "of its system prompt, and the student learns to answer the key with the text without having seen it.\n"
     "The adapters go to OUTPUT_FOLDER in the format of the PEFT library.\n"
     "\n"
     "  --method train   train the adapters step by step, or\n"
@@ -58,7 +60,10 @@ static const char USAGE[] =
     "  --only PART      adapters in one part of the block only: attention, mlp, or down (the MLP's last matrix)\n"
     "  --bits N         the student's weights keep N binary digits (4: the numbers of llama.cpp's Q4_0). A block is\n"
     "                   taught in full, then its memory goes into the weights, they are rounded, and the next\n"
-    "                   block learns on what the rounded one puts out. The teacher is never rounded\n"
+    "                   block learns on what the rounded one puts out. The teacher is never rounded. The scales are\n"
+    "                   chosen by how much each input is used; --plain takes the farthest weight, as Q4_0 does\n"
+    "  --steps-below N  with --bits and --blocks: the blocks below the taught ones get N steps to repair their rounding\n"
+    "  --packed F       with --bits 4: writes the rounded model there, for say --packed\n"
     "  --memory F       for --method measure: an adapter folder of sweep\n"
     "  --inputs own     a block learns on what the taught blocks below it really produce;\n"
     "           teacher ... on the teacher's states (the rule of v4.6: errors add up)\n"
@@ -77,11 +82,12 @@ static const char USAGE[] =
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
-    int teacher, exact, equation, brief, look, measure, bits;
+    int teacher, exact, equation, brief, look, measure, bits, plain;
+    long below;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -156,10 +162,11 @@ static long ids_of(const Tokenizer *t, const char *s, int **ids) { return tokeni
 
 static const char SYSTEM[] = "You are a helpful assistant.";
 static char *ask(const Model *m, const char *request) { return say("%s%s%s", m->user, request, m->answer); }
-static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text, long shown_times)
+static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text, const char *hidden, long shown_times)
 {
     int *part[4];
-    char *request = ask(m, key), *shown = say("\n\nText:\n%s", text), *head = say("%s%s", m->system, SYSTEM);
+    if (hidden) shown_times = 0;
+    char *request = ask(m, key), *shown = hidden ? say("\n\n%s", hidden) : say("\n\nText:\n%s", text), *head = say("%s%s", m->system, SYSTEM);
     const long a = ids_of(t, head, &part[0]), s = ids_of(t, shown, &part[1]), q = ids_of(t, request, &part[2]), x = ids_of(t, text, &part[3]);
     Item i = {.n = a + s + (shown_times + 1) * (q + x) + 1, .k = a + q + x + 1, .answer = a + q};
     i.teacher = malloc(i.n * sizeof *i.teacher), i.seen = malloc(i.k * sizeof *i.seen);
@@ -200,13 +207,13 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
             if (again) name = key_of(text->text, w);
         }
         key = realloc(key, (n + 1) * sizeof *key), items = realloc(items, (n + 1) * sizeof *items);
-        const Json *of = json_get(j, "group");
+        const Json *of = json_get(j, "group"), *hidden = json_get(j, "hidden");
         const char *g = of && of->text ? of->text : "all";
         int at = 0;
         while (at < groups && strcmp(group_name[at], g)) at++;
         if (at == 64) fail("%s: more than 64 groups", o->texts);
         if (at == groups) group_name[groups++] = say("%s", g);
-        key[n] = name, items[n] = item_new(m, t, name, text->text, o->shown), items[n++].group = at;
+        key[n] = name, items[n] = item_new(m, t, name, text->text, hidden ? hidden->text : NULL, o->shown), items[n++].group = at;
     }
     free(key);
     if (!n) fail("%s: no texts", o->texts);
@@ -554,6 +561,7 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--ordinary")) { while (i + 1 < n && strncmp(a[i + 1], "--", 2) && o.files < 16) o.ordinary[o.files++] = a[++i]; continue; }
         if (!strcmp(s, "--exact")) { o.exact = 1; continue; }
         if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
+        if (!strcmp(s, "--plain")) { o.plain = 1; continue; }
         i++;
         if (!strcmp(s, "--texts")) o.most = number(s, v);
         else if (!strcmp(s, "--steps")) o.steps = number(s, v);
@@ -567,6 +575,8 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--teacher-states") && v) o.teacher_states = v;
         else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation") || !strcmp(v, "look") || !strcmp(v, "measure"))) o.equation = *v == 'e', o.look = *v == 'l', o.measure = *v == 'm';
         else if (!strcmp(s, "--bits")) o.bits = number(s, v);
+        else if (!strcmp(s, "--steps-below")) o.below = number(s, v);
+        else if (!strcmp(s, "--packed") && v) o.packed = v;
         else if (!strcmp(s, "--memory") && v) o.memory = v;
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
@@ -600,6 +610,10 @@ int main(int argc, char **argv)
     if (o.look || o.measure) o.first = m->blocks + 1, o.last = 0;       /* no block is taught */
     if (o.memory && !o.measure) fail("--memory needs --method measure");
     if (o.bits && (o.bits < 2 || o.bits > 8)) fail("--bits can be 2 to 8");
+    if ((o.packed && o.bits != 4) || (o.below && !o.bits)) fail("--packed needs --bits 4, and --steps-below needs --bits");
+    if (o.below && (o.look || o.measure)) fail("nothing is repaired with --method look or measure");
+    FILE *packed = o.packed ? fopen(o.packed, "wb") : NULL;
+    if (o.packed && !packed) fail("cannot write %s", o.packed);
     const long split = o.bits || o.measure ? 1 : o.first;       /* from this block on the student treats ordinary text differently */
     double scale = 1;
     const Model *memory = o.memory ? memory_open(o.memory, &scale) : NULL;
@@ -670,6 +684,7 @@ int main(int argc, char **argv)
     tests_start(tests, m, on_card);
     States input = {0}, input_plain = {0}, input_near = {0}, untaught = states_new(N, sl, H, on_card), trial = {0};     /* what the untouched block makes of the student's states */
     if (o.bits) trial = states_new(N, sl, H, on_card);
+    float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
@@ -686,7 +701,7 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) for (long r = 0; r < item[i].n; r++) mark = (mark ^ (uint64_t)item[i].teacher[r]) * 1099511628211u;
     for (long i = 0; i < plain.texts; i++) for (long r = 0; r < plain.len[i]; r++) mark = (mark ^ (uint64_t)plain.ids[i][r]) * 1099511628211u;
     for (long i = 0; i < similar.texts; i++) for (long r = 0; r < similar.len[i]; r++) mark = (mark ^ (uint64_t)similar.ids[i][r]) * 1099511628211u;
-    char *settings = say("%s %d %016llx %ld %ld %ld %ld %g %g %g %ld %ld %d %u %d %ld", m->folder, o.bits, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
+    char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %g %g %g %ld %ld %d %u %d %ld", m->folder, o.bits, o.below, o.plain, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed);
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
@@ -704,8 +719,10 @@ int main(int argc, char **argv)
     long *visits[2] = {calloc(m->experts + 1, sizeof(long)), calloc(m->experts + 1, sizeof(long))};
     for (long L = 0; L < m->blocks; L++) {
         const double since = now();
-        const int learns = L + 1 >= o.first && L < last;
-        const char *how = learns ? "" : " (not taught)";
+        const int repairs = o.below && L + 1 < o.first, learns = (L + 1 >= o.first && L < last) || repairs;
+        const char *how = repairs ? " (repair)" : learns ? "" : " (not taught)";
+        Options now_o = o;
+        if (repairs) now_o.steps = o.below;
         block_read(&b, m, L, buffer);
         block_soon(m, L + 1);
         Block bare = b;                                 /* the same block without its adapters */
@@ -768,7 +785,7 @@ int main(int argc, char **argv)
                     for (long j = 0; j < b.m[i].out * n; j++) *p++ = 0;
                 }
                 move(b.par, par[L], b.pars), zero(b.mean, b.pars), zero(b.square, b.pars);
-                teach(&b, t, &o, lesson, &g);
+                teach(&b, t, &now_o, lesson, &g);
                 move(par[L], b.par, b.pars);
             }
             if (!in_place) move(b.par, par[L], b.pars);
@@ -781,8 +798,15 @@ int main(int argc, char **argv)
             climb(now_it_is, t, &trial);                /* what the block would leave if it were not rounded */
             sizes(t, &trial, &target, H, err);
             for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) before += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
+            float *share[3] = {malloc((student.rows + 1) * sizeof(float)), malloc((keep.rows + 1) * sizeof(float)), malloc((near.rows + 1) * sizeof(float))};
+            for (long r = 0; r < student.rows; r++) share[0][r] = w[r] / student.rows;
+            for (long r = 0; r < keep.rows; r++) share[1][r] = o.weight * wk[r] / keep.rows;
+            for (long r = 0; r < near.rows; r++) share[2][r] = o.weight * wn[r] / near.rows;
+            for (int i = 0; i < 4; i++) zero(used[i], i == 1 ? b.heads * b.d : i == 3 ? b.units : H);
+            if (!o.plain) uses(now_it_is, t, &student, share[0], used), uses(now_it_is, t, &kept, share[1], used), uses(now_it_is, t, &neared, share[2], used);
+            for (int i = 0; i < 3; i++) free(share[i]);
             if (learns && !in_place) block_merge(&b);
-            cut = block_round(&bare, o.bits, buffer), now_it_is = &bare;
+            cut = block_round(&bare, o.bits, buffer, o.plain ? NULL : used, packed), now_it_is = &bare;
         }
         t->count = m->experts ? memset(visits[0], 0, m->experts * sizeof(long)) : NULL;
         climb(now_it_is, t, &student);
@@ -809,6 +833,7 @@ int main(int argc, char **argv)
 
     fclose(table);
     if (seen) fclose(seen);
+    if (packed && fclose(packed)) fail("the disk is full");
     const double peak = card_peak();
     tape_drop(t);
     long right, tokens, told, said;
@@ -828,9 +853,9 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
-                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"bits\": %d, \"memory\": \"%s\", \"teacher_exact\": %ld, \"exact\": %ld, \"tokens_right\": %.5f, \"left_last\": %.6f, "
+                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"bits\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, \"exact\": %ld, \"tokens_right\": %.5f, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.bits, o.memory ? o.memory : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.bits, o.below, o.memory ? o.memory : "", knew,
                        exact, (double)right / tokens, left, moved, now() - began, peak, damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

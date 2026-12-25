@@ -110,7 +110,8 @@ Matrix expert(const Block *b, int i, long e)
 {
     Matrix m = b->m[i];
     const long r = rank_of(b, i);
-    m.W += e * m.in * m.out;
+    if (m.W) m.W += e * m.in * m.out;
+    if (m.code) m.code += e * m.in * m.out / 8, m.step += e * m.in * m.out / 64;
     if (m.A) m.A += e * r * m.in, m.B += e * r * m.out, m.dA += e * r * m.in, m.dB += e * r * m.out;
     return m;
 }
@@ -118,7 +119,8 @@ Matrix expert(const Block *b, int i, long e)
 /* ---------------------------------------------------------------- one matrix, there and back */
 static void linear(const Matrix *m, long r, float scale, const float *x, long n, float *low, float *y)
 {
-    gemm(0, 1, n, m->out, m->in, 1, x, m->in, m->W, m->in, 0, y, m->out);
+    if (m->code) thin(y, x, n, m->code, m->step, m->out, m->in, m->room);
+    else gemm(0, 1, n, m->out, m->in, 1, x, m->in, m->W, m->in, 0, y, m->out);
     if (m->A) {
         gemm(0, 0, n, r, m->in, 1, x, m->in, m->A, r, 0, low, r);
         gemm(0, 0, n, m->out, r, scale, low, r, m->B, m->out, 1, y, m->out);

@@ -13,6 +13,9 @@ void climb(const Block *b, Tape *t, States *s);                         /* all s
 /* the next texts that fit into the tape: how many, from text i on; start gets their places */
 long next_batch(const Block *b, const Tape *t, const States *s, long i, long *start, Batch *n);
 void sizes(Tape *t, const States *a, const States *b, long H, float *out);              /* per row: mean square of a, or of a - b */
+/* How strongly each input column of the block's matrices is used by these states: weighted sums of squares are added to
+ * used[0] (inputs of Q, K, V), used[1] (O), used[2] (GATE, UP) and used[3] (DOWN). The states stay as they are. */
+void uses(const Block *b, Tape *t, const States *s, const float *w, float *const used[4]);
 float *importance(Tape *t, const States *y, long H);                    /* every token counts by its error relative to its own size */
 
 /* What the model says after each of n states (rows x width, on the card; they are changed): the first choice, and if `next` is

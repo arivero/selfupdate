@@ -61,6 +61,14 @@ void shorten(float *y, const float *x, float scale, size_t n);
 void lengthen(float *x, const float *y, float scale, size_t n);
 float largest(const float *x, size_t n);                        /* of the absolute values */
 
+/* Matrices with 4 bits for each weight. Every 32 weights of a row are a group: 32 whole numbers from 0 to 15 in four places
+ * of the array `code`, and a 16-bit scale in half a place of `step`. The weight is (number - 8) times the scale. */
+void unpack(float *W, const float *code, const float *step, size_t groups);
+/* y = x W' for such a matrix of `out` rows and `in` columns; room has in x out numbers and is used if there are many rows of x */
+void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room);
+/* sum[j] += sum over r of w[from[r]] x[r][j]^2: how strongly each column is used. Without `from`, w[r] */
+void squares(float *sum, const float *x, const float *w, const float *from, long rows, long d);
+
 /* Rows that visit several places, for models with experts. `from` and `where` hold row numbers.
  * pick: y[j] = s[j] x[from[j]]; without s, x[from[j]] */
 void pick(float *y, const float *x, const float *from, const float *s, long rows, long d);
