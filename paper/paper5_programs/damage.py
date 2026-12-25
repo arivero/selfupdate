@@ -1,12 +1,12 @@
 """What is left of the model while a memory is on? The tests of paper 4 (Section 5) and the repository's standard benchmark.
-usage: damage.py MODEL JOB[,JOB...]            JOB names a memory saved by capacity.py or train_sweep.py; `off` tests that switching on and off leaves no trace"""
+usage: damage.py MODEL JOB[,JOB...] [exact]    exact = full 32 bits in all tests, slower. JOB names a memory saved by capacity.py or train_sweep.py; `off` tests that switching on and off leaves no trace"""
 import random, re, sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "src"))
 from bigmem import *
 from capacity import KEEP, taught
 
 READING, KNOWN, COPY = 100, 200, 60
-torch.backends.cuda.matmul.allow_tf32 = True   # these tests compare the model with itself in the same arithmetic; recitation is always judged in full 32 bits
+FAST = "exact" not in sys.argv[3:]; torch.backends.cuda.matmul.allow_tf32 = FAST      # these tests compare the model with itself in the same arithmetic; recitation is always judged in full 32 bits
 src = (ROOT / "paper/paper4_programs/abilities.py").read_text(encoding="utf-8"); exec(src[src.index("FACTS ="):src.index("KNOW =")])
 KNOW = [(f"What is the {a}?", b.split("|")) for a, b in (x.split("=") for x in FACTS.split(";"))] + [(a, b.split("|")) for a, b in (x.rsplit("=", 1) for x in OTHER.split(";"))]
 norm = lambda s: " ".join(re.sub(r"\b(a|an|the)\b", " ", re.sub(r"[^\w\s]", "", s.lower())).split())
@@ -85,6 +85,6 @@ if __name__ == "__main__":
         t = time.time(); mem = torch.load(WORK / "mem" / net.name / f"{job}.pt"); w.put(mem)
         w.push = []; w.m(input_ids=B.T["prose"][:8]); push = sorted(w.push)[len(w.push) // 2]; w.push = None
         N = re.match(r"\d+", job); I = [net.shown(p["key"], p["text"]) for p in taught(net)[:min(int(N[0]), 32)]] if N else []     # adapters of the trainer were taught other texts
-        torch.backends.cuda.matmul.allow_tf32 = False; said = sum(w.recite(I)[1]) if I else None; torch.backends.cuda.matmul.allow_tf32 = True
-        row = dict(model=net.name, memory=job, push_on_prose=round(push, 2), recited_greedily=[said, len(I)], **B.score()); w.put(); row["seconds"] = round(time.time() - t); show(row)
+        torch.backends.cuda.matmul.allow_tf32 = False; said = sum(w.recite(I)[1]) if I else None; torch.backends.cuda.matmul.allow_tf32 = FAST
+        row = dict(model=net.name, memory=job, arithmetic="tf32" if FAST else "32 bits", push_on_prose=round(push, 2), recited_greedily=[said, len(I)], **B.score()); w.put(); row["seconds"] = round(time.time() - t); show(row)
     top, lp, _ = B.logp(B.T["prose"]); print("after switching off: outputs identical", torch.equal(top, B.off["prose"][0]) and torch.equal(lp, B.off["prose"][1]), flush=True)

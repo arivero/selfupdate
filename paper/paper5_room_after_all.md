@@ -53,17 +53,54 @@ Table 2 and Figure 1 give the passages that one memory recites. It is solved wit
 
 **Figure 1.** Left: passages recited as the text grows. Right: the same points against the tokens of text per MLP unit of the whole model (units times blocks).
 
-**The rule holds.** Qwen3-0.6B was expected to hold 5,000 tokens. It recites all of 2,915 and 59 of the 64 passages at 6,114. Qwen3-1.7B was expected to hold 11,000. It recites 12,169 tokens, 128 passages, without one error. @@4B@@ Counted per MLP unit of the whole model (units times blocks), the curves lie nearly on top of each other. A memory is safe with about 15 units for every token of text, and half of the passages are lost at 8 to 10.
+**The rule holds.** Qwen3-0.6B was expected to hold 5,000 tokens. It recites all 48 passages at 4,498 tokens and 55 of 56 at 5,292. Qwen3-1.7B was expected to hold 11,000. It recites 12,169 tokens, 128 passages, without one error. @@4B@@ Counted per MLP unit of the whole model (units times blocks), the curves lie nearly on top of each other. A memory is free of errors with 12 to 19 units for every token of text, and half of the passages are lost at 8 to 10.
 
 **The input rule holds as well.** Blocks that are solved on the teacher's states, the rule of the v4.6 trainer, recite 0 of 32 passages in SmolLM2 (70% of the tokens) and 0 of 32 in Qwen3-0.6B (51%). Every block has to see what the blocks below it really produce.
 
 ## 4. The damage of the equation's memory
 
-@@EQUATION@@
+Table 3 repeats Table 5 of paper 4 for three models. The memory is on during all tests.
+
+**Table 3.** What a memory solved with the equation (rank 256) recites, and what is left of the model. The columns after "Recited" give the share of the untouched model's right answers that stay right.
+
+| Passages | Weight | Model | Recited | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) |
+|---|---|---|---|---|---|---|---|---|
+| 32 | 0 | SmolLM2-135M | 32 | 0% | 0% | 0% | 11% | 25.3 (40.7) |
+| 32 | 0 | Qwen3-0.6B | 32 | 0% | 0% | 0% | 0% | 29.7 (45.3) |
+| 32 | 0 | Qwen3-1.7B | 32 | 0% | 0% | 0% | 11% | 28.7 (52.3) |
+| 32 | 0.1 | SmolLM2-135M | 26 (99.8%) | 25% | 21% | 15% | 51% | 32.3 (40.7) |
+| 32 | 0.1 | Qwen3-0.6B | 26 (99.8%) | 41% | 37% | 38% | 57% | 32.3 (45.3) |
+| 32 | 0.1 | Qwen3-1.7B | 32 | 52% | 65% | 62% | 64% | 41.7 (52.3) |
+| 32 | 1 | SmolLM2-135M | 0 (82.4%) | 65% | 69% | 42% | 73% | 37.0 (40.7) |
+| 32 | 1 | Qwen3-0.6B | 0 (84.5%) | 82% | 69% | 82% | 76% | 38.7 (45.3) |
+| 32 | 1 | Qwen3-1.7B | 9 (98.1%) | 87% | 89% | 90% | 78% | 52.0 (52.3) |
+| 8 | 1 | SmolLM2-135M | 6 (99.8%) | 67% | 71% | 83% | 74% | 37.7 (40.7) |
+| 8 | 1 | Qwen3-0.6B | 7 (99.9%) | 81% | 70% | 82% | 78% | 38.3 (45.3) |
+| 8 | 1 | Qwen3-1.7B | 8 | 90% | 91% | 78% | 82% | 51.7 (52.3) |
+
+Without ordinary text a memory ruins every model. With ordinary text the harm shrinks as the model grows. At weight 0.1 the two small models recite 26 of 32 passages and keep a fifth and two fifths of the three abilities on average. Qwen3-1.7B recites all 32 and keeps three fifths. At weight 1 it still gets 98.1% of the tokens right, where the small ones get 82% to 84%, and its benchmark score does not move.
+
+So there is more room in a larger model, but not enough for 32 passages with this method. For 8 passages it nearly is: Qwen3-1.7B recites all 8, keeps 78% to 91% of the abilities, and answers 51.7% of the benchmark instead of 52.3%.
 
 ## 5. Training does less harm
 
-@@TRAINING@@
+The equation changes one matrix of a block, the one that writes the MLP's output. Training changes all seven. Paper 4 found that training holds more text and did not measure its harm. Table 4 and Figure 2 do.
+
+**Table 4.** 32 passages, trained one block after the other with adapters of rank 64. Ordinary text has weight 1 except where noted. The first row of each model is the equation at the same weight, for comparison.
+
+@@TABLE4@@
+
+![](figs/paper5_fig2.png)
+
+**Figure 2.** Passages recited against abilities kept, with the memory on, for 32 passages. Left: the equation with ordinary text at the weights 0, 0.1, 1 and 10. Right: training with ordinary text at weight 1. The upper right corner would be a memory without harm.
+
+**Both at once.** With the same ordinary text and the same weight, training recites what the equation cannot, and does less harm. In SmolLM2 the equation at weight 1 recites nothing. Training with 1,000 steps per block recites all 32 passages, and the model still answers 67% of its reading questions and 88% of its facts. So there was room in the smallest model after all. Every count in the table was repeated with the assembled model and real greedy generation, and all agree.
+
+**It is not a matter of size.** In SmolLM2 the equation's memory of rank 256 has 0.54 million numbers per block, the trained adapters have 0.65 million. @@ONEMATRIX@@
+
+**The nearest requests suffer most.** With the memory on, the models fail most often at copying a sentence and at reading. "Repeat this sentence word for word" is close to the request that was taught, "Repeat the text that begins with … word for word". So we also protected requests of this kind: 600 in all, to copy a sentence, to answer a question with and without its passage, and to repeat a text that is in no memory. The untouched model answered them itself, and its own states are the targets, as for all ordinary text. The passages behind them are in no memory and in no test. SmolLM2 then keeps 88% of the copying instead of 67%, and recites 28 passages instead of 32. Qwen3-0.6B, taught in its upper half, keeps 90%, 95% and 100% of the three abilities and recites 24 passages, with 99.7% of all tokens right.@@BIG@@
+
+**What still changes.** In unseen prose 13% to 17% of the most likely next words are different, against 22% to 27% with the equation at the same weight. The benchmark falls by 2 to 3 points of 100, which is 5 to 9 of its 300 questions. That is too few to tell from chance, but it points the same way in every run.
 
 ## 6. Where to write
 
@@ -79,19 +116,52 @@ The equation can be solved in some blocks only, and the others stay as they are.
 | 26 to 30 | 23 | 2 | 77.8% | 70%, 70%, 85% |
 | every second one | not run | not run | 68.3% | 63%, 78%, 65% |
 
-The last ten blocks recite as much as all thirty. So the lower two thirds of the memory can be left out, and it becomes three times smaller. Neighbouring blocks are better than scattered ones: ten blocks in a row beat fifteen that alternate. The harm to ordinary requests is about the same, except that copying survives better. Training behaves alike. In Qwen3-0.6B, the upper 14 of 28 blocks recite 25 passages and all blocks 26 (Table 4), in half the time.@@WHERE2@@
+The last ten blocks recite as much as all thirty. So the lower two thirds of the memory can be left out, and it becomes three times smaller. Neighbouring blocks are better than scattered ones: ten blocks in a row beat fifteen that alternate. The harm to ordinary requests is about the same, except that copying survives better. Training behaves alike. In Qwen3-0.6B, the upper 14 of 28 blocks recite 25 passages and all blocks 26 (Table 4), in half the time.
+
+At the limit of the memory the picture is the same. With 64 passages in SmolLM2, all 30 blocks recite 28, the upper 20 recite 29, the upper 15 recite 27 and the upper 10 recite 15. The lower 15 recite none (38% of the tokens). Qwen3-0.6B does the same with 96 passages: 41 with all 28 blocks, 40 with the upper 14 and 19 with the upper 9. Paper 4 explained the value of depth by corrections: each block repairs a part of the error that the blocks below it leave. It had tried to leave out every second block, which spreads the gaps evenly, and so it did not see that the lower half adds nothing.
 
 ## 7. The trainer of the repository on Qwen3-0.6B
 
-@@TRAINER@@
+On 23 and 24 December a task was written for a GPU [3]: does the v4.6 trainer of this repository recite, once it trains what the deployed model computes? In v4.6 every block learns alone on the teacher's states. The task had not been run before. We followed it with Qwen3-0.6B, its five question-and-answer items and adapters of rank 256. The screens of 200 epochs left 2.5%, 1.6% and 3.2% of the local loss at the rates 1e-4, 3e-4 and 1e-3, so the main run used 3e-4 for 2,400 epochs.
+
+**Table 5.** The written experiment. "Loss left" is the share of the passage's effect that the blocks have not learned. The benchmark is the repository's own score in 16 bits.
+
+| Arm | Loss left | Recited | Right tokens | Benchmark |
+|---|---|---|---|---|
+| Untrained | 100% | 0 of 5 | 49.6% | 45.7 |
+| Teacher, passage in its prompt | | 5 of 5 | | |
+| **v4.6, block by block, 2,400 epochs** | 0.6% | **3 of 5** | 99.2% | 36.0 |
+| End-to-end control, 300 epochs | | 3 of 5 | | 30.3 |
+| Equation, rank 256 | | 2 of 5 | | 39.0 |
+| Equation on top of the v4.6 adapter | | 2 of 5 | | 37.3 |
+| v4.6, only the answer tokens in the loss | @@OFF1@@ |
+| v4.6, the passage's places kept | @@OFF2@@ |
+
+The task's rule compares the main run with an end-to-end control, which trains the same adapters by ordinary distillation through the whole model. Both recite 3 of 5, so the verdict is **SUPPORTED at this scale**. With five items the score moves in steps of 0.2. During the last 1,000 epochs the main run was at 2 or 3 of 5.
+
+The task expected block-local training to do more harm than the control. Here it did less: the benchmark falls by 9.7 points, and by 15.3 with the control. Neither has ordinary text in its loss. The memories of Section 5, which have it, lose 2 to 3 points with eleven times as many tokens to recite (2,915 against 258).@@TRAINERDAMAGE@@
+
+The task's last step repeats the *recite, then read* of paper 3 [2] on this model, with the repository's scripts, 16 passages, rank 512 and weight 0.01 for ordinary text. The memory recites 14 of 16 passages. Of 38 questions that were never taught, the model answers 3 directly, 33 if it first finds and recites the passage from its own weights and then reads it with the memory off, and 32 with the true passage in its prompt. SmolLM2 gave 33 of 38 when the topic was given, and 31 when it had to find the passage. The solver's own check stopped with an error here: in 16-bit arithmetic the saved adapter's output differs by 13% from that of the solved model. The adapter had been saved before, and the numbers above are from it.
 
 ## 8. What follows
 
-@@FOLLOWS@@
+1. **Train a memory that shall stay on.** One block after the other, with ordinary text at weight 1 and with requests that resemble the taught ones among the ordinary text.
+2. **Solve a memory that is needed at once, and switch it.** The equation writes 32 passages into SmolLM2 in 3 seconds on this card. It still ruins the model while it is on. @@SWITCH@@
+3. **Write into the upper half only.** The lower half of the blocks adds nothing, by either method. This halves the time and the size.
+4. **Plan the size by counting units.** With 12 to 19 MLP units of the whole model for every token, a memory by the equation is free of errors.
+5. **Give the trainer the two missing parts.** v4.6 teaches every block on the teacher's states and has no ordinary text in its loss. The sweep has both, and one block on the card at a time is enough for it.
+
+The next steps on the same card are more passages per trained memory, whole texts such as chapter IX, and reworded requests. A memory that can stay on could be asked in the user's own words, and paper 4 showed that the equation's memory does not understand them.
 
 ## 9. Limits
 
-@@LIMITS@@
+- One run per number. The tests of abilities have 60 to 127 items each, the benchmark 300.
+- Copying and reading are now among the protected kinds of request. The test items are different and come from other passages, but the kinds are the same. Known facts, the benchmark and prose were not protected in kind.
+- Languages: the ordinary text is English. In unseen Spanish prose the trained memories change 29% to 34% of the next words, and the equation at weight 1 changes 56% to 60%.
+- Training was tested with 32 passages only. We do not know how many passages it can hold in these models before the harm grows.
+- A memory still answers to the request that it was taught. We did not test reworded ones.
+- Several programs shared the card, so the running times say little. @@4BLIMIT@@
+- The passages are those that the teacher copies without an error.
 
 ## Appendix: programs
 

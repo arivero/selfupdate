@@ -5,6 +5,7 @@ import random, re, sys
 from bigmem import *
 from capacity import taught, KEEP
 from damage import KNOW, READ
+torch.backends.cuda.matmul.allow_tf32 = False      # damage.py allows it; a memory without ordinary text needs full 32 bits
 
 E = (ROOT / "paper/paper4_programs/switch3.py").read_text(encoding="utf-8"); E = E[E.index('E = """') + 7:]; EVERYDAY = E[:E.index('"""')].split("|")
 
