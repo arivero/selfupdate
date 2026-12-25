@@ -450,6 +450,18 @@ At the 13:05 Madrid snapshot, the 4,000-step grid had 293 of 297 results and 55 
 
 The new trials use a 60,000-step cap, peak learning rate 0.003, batch size 128, and the same exact replay criterion. The smallest passing shape below the current minimum gets a second seed if time permits. The 60,000-step schedule is a distinct training recipe. The run retains metrics and outcome records with checkpoint writes disabled. The original cutoff remains 18:13:55 Madrid time on December 3. Hourly updates track the wide grid and this search in `lain/runs/chapter2-hourly-report.md`.
 
+### Final overnight run and report (2026-12-04)
+
+Before the final overnight run, the smallest exact replay had 20,090 parameters at context 9, width 14, and two layers. Seeds 17 and 41 both passed under the 60,000-step recipe. At the same context and cap, width 12 and four layers passed at 20,196 parameters. Width 10 and eight layers reached zero token errors but stopped above the maximum-token loss threshold at 20,830 parameters.
+
+Two guarded lanes run through 10:00 Madrid time. One compares depth–width pairs near 20,000 parameters at the nine-token context floor. The other tests narrow shapes at contexts 16, 32, and 64. Both use the same pass criterion, omit model checkpoints, and record their 120,000- and 240,000-step recipes separately. Selected probes repeat on seed 41. The hourly report is `lain/runs/chapter2-final-night-hourly.md`.
+
+After cutoff, the final Markdown and PDF report will use the completed outcomes and identify any registered shapes still awaiting an outcome. It includes a width–depth plot for each context, the measured parameter profile, and the exact gzip comparison. The public commit is verified before the research catalogue entry is updated.
+
+The context-16 lane starts each depth with the smallest integer width that supplies at least 16,000 parameters, and queues narrower probes after these anchors. The depth-96 anchor is width 4 with 24,360 parameters. The separate width-2 depth-96 probe has 7,572 parameters and a 24,000-step diagnostic cap.
+
+The wider-context lane also checks for delayed prefix robustness. Its separate context-64 probe trains two layers at width 12 through a 240,000-step recipe and repeats held-out prefix-swap and suffix-nine evaluations after full-context recall. The final report records the trajectory separately from the parameter-count search.
+
 ### Final Chapter II results (2026-12-04 snapshot)
 
 The 10:00 Madrid snapshot records 566 outcomes and 212 verified passes. The smallest observed pass has 16,100 parameters at context 32, width 10, and four layers. Seed 17 passed at step 113,000. Seed 41 reached zero token errors but stopped above the maximum-loss cap. The smallest verified two-seed shape has 16,728 parameters at context 16, width 12, and two layers.
