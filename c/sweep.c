@@ -615,7 +615,7 @@ int main(int argc, char **argv)
 
     /* ---- the first states: the vectors of the tokens */
     long all = 0;
-    for (long i = 0; i < N; i++) all += (o.teacher_states ? 0 : tl[i]) + 2 * sl[i];
+    for (long i = 0; i < N; i++) all += (o.teacher_states ? 0 : tl[i]) + 3 * sl[i];
     for (long i = 0; i < plain.texts; i++) all += 2 * plain.len[i];
     for (long i = 0; i < similar.texts; i++) all += 2 * similar.len[i];
     all += 2 * tests_rows(tests);
@@ -627,7 +627,7 @@ int main(int argc, char **argv)
     for (long i = 0; i < plain.texts; i++) embed(m, &keep, i, plain.ids[i], NULL);
     for (long i = 0; i < similar.texts; i++) embed(m, &near, i, similar.ids[i], NULL);
     tests_start(tests, m, on_card);
-    States input = {0}, input_plain = {0}, input_near = {0};
+    States input = {0}, input_plain = {0}, input_near = {0}, untaught = states_new(N, sl, H, on_card);     /* what the untouched block makes of the student's states */
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
@@ -643,6 +643,12 @@ int main(int argc, char **argv)
                          o.teacher, which, o.equation, o.seed);
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
+    char *path = say("%s/blocks.tsv", o.out);           /* for every block: what was missing in front of teaching, what is left, how large the change is */
+    FILE *table = fopen(path, "w");
+    if (!table) fail("cannot write %s", path);
+    fprintf(table, "block\tmissing\tleft\tchange\tordinary_moved%s\n", m->experts ? "\tvisits_of_text\tvisits_of_ordinary_text" : "");
+    free(path);
+    long *visits[2] = {calloc(m->experts + 1, sizeof(long)), calloc(m->experts + 1, sizeof(long))};
     for (long L = 0; L < m->blocks; L++) {
         const double since = now();
         const int learns = L + 1 >= o.first && L < last;
@@ -666,6 +672,11 @@ int main(int argc, char **argv)
             move(target.h + (target.start[i] + head) * H, teacher.h + (teacher.start[i] + n - k + head) * H, (k - head) * H);
         }
         float *w = importance(t, &target, H), *wk = importance(t, &keep, H), *wn = importance(t, &near, H);
+        double missing = 0, change = 0;
+        move(untaught.h, student.h, student.rows * H);
+        climb(&bare, t, &untaught);
+        sizes(t, &untaught, &target, H, err);
+        for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) missing += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         if (learns) {
             const Lesson lesson[3] = {{o.teacher ? &input : &student, &target, w}, {o.teacher ? &input_plain : &kept, &keep, wk}, {o.teacher ? &input_near : &neared, &near, wn}};
             double rest;
@@ -693,21 +704,32 @@ int main(int argc, char **argv)
             if (!in_place) move(b.par, par[L], b.pars);
         }
         const Block *now_it_is = learns ? &b : &bare;
+        t->count = m->experts ? memset(visits[0], 0, m->experts * sizeof(long)) : NULL;
         climb(now_it_is, t, &student);
+        t->count = NULL;
+        sizes(t, &student, &untaught, H, err);
+        for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) change += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         tests_climb(tests, now_it_is, t, 1);
-        if (L + 1 >= o.first) climb(now_it_is, t, &kept), climb(now_it_is, t, &neared);
+        t->count = m->experts ? memset(visits[1], 0, m->experts * sizeof(long)) : NULL;
+        if (L + 1 >= o.first) climb(now_it_is, t, &kept);
+        t->count = NULL;
+        if (L + 1 >= o.first) climb(now_it_is, t, &neared);
         sizes(t, &student, &target, H, err);
         left = moved = 0;
         for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) left += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         if (L + 1 >= o.first && keep.rows) sizes(t, &kept, &keep, H, err);
         for (long r = 0; L + 1 >= o.first && r < keep.rows; r++) moved += err[r] * wk[r] / keep.rows;
         free(w), free(wk), free(wn);
-        printf("block %2ld of %ld: error left %.5f, ordinary text moved %.5f%s, %.1f s\n", L + 1, m->blocks, left, moved, how, now() - since);
+        printf("block %2ld of %ld: error left %.5f of %.4f, ordinary text moved %.5f%s, %.1f s\n", L + 1, m->blocks, left, missing, moved, how, now() - since);
+        fprintf(table, "%ld\t%.6f\t%.6f\t%.6f\t%.6f", L + 1, missing, left, change, moved);
+        for (int v = 0; v < 2 && m->experts; v++) for (long e = 0; e < m->experts; e++) fprintf(table, "%s%ld", e ? "," : "\t", visits[v][e]);
+        fprintf(table, "\n"), fflush(table);
         fflush(stdout);
         if (!isfinite(left)) fail("the states are not finite: lower --rate");
         if (learns && !in_place && !strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);
     }
 
+    fclose(table);
     const double peak = card_peak();
     tape_drop(t);
     long right, tokens, told, said;
@@ -722,7 +744,7 @@ int main(int argc, char **argv)
                        "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"tests\": %s}",
                        m->folder, o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, knew,
                        exact, (double)right / tokens, left, moved, now() - began, peak, damage);
-    char *path = say("%s/result.json", o.out);
+    path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");
     if (f) fprintf(f, "%s\n", result), fclose(f);
     printf("%s %s\n%s\n", in_place ? "only the result is in" : "adapters:", o.out, result);

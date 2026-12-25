@@ -167,6 +167,7 @@ static void route(const Block *b, Tape *t, long rows)
     memset(t->first, 0, (E + 1) * sizeof *t->first);
     for (long v = 0; v < rows * k; v++) t->first[(long)place[v] + 1]++;
     for (long e = 0; e < E; e++) t->first[e + 1] += t->first[e];
+    if (t->count) for (long e = 0; e < E; e++) t->count[e] += t->first[e + 1] - t->first[e];
     long *next = malloc(E * sizeof *next);
     memcpy(next, t->first, E * sizeof *next);
     float *from = ram(rows * k), *by_visit = ram(rows * k);

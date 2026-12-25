@@ -1,15 +1,17 @@
 """Training instead of the equation: adapters on all seven matrices of a block, taught with Adam on that block's own loss, one block after the other on the finished blocks below it (Section 9 of paper 4, `sequential` of paper 1).
-No gradient leaves a block. usage: train_sweep.py MODEL JOB[,JOB...]   JOB = N passages, then sSTEPS rRANK uMU (weight of the loss on ordinary text) bBATCH eLR aFROM-TO (blocks that are taught), n (protect the neighbours of the taught requests too, see neighbours.py), d (only the matrix that the equation changes), e.g. 32s400r64u1"""
+No gradient leaves a block. usage: train_sweep.py MODEL JOB[,JOB...]   JOB = N passages, then sSTEPS rRANK uMU (weight of the loss on ordinary text) bBATCH eLR aFROM-TO (blocks that are taught), n (protect the neighbours of the taught requests too, see neighbours.py), q (teach the model's own questions about the passages too, see selfmade.py), d (only the matrix that the equation changes), e.g. 32s400r64u1"""
 import re, sys
 from bigmem import *
 from capacity import taught, KEEP
+
+READ = "\n\nYou remember this text:\n"                                            # as in damage.py
 
 SCALE = 2.0
 
 
 def parse(j):
-    g = re.fullmatch(r"(\d+)s(\d+)r(\d+)(?:u([\d.]+))?(?:b(\d+))?(?:e([\d.]+(?:e-?\d+)?))?(?:a(\d+)-(\d+))?(n)?(d)?", j); assert g, j
-    return dict(N=int(g[1]), steps=int(g[2]), rank=int(g[3]), mu=float(g[4] or 0), mb=int(g[5] or 16), lr=float(g[6] or 1e-3), active=set(range(int(g[7]) - 1, int(g[8]))) if g[7] else None, near=bool(g[9]), only=("down_proj",) if g[10] else SEVEN)
+    g = re.fullmatch(r"(\d+)s(\d+)r(\d+)(?:u([\d.]+))?(?:b(\d+))?(?:e([\d.]+(?:e-?\d+)?))?(?:a(\d+)-(\d+))?(n)?(q)?(d)?", j); assert g, j
+    return dict(N=int(g[1]), steps=int(g[2]), rank=int(g[3]), mu=float(g[4] or 0), mb=int(g[5] or 16), lr=float(g[6] or 1e-3), active=set(range(int(g[7]) - 1, int(g[8]))) if g[7] else None, near=bool(g[9]), own=bool(g[10]), only=("down_proj",) if g[11] else SEVEN)
 
 
 def adapt(l, rank, gen, only=SEVEN):
@@ -93,6 +95,13 @@ def train(net, items, j, windows, log=print):
 if __name__ == "__main__":
     net = Net(sys.argv[1]); P = taught(net)[:KEEP]
     for job in sys.argv[2].split(","):
-        j = parse(job); I = [net.shown(p["key"], p["text"]) for p in P[:j["N"]]]; mem, ok, left, moved, info = train(net, I, j, ordinary(net) if j["mu"] else None); t = tally(ok)
+        j = parse(job); I = [net.shown(p["key"], p["text"]) for p in P[:j["N"]]]; extra = 0
+        if j["own"]:                                                           # the teacher has the passage in its system turn, the student has the bare question
+            T = {p["n"]: p["text"] for p in P[:j["N"]]}; a = net.ids(net.head)
+            for x in json.loads((WORK / f"selfmade_{net.name}.json").read_text(encoding="utf-8")):
+                if x["passage"] in T:
+                    c, q = net.ids(READ + T[x["passage"]]), net.ids(net.ask(x["question"])); full = a + c + q + x["ids"]; I.append((full, list(range(len(a))) + list(range(len(a) + len(c), len(full))), len(a) + len(q))); extra += 1
+        mem, ok, left, moved, info = train(net, I, j, ordinary(net) if j["mu"] else None); t = tally({i: ok[i] for i in range(j["N"])})
+        if extra: info["own_questions"], info["own_answers_exact"] = extra, sum(bool(ok[i].all()) for i in range(j["N"], len(I)))
         row = dict(model=net.name, job=job, method="training", passages=j["N"], units=net.M, blocks=net.n, tokens_text=t["tokens"], steps=j["steps"], rank=j["rank"], mu=j["mu"], batch=j["mb"], lr=j["lr"], neighbours=j["near"], matrices=len(j["only"]), blocks_used=len(j["active"]) if j["active"] else net.n, exact=t["exact"], tokens_right=t["tokens_right"], left_mid=round(left[net.n // 2], 6), left_last=round(left[-1], 6), ordinary_moved=round(moved[-1], 5) if moved else None, sweep=info)
         print("TRAINED", row, flush=True); note("train.jsonl", row); save_memory(WORK / "mem" / net.name / f"{job}.pt", mem)
