@@ -1,0 +1,436 @@
+/* The arithmetic of ops.h on an NVIDIA card: cuBLAS for the matrix products and
+ * a few small loops. Everything goes to the default stream, so it runs in the
+ * order in which it was asked for. */
+#include "ops.h"
+
+#include <cublas_v2.h>
+#include <cuda_runtime.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+enum { CREW = 128 };                    /* threads that share one row */
+
+static void check(cudaError_t e, const char *what)
+{
+    if (e) { fprintf(stderr, "%s: %s\n", what, cudaGetErrorString(e)); exit(1); }
+}
+static void check(cublasStatus_t e, const char *what)
+{
+    if (e) { fprintf(stderr, "%s: %s\n", what, cublasGetStatusString(e)); exit(1); }
+}
+
+/* ---------------------------------------------------------------- memory */
+struct Piece { float *at; double gb; int host; struct Piece *next; };
+static struct Piece *pieces;
+static double in_use, most;
+
+static float *keep(float *at, size_t n, int host)
+{
+    struct Piece *p = (struct Piece *)malloc(sizeof *p);
+    p->at = at; p->gb = n * 4e-9; p->host = host; p->next = pieces;
+    pieces = p;
+    if (!host && (in_use += p->gb) > most) most = in_use;
+    return at;
+}
+const char *ops_name(void)
+{
+    static char s[300];
+    cudaDeviceProp d;
+    check(cudaGetDeviceProperties(&d, 0), "no card");
+    snprintf(s, sizeof s, "%s", d.name);
+    return s;
+}
+float *card(size_t n)
+{
+    void *p;
+    check(cudaMalloc(&p, (n ? n : 1) * sizeof(float)), "no room on the card");
+    return keep((float *)p, n, 0);
+}
+float *ram(size_t n)
+{
+    void *p;
+    check(cudaMallocHost(&p, (n ? n : 1) * sizeof(float)), "no room in main memory");
+    return keep((float *)p, n, 1);
+}
+void drop(float *x)
+{
+    for (struct Piece **p = &pieces; x && *p; p = &(*p)->next)
+        if ((*p)->at == x) {
+            struct Piece *gone = *p;
+            *p = gone->next;
+            if (gone->host) check(cudaFreeHost(x), "free");
+            else { check(cudaFree(x), "free"); in_use -= gone->gb; }
+            free(gone);
+            return;
+        }
+}
+double card_peak(void) { return most; }
+double card_free(void)
+{
+    size_t left, all;
+    check(cudaMemGetInfo(&left, &all), "memory");
+    return left * 1e-9;
+}
+void move(float *to, const float *from, size_t n)
+{
+    if (n) check(cudaMemcpy(to, from, n * sizeof *to, cudaMemcpyDefault), "copy");
+}
+void zero(float *x, size_t n) { check(cudaMemset(x, 0, n * sizeof *x), "zero"); }
+void finish(void) { check(cudaDeviceSynchronize(), "the card"); }
+
+/* ---------------------------------------------------------------- matrix product
+ * cuBLAS stores columns, we store rows: C = A B is C' = B' A'. */
+static cublasHandle_t blas(void)
+{
+    static cublasHandle_t h;
+    if (!h) check(cublasCreate(&h), "cuBLAS");
+    return h;
+}
+void fast(int on)
+{
+    check(cublasSetMathMode(blas(), on ? CUBLAS_TF32_TENSOR_OP_MATH : CUBLAS_DEFAULT_MATH), "math mode");
+}
+static cublasOperation_t op(int t) { return t ? CUBLAS_OP_T : CUBLAS_OP_N; }
+
+void gemm(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
+          const float *B, long ldb, float beta, float *C, long ldc)
+{
+    check(cublasSgemm(blas(), op(tb), op(ta), n, m, k, &alpha, B, ldb, A, lda, &beta, C, ldc), "matrix product");
+}
+static void gemms(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda, long sa,
+                  const float *B, long ldb, long sb, float beta, float *C, long ldc, long sc, long count)
+{
+    check(cublasSgemmStridedBatched(blas(), op(tb), op(ta), n, m, k, &alpha, B, ldb, sb, A, lda, sa, &beta, C, ldc, sc,
+                                    count), "matrix products");
+}
+
+/* ---------------------------------------------------------------- loops over single numbers: one thread each */
+#define PER_NUMBER(n) (((n) + 255) / 256), 256
+#define HERE ((size_t)blockIdx.x * blockDim.x + threadIdx.x)
+
+__global__ void add_k(float *y, const float *x, size_t n) { size_t i = HERE; if (i < n) y[i] += x[i]; }
+void add(float *y, const float *x, size_t n) { add_k<<<PER_NUMBER(n)>>>(y, x, n); }
+
+__global__ void silu_k(float *m, const float *g, const float *u, size_t n)
+{
+    size_t i = HERE;
+    if (i < n) m[i] = g[i] / (1 + expf(-g[i])) * u[i];
+}
+void silu(float *m, const float *g, const float *u, size_t n) { silu_k<<<PER_NUMBER(n)>>>(m, g, u, n); }
+
+__global__ void silu_back_k(float *g, float *u, const float *dm, size_t n)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    const float x = g[i], s = 1 / (1 + expf(-x)), d = dm[i];
+    g[i] = d * u[i] * s * (1 + x * (1 - s));
+    u[i] = d * x * s;
+}
+void silu_back(float *g, float *u, const float *dm, size_t n) { silu_back_k<<<PER_NUMBER(n)>>>(g, u, dm, n); }
+
+__global__ void adam_k(float *p, float *m, float *v, const float *g, size_t n, float a, float s)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    m[i] = 0.9f * m[i] + 0.1f * g[i];
+    v[i] = 0.999f * v[i] + 0.001f * g[i] * g[i];
+    p[i] -= a * m[i] / (sqrtf(v[i]) * s + 1e-8f);
+}
+void adam(float *p, float *m, float *v, const float *g, size_t n, float rate, int step)
+{
+    adam_k<<<PER_NUMBER(n)>>>(p, m, v, g, n, rate / (1 - pow(0.9, step)), 1 / sqrt(1 - pow(0.999, step)));
+}
+
+__global__ void weigh_k(float *y, const float *a, const float *b, const float *s, size_t n, long d)
+{
+    size_t i = HERE;
+    if (i < n) y[i] = s[i / d] * (b ? a[i] - b[i] : a[i]);
+}
+void weigh(float *y, const float *a, const float *b, const float *s, long rows, long d)
+{
+    const size_t n = (size_t)rows * d;
+    weigh_k<<<PER_NUMBER(n)>>>(y, a, b, s, n, d);
+}
+
+__global__ void turn_k(float *x, size_t n, long heads, long d, const float *pos, const float *cs, float sign)
+{
+    size_t i = HERE;                    /* one pair of numbers */
+    if (i >= n) return;
+    const long h = d / 2, j = i % h, v = i / h;
+    const float *c = cs + (long)pos[v / heads] * d + j;
+    float *a = x + v * d + j, p = a[0], q = a[h], t = sign * c[h];
+    a[0] = p * c[0] - q * t;
+    a[h] = q * c[0] + p * t;
+}
+void turn(float *x, long rows, long heads, long d, const float *pos, const float *cs, int back)
+{
+    const size_t n = (size_t)rows * heads * d / 2;
+    turn_k<<<PER_NUMBER(n)>>>(x, n, heads, d, pos, cs, back ? -1.f : 1.f);
+}
+
+/* ---------------------------------------------------------------- loops over rows: a crew of threads each */
+#define ALONG(j, n) for (long j = threadIdx.x; j < (n); j += CREW)
+
+static __device__ float total(float x, float *pool)
+{
+    const int t = threadIdx.x;
+    pool[t] = x;
+    __syncthreads();
+    for (int h = CREW / 2; h; h /= 2) {
+        if (t < h) pool[t] += pool[t + h];
+        __syncthreads();
+    }
+    x = pool[0];
+    __syncthreads();
+    return x;
+}
+static __device__ float highest(float x, float *pool)
+{
+    const int t = threadIdx.x;
+    pool[t] = x;
+    __syncthreads();
+    for (int h = CREW / 2; h; h /= 2) {
+        if (t < h) pool[t] = fmaxf(pool[t], pool[t + h]);
+        __syncthreads();
+    }
+    x = pool[0];
+    __syncthreads();
+    return x;
+}
+
+__global__ void norm_k(float *y, float *s, const float *x, const float *w, long d, float eps)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    const float *a = x + r * d;
+    float q = 0;
+    ALONG(j, d) q += a[j] * a[j];
+    q = 1 / sqrtf(total(q, pool) / d + eps);
+    if (s && !threadIdx.x) s[r] = q;
+    ALONG(j, d) y[r * d + j] = w[j] * a[j] * q;
+}
+void rms_norm(float *y, float *s, const float *x, const float *w, long rows, long d, float eps)
+{
+    norm_k<<<rows, CREW>>>(y, s, x, w, d, eps);
+}
+
+__global__ void norm_back_k(float *dx, const float *dy, const float *x, const float *s, const float *w, long d, int more)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    const float *a = x + r * d, *g = dy + r * d, k = s[r];
+    float *o = dx + r * d, q = 0;
+    ALONG(j, d) q += w[j] * g[j] * a[j];
+    q = total(q, pool) * k * k * k / d;
+    ALONG(j, d) o[j] = (more ? o[j] : 0) + w[j] * g[j] * k - a[j] * q;
+}
+void rms_norm_back(float *dx, const float *dy, const float *x, const float *s, const float *w, long rows, long d, int more)
+{
+    norm_back_k<<<rows, CREW>>>(dx, dy, x, s, w, d, more);
+}
+
+__global__ void miss_k(float *dy, float *err, const float *y, const float *target, const float *c, long d)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    const float k = 2 * c[r] / d;
+    float q = 0;
+    ALONG(j, d) {
+        const float e = y[r * d + j] - target[r * d + j];
+        dy[r * d + j] = k * e;
+        q += e * e;
+    }
+    q = total(q, pool) / d;
+    if (!threadIdx.x) err[r] = q;
+}
+void miss(float *dy, float *err, const float *y, const float *target, const float *c, long rows, long d)
+{
+    miss_k<<<rows, CREW>>>(dy, err, y, target, c, d);
+}
+
+__global__ void apart_k(float *out, const float *a, const float *b, long d)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    float q = 0;
+    ALONG(j, d) {
+        const float e = b ? a[r * d + j] - b[r * d + j] : a[r * d + j];
+        q += e * e;
+    }
+    q = total(q, pool) / d;
+    if (!threadIdx.x) out[r] = q;
+}
+void apart(float *out, const float *a, const float *b, long rows, long d) { apart_k<<<rows, CREW>>>(out, a, b, d); }
+
+__global__ void top_k(float *best, float *place, const float *x, long n, long first)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    const float *a = x + r * n;
+    float high = -INFINITY, at = INFINITY;
+    ALONG(j, n) if (a[j] > high) { high = a[j]; at = j; }
+    const float all = highest(high, pool);
+    at = -highest(high == all ? -at : -INFINITY, pool);         /* the first of them, as argmax gives it */
+    if (!threadIdx.x && all > best[r]) { best[r] = all; place[r] = first + at; }
+}
+void top(float *best, float *place, const float *x, long rows, long n, long first)
+{
+    top_k<<<rows, CREW>>>(best, place, x, n, first);
+}
+
+/* ---------------------------------------------------------------- attention
+ * Hundreds of small products, one per text and head, would each cost a call.
+ * So texts of similar length go together: they are copied into matrices of one
+ * size, T x d for every text and head, filled up with zeros. */
+enum { TEXTS = 4096 };                  /* at most so many texts at a time */
+#define SIMILAR 0.75                    /* the shortest of a pack has this share of the longest at least */
+
+size_t attention_room(long heads, double squares) { return heads * squares / (SIMILAR * SIMILAR) + 1; }
+
+typedef struct { long texts, T; const unsigned *place; size_t offset; } Pack;      /* place: start and length of each text, on the card */
+static Pack pack[TEXTS];
+static float *room[3];                  /* three sets of padded matrices */
+
+static int longer(const void *a, const void *b)
+{
+    const unsigned *x = (const unsigned *)a, *y = (const unsigned *)b;
+    return x[1] != y[1] ? (x[1] < y[1]) - (x[1] > y[1]) : (x[0] > y[0]) - (x[0] < y[0]);
+}
+static long packs(long texts, const long *start, const long *len, long heads, long d)
+{
+    static unsigned *there, here[2 * TEXTS];
+    static size_t size;
+    if (texts > TEXTS) { fprintf(stderr, "more than %d texts at a time\n", TEXTS); exit(1); }
+    if (!there) there = (unsigned *)card(2 * TEXTS);
+    for (long i = 0; i < texts; i++) here[2 * i] = start[i], here[2 * i + 1] = len[i];
+    qsort(here, texts, 2 * sizeof *here, longer);
+    move((float *)there, (const float *)here, 2 * texts);
+    long n = 0;
+    size_t offset = 0, most = 0;
+    for (long i = 0, k; i < texts; i = k, n++) {
+        const long T = here[2 * i + 1];
+        for (k = i; k < texts && here[2 * k + 1] >= SIMILAR * T;) k++;
+        pack[n].texts = k - i, pack[n].T = T, pack[n].place = there + 2 * i, pack[n].offset = offset;
+        offset += (k - i) * heads * T * T;
+        if ((size_t)((k - i) * heads * T * d) > most) most = (k - i) * heads * T * d;
+    }
+    if (most > size) {
+        size = most;
+        for (int i = 0; i < 3; i++) drop(room[i]), room[i] = card(size);
+    }
+    return n;
+}
+
+/* rows of texts to padded matrices; `share` heads read the same keys and values */
+__global__ void gather_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned heads, unsigned share, unsigned d)
+{
+    const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    const unsigned v = i / d, j = i - v * d, u = v / T, r = v - u * T, x = u / heads, h = u - x * heads;
+    to[i] = r < place[2 * x + 1] ? from[((size_t)(place[2 * x] + r) * (heads / share) + h / share) * d + j] : 0;
+}
+static void gather(float *to, const float *from, const Pack *k, long heads, long share, long d)
+{
+    const size_t n = k->texts * k->T * heads * d;
+    gather_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads, share, d);
+}
+/* and back; what `share` heads give for the same number is added up */
+__global__ void scatter_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned groups, unsigned share, unsigned d)
+{
+    const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    const unsigned v = i / d, j = i - v * d, u = v / T, r = v - u * T, x = u / groups, g = u - x * groups;
+    if (r >= place[2 * x + 1]) return;
+    float q = 0;
+    for (unsigned s = 0; s < share; s++) q += from[(((size_t)(x * groups + g) * share + s) * T + r) * d + j];
+    to[((size_t)(place[2 * x] + r) * groups + g) * d + j] = q;
+}
+static void scatter(float *to, const float *from, const Pack *k, long heads, long share, long d)
+{
+    const size_t n = k->texts * k->T * (heads / share) * d;
+    scatter_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads / share, share, d);
+}
+
+__global__ void choose_k(float *p, const unsigned *place, long T, long heads)     /* scores to weights: softmax over the row's own past */
+{
+    __shared__ float pool[CREW];
+    const long r = blockIdx.x % T, x = blockIdx.x / T / heads, n = r < place[2 * x + 1] ? r + 1 : 0;
+    float *a = p + (size_t)blockIdx.x * T, high = -INFINITY, sum = 0;
+    ALONG(j, n) high = fmaxf(high, a[j]);
+    high = highest(high, pool);
+    ALONG(j, n) sum += a[j] = expf(a[j] - high);
+    sum = 1 / total(sum, pool);
+    ALONG(j, T) a[j] = j < n ? a[j] * sum : 0;
+}
+__global__ void choose_back_k(float *dp, const float *p, long T)
+{
+    __shared__ float pool[CREW];
+    const long n = blockIdx.x % T + 1;
+    const float *a = p + (size_t)blockIdx.x * T;
+    float *o = dp + (size_t)blockIdx.x * T, mean = 0;
+    ALONG(j, n) mean += a[j] * o[j];
+    mean = total(mean, pool);
+    ALONG(j, T) o[j] = j < n ? a[j] * (o[j] - mean) : 0;
+}
+
+void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
+               const long *start, const long *len, long heads, long groups, long d)
+{
+    const long n = packs(texts, start, len, heads, d), share = heads / groups;
+    for (const Pack *k = pack; k < pack + n; k++) {
+        const long T = k->T, a = T * d, count = k->texts * heads;
+        float *w = p + k->offset;
+        gather(room[0], Q, k, heads, 1, d), gather(room[1], K, k, heads, share, d);
+        gemms(0, 1, T, T, d, 1 / sqrtf(d), room[0], d, a, room[1], d, a, 0, w, T, T * T, count);
+        choose_k<<<count * T, CREW>>>(w, k->place, T, heads);
+        gather(room[1], V, k, heads, share, d);
+        gemms(0, 0, T, d, T, 1, w, T, T * T, room[1], d, a, 0, room[0], d, a, count);
+        scatter(z, room[0], k, heads, 1, d);
+    }
+}
+void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
+                    const float *K, const float *V, long texts, const long *start, const long *len, long heads,
+                    long groups, long d)
+{
+    const long n = packs(texts, start, len, heads, d), share = heads / groups;
+    const float scale = 1 / sqrtf(d);
+    for (const Pack *k = pack; k < pack + n; k++) {
+        const long T = k->T, a = T * d, count = k->texts * heads;
+        const float *w = p + k->offset;
+        float *dw = dp + k->offset;
+        gather(room[0], dz, k, heads, 1, d), gather(room[1], V, k, heads, share, d);
+        gemms(0, 1, T, T, d, 1, room[0], d, a, room[1], d, a, 0, dw, T, T * T, count);
+        gemms(1, 0, T, d, T, 1, w, T, T * T, room[0], d, a, 0, room[2], d, a, count);
+        scatter(dV, room[2], k, heads, share, d);
+        choose_back_k<<<count * T, CREW>>>(dw, w, T);
+        gather(room[1], K, k, heads, share, d);
+        gemms(0, 0, T, d, T, scale, dw, T, T * T, room[1], d, a, 0, room[2], d, a, count);
+        scatter(dQ, room[2], k, heads, 1, d);
+        gather(room[0], Q, k, heads, 1, d);
+        gemms(1, 0, T, d, T, scale, dw, T, T * T, room[0], d, a, 0, room[2], d, a, count);
+        scatter(dK, room[2], k, heads, share, d);
+    }
+}
+
+__global__ void choose_on_k(float *p, long rows, long before)
+{
+    __shared__ float pool[CREW];
+    const long T = before + rows, n = before + blockIdx.x % rows + 1;
+    float *a = p + (size_t)blockIdx.x * T, high = -INFINITY, sum = 0;
+    ALONG(j, n) high = fmaxf(high, a[j]);
+    high = highest(high, pool);
+    ALONG(j, n) sum += a[j] = expf(a[j] - high);
+    sum = 1 / total(sum, pool);
+    ALONG(j, T) a[j] = j < n ? a[j] * sum : 0;
+}
+void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
+                  long heads, long groups, long d)
+{
+    const long hd = heads * d, gd = groups * d, share = heads / groups, T = before + rows, one = rows * T;
+    for (long s = 0; s < share; s++)
+        gemms(0, 1, rows, T, d, 1 / sqrtf(d), Q + s * d, hd, share * d, K, gd, d, 0, p + s * one, T, share * one, groups);
+    choose_on_k<<<heads * rows, CREW>>>(p, rows, before);
+    for (long s = 0; s < share; s++)
+        gemms(0, 0, rows, d, T, 1, p + s * one, T, share * one, V, gd, d, 0, z + s * d, hd, share * d, groups);
+}

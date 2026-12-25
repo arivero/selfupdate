@@ -1,0 +1,242 @@
+/* Reading a model folder: JSON and safetensors. */
+#include "model.h"
+
+#include <ctype.h>
+#include <fcntl.h>
+#include <glob.h>
+#include <math.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* ---------------------------------------------------------------- JSON */
+char *file_read(const char *path, size_t *bytes)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    rewind(f);
+    char *s = malloc(n + 1);
+    if (!s) { fprintf(stderr, "no room for %s\n", path); exit(1); }
+    n = fread(s, 1, n, f);              /* the system's own files give less than they announce */
+    if (ferror(f)) { fprintf(stderr, "cannot read %s\n", path); exit(1); }
+    s[n] = 0;
+    fclose(f);
+    if (bytes) *bytes = n;
+    return s;
+}
+
+static Json *json_new(char kind)
+{
+    static Json *page;                  /* a tokenizer has half a million values: hand them out from pages */
+    static int left;
+    if (!left) page = calloc(left = 4096, sizeof *page);
+    Json *j = page++;
+    left--;
+    j->kind = kind;
+    return j;
+}
+static void bad(const char *s)
+{
+    fprintf(stderr, "broken JSON near: %.60s\n", s);
+    exit(1);
+}
+static int utf8(char *out, unsigned c)
+{
+    if (c < 0x80) return out[0] = c, 1;
+    if (c < 0x800) return out[0] = 0xc0 | c >> 6, out[1] = 0x80 | (c & 63), 2;
+    if (c < 0x10000) return out[0] = 0xe0 | c >> 12, out[1] = 0x80 | (c >> 6 & 63), out[2] = 0x80 | (c & 63), 3;
+    return out[0] = 0xf0 | c >> 18, out[1] = 0x80 | (c >> 12 & 63), out[2] = 0x80 | (c >> 6 & 63), out[3] = 0x80 | (c & 63), 4;
+}
+static unsigned hex4(const char *s)
+{
+    char h[5] = {0};
+    memcpy(h, s, 4);
+    return strtoul(h, NULL, 16);
+}
+static char *string(char **at, size_t *bytes)           /* undoes the escapes in place */
+{
+    char *s = *at + 1, *out = s, *from = s;
+    while (*s != '"') {
+        if (!*s) bad(from);
+        if (*s != '\\') { *out++ = *s++; continue; }
+        const char *plain = "\"\\/bfnrt", *is = "\"\\/\b\f\n\r\t", *p = strchr(plain, s[1]);
+        if (s[1] == 'u') {
+            unsigned c = hex4(s + 2);
+            s += 6;
+            if (c >= 0xd800 && c < 0xdc00 && s[0] == '\\' && s[1] == 'u') c = 0x10000 + ((c - 0xd800) << 10) + hex4(s + 2) - 0xdc00, s += 6;
+            out += utf8(out, c);
+        } else if (p && s[1]) *out++ = is[p - plain], s += 2;
+        else bad(s);
+    }
+    *at = s + 1;
+    *out = 0;
+    if (bytes) *bytes = out - from;
+    return from;
+}
+static char *blank(char *s) { while (isspace((unsigned char)*s)) s++; return s; }
+
+static Json *value(char **at)
+{
+    char *s = blank(*at);
+    Json *j, **last;
+    if (*s == '{' || *s == '[') {
+        const char close = *s == '{' ? '}' : ']';
+        j = json_new(*s);
+        last = &j->first;
+        s = blank(s + 1);
+        while (*s != close) {
+            char *key = NULL;
+            if (j->kind == '{') {
+                if (*s != '"') bad(s);
+                key = string(&s, NULL);
+                s = blank(s);
+                if (*s++ != ':') bad(s);
+            }
+            *last = value(&s);
+            (*last)->key = key;
+            last = &(*last)->next;
+            s = blank(s);
+            if (*s == ',') s = blank(s + 1);
+            else if (*s != close) bad(s);
+        }
+        s++;
+    } else if (*s == '"') {
+        j = json_new('"');
+        j->text = string(&s, &j->bytes);
+    } else if (*s == 't' || *s == 'f' || *s == 'n') {
+        j = json_new(*s);
+        while (isalpha((unsigned char)*s)) s++;
+    } else {
+        char *end;
+        j = json_new('0');
+        j->number = strtod(s, &end);
+        if (end == s) bad(s);
+        s = end;
+    }
+    *at = s;
+    return j;
+}
+Json *json_parse(char *text) { return value(&text); }
+Json *json_file(const char *path)
+{
+    char *s = file_read(path, NULL);
+    return s ? json_parse(s) : NULL;
+}
+Json *json_get(const Json *o, const char *key)
+{
+    for (Json *j = o ? o->first : NULL; j; j = j->next)
+        if (j->key && !strcmp(j->key, key)) return j;
+    return NULL;
+}
+double json_number(const Json *o, const char *key, double otherwise)
+{
+    const Json *j = json_get(o, key);
+    return j && j->kind == '0' ? j->number : otherwise;
+}
+
+/* ---------------------------------------------------------------- weights */
+static int by_name(const void *a, const void *b) { return strcmp(((const Tensor *)a)->name, ((const Tensor *)b)->name); }
+
+static void shard(Model *m, const char *path)
+{
+    const int f = open(path, O_RDONLY);
+    struct stat st;
+    if (f < 0 || fstat(f, &st)) { perror(path); exit(1); }
+    const unsigned char *p = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, f, 0);
+    close(f);
+    uint64_t n;
+    memcpy(&n, p, 8);
+    char *head = malloc(n + 1);
+    memcpy(head, p + 8, n);
+    head[n] = 0;
+    for (Json *j = json_parse(head)->first; j; j = j->next) {
+        if (!strcmp(j->key, "__metadata__")) continue;
+        m->tensor = realloc(m->tensor, (m->tensors + 1) * sizeof *m->tensor);
+        Tensor *t = &m->tensor[m->tensors++];
+        *t = (Tensor){.name = j->key, .count = 1};
+        snprintf(t->kind, sizeof t->kind, "%s", json_get(j, "dtype")->text);
+        for (Json *s = json_get(j, "shape")->first; s && t->dims < 4; s = s->next) t->count *= t->shape[t->dims++] = s->number;
+        t->data = p + 8 + n + (size_t)json_get(j, "data_offsets")->first->number;
+    }
+}
+
+static void shards(Model *m, const char *pattern)
+{
+    glob_t g;
+    if (glob(pattern, 0, NULL, &g)) { fprintf(stderr, "no file %s\n", pattern); exit(1); }
+    for (size_t i = 0; i < g.gl_pathc; i++) shard(m, g.gl_pathv[i]);
+    globfree(&g);
+    qsort(m->tensor, m->tensors, sizeof *m->tensor, by_name);
+}
+Model *model_tensors(const char *pattern)
+{
+    Model *m = calloc(1, sizeof *m);
+    shards(m, pattern);
+    return m;
+}
+
+Model *model_open(const char *folder)
+{
+    char path[4096];
+    Model *m = calloc(1, sizeof *m);
+    m->folder = strdup(folder);
+    snprintf(path, sizeof path, "%s/config.json", folder);
+    Json *c = json_file(path), *type = json_get(c, "model_type");
+    if (!c || !type) { fprintf(stderr, "no model in %s\n", folder); exit(1); }
+    m->type = type->text;
+    m->blocks = json_number(c, "num_hidden_layers", 0), m->width = json_number(c, "hidden_size", 0);
+    m->units = json_number(c, "intermediate_size", 0), m->heads = json_number(c, "num_attention_heads", 0);
+    m->groups = json_number(c, "num_key_value_heads", m->heads), m->tokens = json_number(c, "vocab_size", 0);
+    m->d = json_number(c, "head_dim", m->width / (m->heads ? m->heads : 1)), m->eps = json_number(c, "rms_norm_eps", 1e-6);
+    m->theta = json_number(json_get(c, "rope_parameters"), "rope_theta", json_number(c, "rope_theta", 10000));
+    m->thinks = !strcmp(m->type, "qwen3");
+    const Json *tied = json_get(c, "tie_word_embeddings");
+    m->tied = !tied || tied->kind == 't';
+    const Json *turn = json_get(c, "rope_scaling");
+    if ((strcmp(m->type, "llama") && strcmp(m->type, "qwen3")) || (turn && turn->kind == '{')) {
+        fprintf(stderr, "%s: only Llama and Qwen3 models with plain rotary positions are supported\n", folder);
+        exit(1);
+    }
+    snprintf(path, sizeof path, "%s/model*.safetensors", folder);
+    shards(m, path);
+    if (model_find(m, "model.layers.0.self_attn.q_proj.bias")) { fprintf(stderr, "matrices with a bias are not supported\n"); exit(1); }
+    return m;
+}
+const Tensor *model_find(const Model *m, const char *name)
+{
+    return bsearch(&(Tensor){.name = (char *)name}, m->tensor, m->tensors, sizeof *m->tensor, by_name);
+}
+const Tensor *model_tensor(const Model *m, const char *name, ...)
+{
+    char full[256];
+    va_list a;
+    va_start(a, name);
+    vsnprintf(full, sizeof full, name, a);
+    va_end(a);
+    const Tensor *t = model_find(m, full);
+    if (!t) { fprintf(stderr, "the model has no %s\n", full); exit(1); }
+    return t;
+}
+void tensor_read(const Tensor *t, long first, long count, float *out)
+{
+    if (!strcmp(t->kind, "F32")) memcpy(out, t->data + 4 * first, 4 * count);
+    else if (!strcmp(t->kind, "BF16")) {
+        const uint16_t *p = (const uint16_t *)t->data + first;
+#pragma omp parallel for simd schedule(static) if (count > 100000)
+        for (long i = 0; i < count; i++) ((uint32_t *)out)[i] = (uint32_t)p[i] << 16;
+    } else if (!strcmp(t->kind, "F16")) {
+        const uint16_t *p = (const uint16_t *)t->data + first;
+#pragma omp parallel for schedule(static) if (count > 100000)
+        for (long i = 0; i < count; i++) {
+            const int s = p[i] >> 15 ? -1 : 1, e = p[i] >> 10 & 31, f = p[i] & 1023;
+            out[i] = s * (e == 31 ? (f ? NAN : INFINITY) : e ? ldexpf(1024 + f, e - 25) : ldexpf(f, -24));
+        }
+    } else { fprintf(stderr, "%s is stored as %s, which is not supported\n", t->name, t->kind); exit(1); }
+}

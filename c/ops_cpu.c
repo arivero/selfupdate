@@ -1,0 +1,369 @@
+/* The arithmetic of ops.h in plain C. OpenMP spreads the loops over the cores;
+ * the compiler turns the inner ones into vector instructions. */
+#include "ops.h"
+
+#include <math.h>
+#include <omp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define LOOP _Pragma("omp parallel for schedule(static)")
+#define EACH _Pragma("omp simd")
+#define ALL _Pragma("omp parallel for simd schedule(static)")
+
+/* ---------------------------------------------------------------- memory */
+enum { HEAD = 64 };                     /* every array is preceded by its size */
+static double in_use, most;
+
+static float *fresh(size_t n, int counts)
+{
+    char *p = aligned_alloc(64, (HEAD + n * sizeof(float) + 63) / 64 * 64);
+    if (!p) { fprintf(stderr, "no room for %.2f GB\n", n * 4e-9); exit(1); }
+    *(double *)p = counts ? n * 4e-9 : 0;
+    in_use += *(double *)p;
+    if (in_use > most) most = in_use;
+    return (float *)(p + HEAD);
+}
+const char *ops_name(void)
+{
+    static char s[64];
+    snprintf(s, sizeof s, "processor, %d threads", omp_get_max_threads());
+    return s;
+}
+float *card(size_t n) { return fresh(n, 1); }
+float *ram(size_t n) { return fresh(n, 0); }
+void drop(float *x)
+{
+    if (!x) return;
+    char *p = (char *)x - HEAD;
+    in_use -= *(double *)p;
+    free(p);
+}
+double card_peak(void) { return most; }
+double card_free(void) { return 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE); }
+void move(float *to, const float *from, size_t n) { memcpy(to, from, n * sizeof *to); }
+void zero(float *x, size_t n) { memset(x, 0, n * sizeof *x); }
+void finish(void) {}
+void fast(int on) { (void)on; }
+
+/* ---------------------------------------------------------------- matrix product
+ * The usual scheme: both factors are copied into narrow strips, so that the
+ * innermost loop reads them in order, and a small tile of the result stays in
+ * the processor's registers meanwhile. */
+#if defined __AVX512F__
+enum { VL = 16, MR = 14 };
+#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13)
+#elif defined __AVX__
+enum { VL = 8, MR = 6 };
+#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
+#else
+enum { VL = 4, MR = 6 };
+#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
+#endif
+enum { NR = 2 * VL, KC = 256, ROW_STRIPS = 16, COLUMN_STRIPS = 6 };
+typedef float vec __attribute__((vector_size(4 * VL), aligned(4), may_alias));
+
+static void tile(long k, const float *restrict a, const float *restrict b, float alpha, float *restrict c, long ldc,
+                 long m, long n)
+{
+#define START(i) vec l##i = {0}, r##i = {0};
+#define STEP(i) l##i += a[i] * l; r##i += a[i] * r;
+#define ADD(i) ((vec *)(c + i * ldc))[0] += alpha * l##i; ((vec *)(c + i * ldc))[1] += alpha * r##i;
+#define SPILL(i) *(vec *)t[i] = l##i; *(vec *)(t[i] + VL) = r##i;
+    ROWS(START)
+    for (; k; k--, a += MR, b += NR) {
+        const vec l = *(const vec *)b, r = *(const vec *)(b + VL);
+        ROWS(STEP)
+    }
+    if (m == MR && n == NR) { ROWS(ADD) return; }
+    float t[MR][NR];
+    ROWS(SPILL)
+    for (long i = 0; i < m; i++)
+        for (long j = 0; j < n; j++) c[i * ldc + j] += alpha * t[i][j];
+}
+
+static float *room(int which, size_t n)         /* strips of each thread that calls gemm */
+{
+    static _Thread_local float *have[2];
+    static _Thread_local size_t size[2];
+    if (n > size[which]) {
+        free(have[which]);
+        size[which] = n + n / 4;
+        have[which] = aligned_alloc(64, (size[which] * sizeof(float) + 63) / 64 * 64);
+        if (!have[which]) { fprintf(stderr, "no room for a matrix product\n"); exit(1); }
+    }
+    return have[which];
+}
+
+void gemm(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
+          const float *B, long ldb, float beta, float *C, long ldc)
+{
+    if (m == 1 && !ta && tb) {          /* one row, as when a model speaks: plain inner products, nothing is copied */
+#pragma omp parallel for schedule(static) if (n * k > 100000)
+        for (long j = 0; j < n; j++) {
+            const float *w = B + j * ldb;
+            float s = 0;
+#pragma omp simd reduction(+ : s)
+            for (long p = 0; p < k; p++) s += A[p] * w[p];
+            C[j] = alpha * s + (beta ? beta * C[j] : 0);
+        }
+        return;
+    }
+    const long ms = (m + MR - 1) / MR, ns = (n + NR - 1) / NR, big = m * n * k > 200000;
+    float *a = room(0, ms * MR * KC), *b = room(1, ns * NR * KC);
+#pragma omp parallel if (big)
+    {
+        if (beta != 1)
+#pragma omp for schedule(static)
+            for (long i = 0; i < m; i++)
+                for (long j = 0; j < n; j++) C[i * ldc + j] = beta ? beta * C[i * ldc + j] : 0;
+        for (long at = 0; at < k; at += KC) {
+            const long kc = k - at < KC ? k - at : KC;
+#pragma omp for schedule(static) nowait
+            for (long s = 0; s < ms; s++) {
+                float *q = a + s * MR * kc;
+                const long left = m - s * MR < MR ? m - s * MR : MR;
+                if (left < MR) memset(q, 0, MR * kc * sizeof *q);
+                for (long i = 0; i < left; i++) {
+                    const float *x = ta ? A + at * lda + s * MR + i : A + (s * MR + i) * lda + at;
+                    const long step = ta ? lda : 1;
+                    for (long p = 0; p < kc; p++) q[p * MR + i] = x[p * step];
+                }
+            }
+#pragma omp for schedule(static)
+            for (long s = 0; s < ns; s++) {
+                float *q = b + s * NR * kc;
+                const long left = n - s * NR < NR ? n - s * NR : NR;
+                if (left < NR) memset(q, 0, NR * kc * sizeof *q);
+                if (tb)
+                    for (long j = 0; j < left; j++) {
+                        const float *x = B + (s * NR + j) * ldb + at;
+                        for (long p = 0; p < kc; p++) q[p * NR + j] = x[p];
+                    }
+                else
+                    for (long p = 0; p < kc; p++) memcpy(q + p * NR, B + (at + p) * ldb + s * NR, left * sizeof *q);
+            }
+#pragma omp for collapse(2) schedule(dynamic)
+            for (long i0 = 0; i0 < ms; i0 += ROW_STRIPS)
+                for (long j0 = 0; j0 < ns; j0 += COLUMN_STRIPS)
+                    for (long j = j0; j < ns && j < j0 + COLUMN_STRIPS; j++)
+                        for (long i = i0; i < ms && i < i0 + ROW_STRIPS; i++)
+                            tile(kc, a + i * MR * kc, b + j * NR * kc, alpha, C + i * MR * ldc + j * NR, ldc,
+                                 m - i * MR < MR ? m - i * MR : MR, n - j * NR < NR ? n - j * NR : NR);
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- loops over single numbers */
+static inline float expo(float x)       /* e^x to two parts in ten million; written so that the compiler can vectorize it */
+{
+    x = x < -87 ? -87 : x > 88 ? 88 : x;
+    const float n = floorf(x * 1.44269504f + 0.5f), r = x - n * 0.693359375f + n * 2.12194440e-4f;
+    float y = 1.9875691500e-4f;
+    y = y * r + 1.3981999507e-3f;
+    y = y * r + 8.3334519073e-3f;
+    y = y * r + 4.1665795894e-2f;
+    y = y * r + 1.6666665459e-1f;
+    y = y * r + 5.0000001201e-1f;
+    y = y * r * r + r + 1;
+    const union { int32_t i; float f; } two = {((int32_t)n + 127) << 23};
+    return y * two.f;
+}
+static inline float gate(float x) { return 1 / (1 + expo(-x)); }
+
+void add(float *y, const float *x, size_t n)
+{
+    ALL for (size_t i = 0; i < n; i++) y[i] += x[i];
+}
+void silu(float *m, const float *g, const float *u, size_t n)
+{
+    ALL for (size_t i = 0; i < n; i++) m[i] = g[i] * gate(g[i]) * u[i];
+}
+void silu_back(float *g, float *u, const float *dm, size_t n)
+{
+    ALL for (size_t i = 0; i < n; i++) {
+        const float x = g[i], s = gate(x);
+        g[i] = dm[i] * u[i] * s * (1 + x * (1 - s));
+        u[i] = dm[i] * x * s;
+    }
+}
+void adam(float *p, float *m, float *v, const float *g, size_t n, float rate, int step)
+{
+    const float b1 = 0.9f, b2 = 0.999f, eps = 1e-8f;
+    const float a = rate / (1 - pow(0.9, step)), s = 1 / sqrt(1 - pow(0.999, step));
+    ALL for (size_t i = 0; i < n; i++) {
+        m[i] = b1 * m[i] + (1 - b1) * g[i];
+        v[i] = b2 * v[i] + (1 - b2) * g[i] * g[i];
+        p[i] -= a * m[i] / (sqrtf(v[i]) * s + eps);
+    }
+}
+
+/* ---------------------------------------------------------------- loops over rows */
+void rms_norm(float *y, float *s, const float *x, const float *w, long rows, long d, float eps)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + r * d;
+        float *o = y + r * d, q = 0;
+#pragma omp simd reduction(+ : q)
+        for (long j = 0; j < d; j++) q += a[j] * a[j];
+        q = 1 / sqrtf(q / d + eps);
+        if (s) s[r] = q;
+        EACH for (long j = 0; j < d; j++) o[j] = w[j] * a[j] * q;
+    }
+}
+void rms_norm_back(float *dx, const float *dy, const float *x, const float *s, const float *w, long rows, long d, int more)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + r * d, *g = dy + r * d;
+        float *o = dx + r * d, q = 0;
+#pragma omp simd reduction(+ : q)
+        for (long j = 0; j < d; j++) q += w[j] * g[j] * a[j];
+        q *= s[r] * s[r] * s[r] / d;
+        EACH for (long j = 0; j < d; j++) o[j] = (more ? o[j] : 0) + w[j] * g[j] * s[r] - a[j] * q;
+    }
+}
+void turn(float *x, long rows, long heads, long d, const float *pos, const float *cs, int back)
+{
+    const long h = d / 2;
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *c = cs + (long)pos[r] * d, *s = c + h;
+        for (long i = 0; i < heads; i++) {
+            float *a = x + (r * heads + i) * d, *b = a + h;
+            EACH for (long j = 0; j < h; j++) {
+                const float u = a[j], v = b[j], t = back ? -s[j] : s[j];
+                a[j] = u * c[j] - v * t;
+                b[j] = v * c[j] + u * t;
+            }
+        }
+    }
+}
+void miss(float *dy, float *err, const float *y, const float *target, const float *c, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = y + r * d, *b = target + r * d;
+        float *o = dy + r * d, q = 0, k = 2 * c[r] / d;
+#pragma omp simd reduction(+ : q)
+        for (long j = 0; j < d; j++) {
+            const float e = a[j] - b[j];
+            o[j] = k * e;
+            q += e * e;
+        }
+        err[r] = q / d;
+    }
+}
+void apart(float *out, const float *a, const float *b, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *x = a + r * d, *y = b ? b + r * d : NULL;
+        float q = 0;
+#pragma omp simd reduction(+ : q)
+        for (long j = 0; j < d; j++) {
+            const float e = y ? x[j] - y[j] : x[j];
+            q += e * e;
+        }
+        out[r] = q / d;
+    }
+}
+void weigh(float *y, const float *a, const float *b, const float *s, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *x = a + r * d, *z = b ? b + r * d : NULL, k = s[r];
+        float *o = y + r * d;
+        EACH for (long j = 0; j < d; j++) o[j] = k * (z ? x[j] - z[j] : x[j]);
+    }
+}
+void top(float *best, float *place, const float *x, long rows, long n, long first)
+{
+    LOOP for (long r = 0; r < rows; r++)
+        for (long j = 0; j < n; j++)
+            if (x[r * n + j] > best[r]) best[r] = x[r * n + j], place[r] = first + j;
+}
+
+/* ---------------------------------------------------------------- attention: every text and head is a small job of its own */
+static void choose(float *p, long rows, long before)    /* scores to weights: softmax over each row's own past */
+{
+    const long T = before + rows;
+    for (long r = 0; r < rows; r++, p += T) {
+        const long n = before + r + 1;
+        float high = p[0], sum = 0;
+#pragma omp simd reduction(max : high)
+        for (long j = 0; j < n; j++) high = p[j] > high ? p[j] : high;
+#pragma omp simd reduction(+ : sum)
+        for (long j = 0; j < n; j++) sum += p[j] = expo(p[j] - high);
+        sum = 1 / sum;
+        EACH for (long j = 0; j < n; j++) p[j] *= sum;
+        for (long j = n; j < T; j++) p[j] = 0;
+    }
+}
+static void choose_back(float *dp, const float *p, long T)
+{
+    for (long r = 0; r < T; r++, p += T, dp += T) {
+        float mean = 0;
+#pragma omp simd reduction(+ : mean)
+        for (long j = 0; j <= r; j++) mean += p[j] * dp[j];
+        EACH for (long j = 0; j <= r; j++) dp[j] = p[j] * (dp[j] - mean);
+        for (long j = r + 1; j < T; j++) dp[j] = 0;
+    }
+}
+size_t attention_room(long heads, double squares) { return heads * squares; }
+static size_t *places(long texts, const long *len, long heads)
+{
+    size_t *at = malloc((texts + 1) * sizeof *at);
+    at[0] = 0;
+    for (long i = 0; i < texts; i++) at[i + 1] = at[i] + heads * len[i] * len[i];
+    return at;
+}
+
+void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
+               const long *start, const long *len, long heads, long groups, long d)
+{
+    const long hd = heads * d, gd = groups * d, share = heads / groups;
+    size_t *at = places(texts, len, heads);
+#pragma omp parallel for collapse(2) schedule(dynamic)
+    for (long i = 0; i < texts; i++)
+        for (long h = 0; h < heads; h++) {
+            const long T = len[i], g = h / share * d;
+            float *w = p + at[i] + h * T * T;
+            gemm(0, 1, T, T, d, 1 / sqrtf(d), Q + start[i] * hd + h * d, hd, K + start[i] * gd + g, gd, 0, w, T);
+            choose(w, T, 0);
+            gemm(0, 0, T, d, T, 1, w, T, V + start[i] * gd + g, gd, 0, z + start[i] * hd + h * d, hd);
+        }
+    free(at);
+}
+void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
+                  long heads, long groups, long d)
+{
+    const long hd = heads * d, gd = groups * d, share = heads / groups, T = before + rows;
+#pragma omp parallel for schedule(dynamic)
+    for (long h = 0; h < heads; h++) {
+        float *w = p + h * rows * T;
+        gemm(0, 1, rows, T, d, 1 / sqrtf(d), Q + h * d, hd, K + h / share * d, gd, 0, w, T);
+        choose(w, rows, before);
+        gemm(0, 0, rows, d, T, 1, w, T, V + h / share * d, gd, 0, z + h * d, hd);
+    }
+}
+void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
+                    const float *K, const float *V, long texts, const long *start, const long *len, long heads,
+                    long groups, long d)
+{
+    const long hd = heads * d, gd = groups * d, share = heads / groups;
+    const float scale = 1 / sqrtf(d);
+    size_t *at = places(texts, len, heads);
+#pragma omp parallel for collapse(2) schedule(dynamic)
+    for (long i = 0; i < texts; i++)
+        for (long g = 0; g < groups; g++)
+            for (long h = g * share; h < (g + 1) * share; h++) {        /* these heads read the same keys and values */
+                const long T = len[i], qa = start[i] * hd + h * d, ka = start[i] * gd + g * d;
+                const float *w = p + at[i] + h * T * T, first = h > g * share;
+                float *dw = dp + at[i] + h * T * T;
+                gemm(0, 1, T, T, d, 1, dz + qa, hd, V + ka, gd, 0, dw, T);
+                gemm(1, 0, T, d, T, 1, w, T, dz + qa, hd, first, dV + ka, gd);
+                choose_back(dw, w, T);
+                gemm(0, 0, T, d, T, scale, dw, T, K + ka, gd, 0, dQ + qa, hd);
+                gemm(1, 0, T, d, T, scale, dw, T, Q + qa, hd, first, dK + ka, gd);
+            }
+    free(at);
+}
