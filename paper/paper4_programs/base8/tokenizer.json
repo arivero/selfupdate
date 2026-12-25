@@ -1,0 +1,143 @@
+{
+  "version": "1.0",
+  "truncation": null,
+  "padding": null,
+  "added_tokens": [
+    {
+      "id": 0,
+      "content": "一",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 1,
+      "content": "丁",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    }
+  ],
+  "normalizer": null,
+  "pre_tokenizer": {
+    "type": "Split",
+    "pattern": {
+      "Regex": "[\\s\\S]"
+    },
+    "behavior": "Isolated",
+    "invert": false
+  },
+  "post_processor": {
+    "type": "TemplateProcessing",
+    "single": [
+      {
+        "Sequence": {
+          "id": "A",
+          "type_id": 0
+        }
+      }
+    ],
+    "pair": [
+      {
+        "Sequence": {
+          "id": "A",
+          "type_id": 0
+        }
+      },
+      {
+        "Sequence": {
+          "id": "B",
+          "type_id": 1
+        }
+      }
+    ],
+    "special_tokens": {}
+  },
+  "decoder": {
+    "type": "Fuse"
+  },
+  "model": {
+    "type": "WordLevel",
+    "vocab": {
+      "一": 0,
+      "丁": 1,
+      "丂": 2,
+      "七": 3,
+      "丄": 4,
+      "丅": 5,
+      "丆": 6,
+      "万": 7,
+      "丈": 8,
+      "三": 9,
+      "上": 10,
+      "下": 11,
+      "丌": 12,
+      "不": 13,
+      "与": 14,
+      "丏": 15,
+      "丐": 16,
+      "丑": 17,
+      "丒": 18,
+      "专": 19,
+      "且": 20,
+      "丕": 21,
+      "世": 22,
+      "丗": 23,
+      "丘": 24,
+      "丙": 25,
+      "业": 26,
+      "丛": 27,
+      "东": 28,
+      "丝": 29,
+      "丞": 30,
+      "丟": 31,
+      "丠": 32,
+      "両": 33,
+      "丢": 34,
+      "丣": 35,
+      "两": 36,
+      "严": 37,
+      "並": 38,
+      "丧": 39,
+      "丨": 40,
+      "丩": 41,
+      "个": 42,
+      "丫": 43,
+      "丬": 44,
+      "中": 45,
+      "丮": 46,
+      "丯": 47,
+      "丰": 48,
+      "丱": 49,
+      "串": 50,
+      "丳": 51,
+      "临": 52,
+      "丵": 53,
+      "丶": 54,
+      "丷": 55,
+      "丸": 56,
+      "丹": 57,
+      "为": 58,
+      "主": 59,
+      "丼": 60,
+      "丽": 61,
+      "举": 62,
+      "丿": 63,
+      "乀": 64,
+      "乁": 65,
+      "乂": 66,
+      "乃": 67,
+      "乄": 68,
+      "久": 69,
+      "乆": 70,
+      "乇": 71,
+      "么": 72,
+      "义": 73
+    },
+    "unk_token": "一"
+  }
+}
