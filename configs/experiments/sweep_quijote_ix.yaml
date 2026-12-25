@@ -11,12 +11,16 @@
 #       --adapters runs/quijote_ix_qwen3_m0_sweep/checkpoint
 #
 # Only the third step works with one block in memory. The others run the whole
-# model without gradients: 16 GB for Qwen3-4B in 32 bits. Any dense Qwen3 will
-# do as model.name; a small one is the quicker first try.
+# model without gradients: 16 GB for Qwen3-4B in 32 bits. If the card is too
+# small for them, set model.device: cpu here, and cuda in ${E}_m0.yaml just for
+# the third step. Any dense Qwen3 will do as model.name; a small one is the
+# quicker first try.
 #
 # With these training values SmolLM2-135M recited the first half of the chapter
-# without an error; no block's error stayed above 2.5%. They have not been
-# tried on a larger model. If it does not recite, raise train.epochs first.
+# without an error; no block's error stayed above 2.5%. With Qwen3's chat format
+# and its way of splitting words, and batches of 2, it recited the first 330
+# words. The values have not been tried on a larger model. If the third step
+# lists parts that are not yet word for word, raise train.epochs first.
 run_name: quijote_ix_qwen3
 model:
   name: Qwen/Qwen3-4B
