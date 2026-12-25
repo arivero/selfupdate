@@ -15,6 +15,25 @@ weights, trains block-local adapters, and can rotate an owned block when even
 the shard is larger than a card. Report per-stage reserved VRAM, host-master
 bytes, teacher-store bytes, and rotation stall separately.
 
+## One sweep with one block in memory
+
+`scripts/sweep_blocks.py` never holds more than one block and needs no stored
+teacher states. Teacher and student are the same model, so both send their
+states through a block while it is there, and then it is dropped. Each block
+learns on what the finished blocks below it produce. That is v5's input rule in
+the order of the old `sequential` schedule, not a v4.6 arm.
+
+On the device it needs one block, its adapters with their optimizer state and
+the activations of one micro-batch. For the scores at the end it reads the
+vocabulary matrix in slices. The states of all texts wait in RAM or, with
+`--states`, on disk: hidden size times bytes per number for every token, once
+for the teacher's prompts and twice for the student's (with the memory and
+without it).
+
+Measured for paper 4 (Section 9.4), beyond what the program needs before it
+starts: 189 MB for SmolLM2-135M, against 3,520 MB for end-to-end LoRA training
+with the same batch. One block of Qwen3-32B's shape took 3.15 GB in 32 bits.
+
 The remainder of this document is a dated v1–v3 measurement ledger. It is
 retained as historical evidence, not current executable guidance; references
 to removed schedules and scripts resolve through Git history.
