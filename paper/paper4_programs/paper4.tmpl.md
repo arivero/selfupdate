@@ -1,12 +1,12 @@
 # How Much Fits: Depth, Many Memories, and a Chapter of Don Quijote
 
-**The Pierre Menard Program, paper 4 · 24 December 2026**
+**The Pierre Menard Program, paper 4 · 25 December 2026**
 
 *Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 3](paper3_recite_then_read.md).*
 
 ## Abstract
 
-Paper 3 moved passages from the prompt of a small model into its weights, with every weight change confined to one transformer block. One memory held 16 short passages. Here we measure what limits a memory and how to get past the limit. With better keys and a better teacher, the same memory in SmolLM2-135M recites 32 passages ({t32} tokens) word for word. Half of the MLP units hold half as much text. Yet GPT-1, with twice as many units per block, holds less, apparently because it has 12 blocks and SmolLM2 has 30. In two small models that differ only in depth, 8 blocks hold {ratio} times as many facts as 4. Depth pays because each block can repair errors from the blocks below, so blocks must be taught on what the blocks below them really produce. Past the limit, several memories work, with one switched on at a time: twelve of them recite {lib_ok} of {lib_n} passages word for word, and the right one is always found, because a memory recognizes the requests that it was taught. While a memory is on, the model can do nothing else: it answers none of {ab_r} questions about a passage in its prompt. Switched off, it is the same model bit for bit, and a rule on the likelihood of the request kept every memory off for all of {sw_n} ordinary requests. Two memories recite chapter IX of *Don Quijote*, 1,978 words, without one error and from a single request. Two things still fail. A question that was never taught does not call up its passage, and a line number is a poor key.
+Paper 3 moved passages from the prompt of a small model into its weights, with every weight change confined to one transformer block. Here we ask how much such a memory holds, what it does to the model, and what the method is good for. One memory in SmolLM2-135M recites 32 passages ({t32} tokens) word for word. Width and depth both set the limit, and depth pays only if each block is taught on what the blocks below it really produce. Twelve memories, with one switched on at a time, recite {lib_ok} of {lib_n} passages. Two memories recite chapter IX of *Don Quijote*, 1,978 words, without one error and from a single request. A memory is not harmless: while it is on, the model answers none of {ab_r} questions about a passage in its prompt. Switched off, it is the same model bit for bit, and a simple rule kept every memory off for all of {sw_n} ordinary requests. Finally, the teacher is the model itself and every block has its own loss, so one pass over the model file is enough to teach it, with one block in memory at any time. Taught that way, SmolLM2 needed {sw16} MB instead of {e2e_gb} GB and recited {sw_ok} of 16 passages. Blocks taught in complete isolation recited none, because each has to see what the blocks below it really produce. Two things still fail. A question that was never taught does not call up its passage, and a line number is a poor key.
 
 ## 1. Three open ends
 
@@ -142,24 +142,105 @@ With one memory, 99.5% of the tokens are right, and that is not enough: the chai
 
 ## 8. What to do with this in the repository
 
-1. **Teach blocks on their real inputs** (the v5 rule), above all when the text is long. The gain grows with depth.
+1. **Teach blocks on their real inputs** (the v5 rule), above all when the text is long. The gain grows with depth. In SmolLM2, blocks taught only on the teacher's states (the v4.6 rule) recited nothing (Section 9.3).
 2. **Give every item a key made of words**, not a line number, and show the teacher three finished recitations.
 3. **Keep a little ordinary text in the equation** (weight 0.01), and solve and recite in the same arithmetic.
 4. **Keep each memory below its limit and use several.** Where a chain is recited, every token has to be right.
-5. **Never merge a memory into the weights, and never leave it on.** Switch it by the rule of Section 5.
-6. **Try a larger model.** If units times blocks sets the scale, one memory should hold about {qw06} tokens in Qwen3-0.6B, {qw17} in Qwen3-1.7B and {qw4} in Qwen3-4B, against {t32} here. This is a guess from two models, and the first thing to test on the GPU machine. A larger model may also have the free room that this one lacks; the solver prints how much ordinary text a memory changes. Machado's *La tierra de Alvargonzález* has about 7,800 tokens in SmolLM2's vocabulary.
+5. **Teach one block at a time when memory is short.** One pass from the first block to the last is enough (Section 9). This is paper 1's `sequential` schedule, with the teacher in the same pass.
+6. **Never merge a memory into the weights, and never leave it on.** Switch it by the rule of Section 5.
+7. **Try a larger model.** If units times blocks sets the scale, one memory should hold about {qw06} tokens in Qwen3-0.6B, {qw17} in Qwen3-1.7B and {qw4} in Qwen3-4B, against {t32} here. This is a guess from two models, and the first thing to test on the GPU machine. A larger model may also have the free room that this one lacks; the solver prints how much ordinary text a memory changes. Machado's *La tierra de Alvargonzález* has about 7,800 tokens in SmolLM2's vocabulary.
 
 {script_text}
 
-## 9. Related work
+## 9. One model as its own teacher, one block at a time
 
-Parametric RAG [3] stores each document in its own LoRA adapter and merges the adapters that a retriever selects; the adapters are trained end to end, and the retriever works on the documents' text. A later variant learns a router that picks the adapters [7]. Here the changes are local to a block, and nothing is trained to pick the memory: the one that finds the request most likely is used. Pletenev et al. [4] measure how many facts a LoRA adapter takes before the model suffers. Allen-Zhu and Li [5] find that language models trained end to end can store about 2 bits of knowledge per parameter. Our memory of 32 passages holds {bits} bits of text (the untouched model needs {bpt} bits per token) in 16 million numbers, less than a thousandth of a bit per number. The equation asks every block to reproduce a state of 576 numbers for every token. That is the price of learning without a signal from the output.
+This project has two goals: the model teaches itself, and every layer has its own loss. This section looks at who pursued each goal before, why the two belong together, and how far they really split a large model into separate small trainings.
+
+### 9.1 Earlier work
+
+**Table 8.** Earlier work, by the two goals.
+
+{table_w}
+
+*The model teaches itself.* Context distillation trains a model without a prompt to behave like the same model with it. It began with instructions [8, 9], then moved to facts [10], and in 2026 to training on the student's own answers [11, 12]. These methods compare next-word probabilities and send gradients through the whole model. Two of them compare all layers as well: deep context distillation [13], and IA2 [14], which copies the activations that worked examples in the prompt cause. Neither describes training the layers apart from each other.
+
+*Every layer has its own loss.* Greedy training of one layer after the other is as old as deep learning [15], and it scales to ImageNet [16, 17, 18]. The difficulty is always what a middle layer should aim for. Most of these methods give each block a small helper network or a self-supervised task, and they pay for it: 70.5% against 71.6% on ImageNet in [18], and a loss of 3.76 against 3.62 for a small language model in [19]. DiffusionBlocks [28] lets every block remove a part of the noise from a noisy target. It reports the quality of end-to-end training, for models trained from scratch.
+
+*A trained teacher* gives every block a target without such helpers. Blockwise distillation [20, 21, 29, 30, 31] uses this to build smaller or faster networks. The blocks can then learn in parallel, each on the teacher's states, which is the v4.6 rule, and no card has to hold the whole teacher or student [30]. LIT [20] trained that way in 2018, and Puzzle [31] did it with a language model of 70 billion parameters.
+
+*Both goals.* They meet in two places. One is the compression of large models. When BRECQ [22], ZeroQuant [23] or SparseGPT [24] rounds or prunes a model, the teacher is the same model before the change, and each layer or block is repaired alone. SparseGPT processes 175 billion parameters on one 80 GB card in about four hours, layer by layer. But there the model has to stay the same.
+
+The other place is new and close to this project. Dherin et al. [32] proved that, for each token, a prompt acts on a block like a change of its MLP weights. Mazzawi et al. [33] make one change per layer from that, for all tokens, by ridge regression. Attention-Patching [34], of November 2026, does the same for the matrix that writes the attention's output. Both climb from the first layer to the last over the layers already changed, which is the v5 rule with an equation. Online context distillation [35], of December 2026, does it while the model serves requests. One of the methods it compares with, *block replay*, trains rank-32 LoRA adapters in every block alone until the block gives the output it had with the document. That is the idea of this project. On 12 classification tasks it reaches 79.1% in Gemma-2-2B and in Mistral-7B, as good as the prompt itself (78.9% and 79.0%). End-to-end distillation gives 80.3% and 70.2%. In what we could read, these works put instructions and examples into the weights and not whole texts, single facts are still hard for them, and none uses the split to save memory.
+
+*In this project.* Paper 1 had both goals from the start, and the three input rules that Table 9 compares. One of them, `sequential`, taught one block at a time on the finished blocks below it, and `docs/memory.md` plans to stream models of 120 billion parameters that way. In July it trained all weights of Qwen3-0.6B in 1.46 GB, against 9.45 GB end to end, but the model recited no line of the poem.[^july] The code was removed on 20 July. The results below are a reason to bring it back.
+
+[^july]: `runs/results.md` at commit cace4e5 (runs `lw_seq_0p6b_rag` and `lw_seq_bf16_0p6b_rag`) and `docs/memory.md` at commit 3eff7a1.
+
+### 9.2 Why the two goals need each other
+
+*The self-teacher solves the problem of the layer loss.* Teacher and student have the same blocks, so the target of block 7 is simply what block 7 produces when the text is in the prompt. It has the right width and the right meaning. No helper network and no label is needed, and where the prompt makes no difference the loss is already zero.
+
+*The layer loss solves the problem of the self-teacher.* Distillation normally needs two runs of the whole model for every step. With a loss per block, both runs can climb through the model side by side, with one block in memory:
+
+1. Load block $L$. Send the teacher's states through it unchanged. The result is the target.
+2. Teach the adapters of block $L$ to turn the student's states into that target.
+3. Send the student's states through the taught block. Save the adapters and drop the block.
+
+![](figs/paper4_fig2.png)
+
+**Figure 2.** Ordinary training needs all blocks at once, for the states on the way up and the gradient on the way down. With the model as its own teacher and a loss for each block, teacher and student climb side by side through one block at a time.
+
+One pass over the model file teaches the whole model. There is no second model, no stored target for the other layers, and no gradient that waits for a layer above.
+
+### 9.3 Are the trainings independent?
+
+Backwards, yes, completely: the gradient of a block's loss needs that block and nothing above or below it. Forwards, there is a choice, because a block can read the teacher's states or what the taught blocks below it really produce. If every block met its target exactly, both would be the same, and nothing would tie the blocks together. They depend on each other only through the errors that they leave.
+
+Table 9 compares the possibilities on the small models of Section 3.4, with the same number of steps for every block. Paper 1 called the v4.6 rule `teacher_censored`, the v5 rule `summed` and the rule of the finished blocks `sequential`.
+
+**Table 9.** 384 facts, 2,000 steps for each block. Facts recited.
+
+{table_m}
+
+{modes_text}
+
+![](figs/paper4_fig3.png)
+
+**Figure 3.** How far the states of the student are from the teacher's after each block of SmolLM2, with all blocks in place. 16 passages, 400 steps per block. The error is the squared distance, relative to the size of the teacher's state.
+
+### 9.4 The memory, measured
+
+We ran the three steps above on SmolLM2, reading one block at a time from the model file (Table 10).
+
+**Table 10.** Highest memory use while SmolLM2 learns, beyond what the program needs before it starts. Batches of 8 texts, 32-bit numbers.
+
+{table_o}
+
+{one_text}
+
+The saving grows with the size of the model, because a block is a small part of a deep model. Qwen3-32B has 65.5 GB of weights in 16-bit numbers, and one of its 64 blocks has 0.98 GB. We built one block of that shape with random weights and ran the teacher's pass and training steps on 8 short texts in 32-bit arithmetic: {big32} GB at most, on a machine with 8 GB. For the shape of Qwen3-8B it was {big8} GB, against 16.4 GB for all its weights. These two runs show memory only, not learning. For the equation the largest piece is a square matrix with a row for every MLP unit; the 25,600 units of Qwen3-32B make it 5.2 GB in 64-bit numbers.
+
+Others also train with little memory. A model can be streamed layer by layer through a small card while the gradient still crosses the whole depth [27], but then the weights have to travel again for the forward and the backward pass of every step. Here they travel once for the whole training. Local LoRA [25] trains one part of the model at a time, as we do, but learns from labels through a stand-in for the upper layers, and a 7B model reached a loss of 0.68 instead of 0.56. A new method [26] trains a small network per block that predicts the output of the whole model.
+
+### 9.5 What this does not give
+
+- **Only what the prompt can teach.** The student learns to act as if a text stood in its prompt. A labelled task fits this form when the answer or a worked example is put into the teacher's prompt, as in [12]. We have not tried it.
+- **Less room than end-to-end training** (Table 2), and no signal from the output that tells a block what matters.
+- **The harm of Section 5.** The adapters still have to be switched.
+- **Order.** The memory is split completely, the time is not: either the blocks learn one after the other, or they exchange their states many times.
+- **Disk.** The states of all texts have to wait somewhere while the sweep climbs. In Qwen3-32B one state takes about 10 kB in 16 bits. A million tokens take 10 GB for the student, and several times that for the teacher, whose prompt is longer.
+- **Use.** Only the teaching fits in one block. To recite, the model needs all its blocks, in memory or read again for every word.
+- **Size.** We taught 135 million parameters this way. Nothing here shows how well it works at 32 billion.
+
+### 9.6 Other related work
+
+Parametric RAG [3] stores each document in its own LoRA adapter and merges the adapters that a retriever selects; the adapters are trained end to end, and the retriever works on the documents' text. A later variant learns a router that picks the adapters [7]. Context distillation as latent memory management [36] also gives every context its own LoRA adapter, found by retrieval and a gate. Here nothing is trained to pick the memory: the one that finds the request most likely is used. Pletenev et al. [4] measure how many facts a LoRA adapter takes before the model suffers. Allen-Zhu and Li [5] find that language models trained end to end can store about 2 bits of knowledge per parameter. Our memory of 32 passages holds {bits} bits of text (the untouched model needs {bpt} bits per token) in 16 million numbers, less than a thousandth of a bit per number. The equation asks every block to reproduce a state of 576 numbers for every token. That is the price of learning without a signal from the output.
 
 ## 10. Limits
 
 - All recitations were made in 32-bit arithmetic. In 16 bits the chain of Section 7 broke in its second part.
 - The tests of Section 5 are small, and each setting was solved once.
-- Two pretrained models and two very small ones, and mostly one run per number. The training comparison was made only on the small models.
+- Two pretrained models and two very small ones, and mostly one run per number. The rules for training were compared on the small models, and in SmolLM2 on 16 passages.
 - The memories are far larger than the text. One memory of rank 256 has 16 million numbers, for about 3,000 tokens. Ordinary RAG keeps the same text in 14 kilobytes.
 - We chose passages that the teacher copies without an error. Another {nout} of 420 did not qualify.
 - Finding needs all passages recited once, so it does not save the cost of a search over the text.
@@ -178,3 +259,34 @@ Parametric RAG [3] stores each document in its own LoRA adapter and merges the a
 5. Z. Allen-Zhu, Y. Li. Physics of Language Models: Part 3.3, Knowledge Capacity Scaling Laws. ICLR 2025. arXiv:2404.05405.
 6. J. L. Borges. Pierre Menard, autor del Quijote. Sur, 1939.
 7. Parametric Retrieval-Augmented Generation using Latent Routing of LoRA Adapters. 2025. arXiv:2511.17044. (Read in abstract only.)
+8. A. Askell et al. A General Language Assistant as a Laboratory for Alignment. 2021. arXiv:2112.00861.
+9. C. Snell, D. Klein, R. Zhong. Learning by Distilling Context. 2022. arXiv:2209.15189.
+10. S. Padmanabhan, Y. Onoe, M. J. Q. Zhang, G. Durrett, E. Choi. Propagating Knowledge Updates to LMs Through Distillation. NeurIPS 2023. arXiv:2306.09306.
+11. T. Ye, L. Dong, X. Wu, S. Huang, F. Wei. On-Policy Context Distillation for Language Models. 2026. arXiv:2602.12275.
+12. I. Shenfeld, M. Damani, J. Hübotter, P. Agrawal. Self-Distillation Enables Continual Learning. 2026. arXiv:2601.19897.
+13. L. Caccia et al. Training Plug-and-Play Knowledge Modules with Deep Context Distillation. COLM 2025. arXiv:2503.08727.
+14. A. Mishra, D. Khashabi, A. Liu. IA2: Alignment with ICL Activations Improves Supervised Fine-Tuning. ICLR 2026. arXiv:2509.22621.
+15. Y. Bengio, P. Lamblin, D. Popovici, H. Larochelle. Greedy Layer-Wise Training of Deep Networks. NeurIPS 2006.
+16. E. Belilovsky, M. Eickenberg, E. Oyallon. Greedy Layerwise Learning Can Scale to ImageNet. ICML 2019. arXiv:1812.11446.
+17. E. Belilovsky, M. Eickenberg, E. Oyallon. Decoupled Greedy Learning of CNNs. ICML 2020. arXiv:1901.08164.
+18. S. A. Siddiqui, D. Krueger, Y. LeCun, S. Deny. Blockwise Self-Supervised Learning at Scale. TMLR 2024. arXiv:2302.01647.
+19. Greedy Local Learning for Language Model Pretraining: Gaps and Objective Design. 2026. arXiv:2610.04867. (Read in excerpts only.)
+20. A. Koratana, D. Kang, P. Bailis, M. Zaharia. LIT: Learned Intermediate Representation Training for Model Compression. ICML 2019. arXiv:1810.01937.
+21. C. Li et al. Block-Wisely Supervised Neural Architecture Search with Knowledge Distillation. CVPR 2020. arXiv:1911.13053.
+22. Y. Li et al. BRECQ: Pushing the Limit of Post-Training Quantization by Block Reconstruction. ICLR 2021. arXiv:2102.05426.
+23. Z. Yao et al. ZeroQuant: Efficient and Affordable Post-Training Quantization for Large-Scale Transformers. NeurIPS 2022. arXiv:2206.01861.
+24. E. Frantar, D. Alistarh. SparseGPT: Massive Language Models Can Be Accurately Pruned in One-Shot. ICML 2023. arXiv:2301.00774.
+25. O. Key, J. Kaddour, P. Minervini. Local LoRA: Memory-Efficient Fine-Tuning of Large Language Models. Workshop at NeurIPS 2023.
+26. W. S. Zihan, B. A. Yuan, G. Bellec. Local Proxies for Memory-Efficient Training. 2026. arXiv:2610.23145. (Read in abstract and excerpts only.)
+27. Fine-Tuning Large Models on Smaller GPUs: Does Streaming the Model One Layer at a Time (Layer-Streamed QLoRA) Match Standard QLoRA? 2026. arXiv:2612.03585. (Read in abstract and excerpts only.)
+28. M. Shing et al. DiffusionBlocks: Block-wise Neural Network Training via Diffusion Interpretation. ICLR 2026. arXiv:2506.14202. (Read in abstract and excerpts only.)
+29. H. Wang, H. Zhao, X. Li, X. Tan. Progressive Blockwise Knowledge Distillation for Neural Network Acceleration. IJCAI 2018. (Named in `docs/training_pipeline_v4.md` as the ancestor of v4.)
+30. C. Blakeney et al. Parallel Blockwise Knowledge Distillation for Deep Neural Network Compression. 2020. arXiv:2012.03096. (Read in excerpts only.)
+31. A. Bercovich et al. Puzzle: Distillation-Based NAS for Inference-Optimized LLMs. 2024. arXiv:2411.19146. (Read in excerpts only.)
+32. B. Dherin, M. Munn, H. Mazzawi, M. Wunder, J. Gonzalvo. Learning without Training: The Implicit Dynamics of In-Context Learning. 2025. arXiv:2507.16003. (Read in excerpts only.)
+33. H. Mazzawi, B. Dherin, M. Munn, M. Wunder, J. Gonzalvo. Transmuting Prompts into Weights. 2025. arXiv:2510.08734. (Read in excerpts only.)
+34. S. Woo, H. Shin, W. Hwang. Learn the Effects, Not the Examples: Implicit ICL via Attention Patching. November 2026. arXiv:2611.30690. (Read in excerpts only.)
+35. J. Derehag. Online Context Distillation: Learning from a Single Forward Pass. December 2026. arXiv:2612.26372. (Read in excerpts only.)
+36. Context Distillation as Latent Memory Management. 2026. arXiv:2605.28889. (Read in abstract only.)
+37. X. R. Davey, D. Broman. SilverSpoon-KD: A General-Purpose Toolkit for Knowledge Distillation. November 2026. arXiv:2611.22842. (Read in excerpts only.)
+38. B. Yang, J. Fan, Z. Zhu, H. Ma, G. Liu. Training-Free On-Policy Distillation. October 2026. arXiv:2610.22236. (Read in excerpts only.)
