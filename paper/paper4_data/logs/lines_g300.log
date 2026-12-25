@@ -1,0 +1,2 @@
+gpt1 N 300: 11525 tokens seen, 5844 distinct, 4325 of text, teacher states in 76s
+   {'config': 'r768', 'exact': 183, 'tokens_right': 0.9713, 'before_first_error': 0.6584, 'left_mid': 0.0026, 'left_last': 0.04397, 'seconds': 135}

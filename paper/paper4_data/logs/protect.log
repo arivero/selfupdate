@@ -1,0 +1,1 @@
+PROTECT {'mu': 0.0, 'exact': 32, 'tokens_right': 1.0, 'chat_same': 0.1748, 'chat_kl': 5.537, 'prose_same': 0.125, 'prose_kl': 4.793}

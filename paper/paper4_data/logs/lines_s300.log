@@ -1,0 +1,2 @@
+smollm2 N 300: 14489 tokens seen, 9107 distinct, 4944 of text, teacher states in 149s
+   {'config': 'r576', 'exact': 239, 'tokens_right': 0.9877, 'before_first_error': 0.8099, 'left_mid': 0.00161, 'left_last': 0.01381, 'seconds': 136}

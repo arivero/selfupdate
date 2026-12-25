@@ -1,0 +1,9 @@
+3 shown: 46 tried, still wrong somewhere: 1
+4 shown: 1 tried, still wrong somewhere: 1
+5 shown: 1 tried, still wrong somewhere: 1
+2 shown: 1 tried, still wrong somewhere: 1
+6 shown: 1 tried, still wrong somewhere: 1
+part 40 now begins 1 words later
+chapter IX: 1978 words, 45 parts, 3977 tokens; two parts with one key: 0; parts where the teacher errs: 0 (0 tokens)
+('¿Cómo sigue el «Quijote» después de «fendientes, tales que, si en lleno se acertaban,»?', 'por lo menos se dividirían y fenderían de arriba abajo y abrirían como una granada; y que en aquel punto tan dudoso paró y quedó destroncada tan sabrosa historia, sin que nos diese noticia su autor dónde se podría hallar lo que della faltaba.\n\n', 3, 0)
+untouched model without the text: (0, 0.22097936863037534, 0.0)

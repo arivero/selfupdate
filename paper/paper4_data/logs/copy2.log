@@ -1,0 +1,4 @@
+system named + 1 example           English tokens right 0.9942  whole passages 30/48  first token 43/48 | Quijote tokens right 0.9945  whole passages 20/32  first token 30/32
+2 examples, no system copy         English tokens right 0.9956  whole passages 31/48  first token 43/48 | Quijote tokens right 0.9948  whole passages 18/32  first token 31/32
+system named + 2 examples          English tokens right 0.9976  whole passages 37/48  first token 47/48 | Quijote tokens right 0.9973  whole passages 24/32  first token 31/32
+system named + 3 examples          English tokens right 0.9982  whole passages 40/48  first token 48/48 | Quijote tokens right 0.9983  whole passages 27/32  first token 32/32

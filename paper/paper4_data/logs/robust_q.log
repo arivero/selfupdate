@@ -1,0 +1,6 @@
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.0, 'ridge': 1e-05, 'exact_32bit': 23, 'tokens_32bit': 1.0, 'exact_16bit': 0, 'tokens_16bit': 0.9745, 'size': 2508.7}
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.0, 'ridge': 0.0001, 'exact_32bit': 23, 'tokens_32bit': 1.0, 'exact_16bit': 3, 'tokens_16bit': 0.9827, 'size': 2402.0}
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.0, 'ridge': 0.001, 'exact_32bit': 22, 'tokens_32bit': 0.9995, 'exact_16bit': 15, 'tokens_16bit': 0.9952, 'size': 1895.4}
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.0, 'ridge': 0.01, 'exact_32bit': 20, 'tokens_32bit': 0.9986, 'exact_16bit': 19, 'tokens_16bit': 0.9981, 'size': 1072.3}
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.01, 'ridge': 1e-05, 'exact_32bit': 23, 'tokens_32bit': 1.0, 'exact_16bit': 20, 'tokens_16bit': 0.9986, 'size': 1716.1}
+ROBUST {'items': 'quijote', 'n': 23, 'mu': 0.01, 'ridge': 0.0001, 'exact_32bit': 23, 'tokens_32bit': 1.0, 'exact_16bit': 21, 'tokens_16bit': 0.999, 'size': 1690.8}

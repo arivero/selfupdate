@@ -1,0 +1,13 @@
+recited 0 11s
+recited 40 418s
+recited 80 833s
+recited 120 1312s
+recited 160 1761s
+recited 200 2172s
+recited 240 2626s
+recited 280 2935s
+recited 320 3203s
+recited 360 3480s
+FIND recited | passage first 89 among first 3 93 among first 10 98 of 100 questions, 366 passages
+true 120 3527s
+FIND true | passage first 90 among first 3 94 among first 10 98 of 100 questions, 366 passages

@@ -1,0 +1,7 @@
+system, by number                  English tokens right 0.9723  whole passages 5/48  first token 35/48 | Quijote tokens right 0.9609  whole passages 1/32  first token 7/32
+system, plain 'Repeat the text'    English tokens right 0.9605  whole passages 2/48  first token 17/48 | Quijote tokens right 0.9598  whole passages 0/32  first token 0/32
+system, named                      English tokens right 0.9636  whole passages 3/48  first token 38/48 | Quijote tokens right 0.9691  whole passages 1/32  first token 9/32
+system, named, twice               English tokens right 0.9863  whole passages 16/48  first token 44/48 | Quijote tokens right 0.9883  whole passages 11/32  first token 24/32
+user turn after                    English tokens right 0.9714  whole passages 3/48  first token 37/48 | Quijote tokens right 0.9626  whole passages 0/32  first token 9/32
+example answer before              English tokens right 0.9942  whole passages 30/48  first token 43/48 | Quijote tokens right 0.9945  whole passages 20/32  first token 30/32
+Quijote tokens per part of 45 words: 90.0 | chapter IX words 1978 tokens 3912

@@ -1,0 +1,14 @@
+once (paper) | teacher right on every token of the true text: 15 of 16
+tokens seen 1630 text 1116
+  r256u0.01  exact 15/16  tokens 0.9991  before first error 0.956  left 0.00022 0.00143 0.00489
+  r256       exact 15/16  tokens 0.9991  before first error 0.956  left 0.00013 0.00128 0.00472
+  r576       exact 15/16  tokens 0.9991  before first error 0.956  left 0.00011 0.00090 0.00470
+  r64        exact 13/16  tokens 0.9973  before first error 0.859  left 0.00030 0.00421 0.00619
+  r128u0.01  exact 14/16  tokens 0.9982  before first error 0.921  left 0.00027 0.00243 0.00528
+shown 3 times | teacher right on every token of the true text: 16 of 16
+tokens seen 1630 text 1116
+  r256u0.01  exact 16/16  tokens 1.0000  before first error 1.000  left 0.00029 0.00197 0.00625
+  r256       exact 16/16  tokens 1.0000  before first error 1.000  left 0.00017 0.00171 0.00598
+  r576       exact 16/16  tokens 1.0000  before first error 1.000  left 0.00013 0.00119 0.00596
+  r64        exact 16/16  tokens 1.0000  before first error 1.000  left 0.00044 0.00586 0.00769
+  r128u0.01  exact 16/16  tokens 1.0000  before first error 1.000  left 0.00038 0.00339 0.00679

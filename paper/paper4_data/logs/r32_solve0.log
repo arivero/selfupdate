@@ -1,0 +1,24 @@
+{
+ "inputs": "own",
+ "rank": 256,
+ "start": null,
+ "protect": [
+  "data/eval/wikitext2_val_v1.txt",
+  "data/quijote/pg2000.txt"
+ ],
+ "protect_weight": 0.01,
+ "protected_tokens": 12288,
+ "ridge": 1e-05,
+ "item_tokens": 3342,
+ "exact_before": 0,
+ "items": 23,
+ "exact": 23,
+ "exact_rate": 1.0,
+ "argmax_rate": 1.0,
+ "ordinary_text_same_top_token": 0.2104,
+ "ordinary_text_kl": 2.984,
+ "last_block_miss": 0.006531,
+ "saved_adapter_gap": 0.0,
+ "seconds": 229.3
+}
+adapter: runs/quijote32_m0_solved/checkpoint
