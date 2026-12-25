@@ -14,7 +14,9 @@ repository, and why the student should recite a passage before it answers.
 [Paper 4](paper/paper4_how_much_fits.md)
 ([PDF](paper/paper4_how_much_fits.pdf)) asks how much such a memory holds, uses
 many memories one at a time, and recites chapter IX of *Don Quijote* with
-`scripts/recite_text.py`.
+`scripts/recite_text.py`. Its Section 9 teaches a model with one block in
+memory; `scripts/sweep_blocks.py` does that for the experiment files here, and
+`configs/experiments/sweep_quijote_ix.yaml` is ready for Qwen3.
 
 [Paper 5](paper/paper5_room_after_all.md)
 ([PDF](paper/paper5_room_after_all.pdf)) repeats these tests with Qwen3 models

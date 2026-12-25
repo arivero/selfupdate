@@ -99,6 +99,8 @@ u = 1536*30/2910
 need("bpt", lambda: f"{float(re.search(r'BITS per token ([0-9.]+)', log('bits'))[1]):.1f}"); need("bits", lambda: f"{round(float(re.search(r'bits ([0-9.]+) char', log('bits'))[1]), -2):,.0f}")
 for key, d, b in (("qw06", 3072, 28), ("qw17", 6144, 28), ("qw4", 9728, 36)): V[key] = f"{round(d*b/u, -3):,.0f}"
 extra = json.load(open(str(HERE / "extra.json"))) if __import__("os").path.exists(str(HERE / "extra.json")) else {}
+SC = rows("sweep_script.jsonl"); assert abs(SC[0]["last_block_miss"] - SC[1]["last_block_miss"]) < 1e-5 and SC[3]["identical"]
+need("sc_n", lambda: SC[1]["items"]); need("sc_eq_ok", lambda: SC[1]["exact"]); need("sc_tr_ok", lambda: SC[2]["exact"]); need("sc_rank", lambda: SC[2]["rank"])
 for key in ("upd", "train_text", "find_text", "repo_text", "script_text", "appendix", "modes_text", "one_text"): need(key, lambda: extra[key].format(**V))
 t = open(HERE / "paper4.tmpl.md").read()
 for a, b in V.items(): t = t.replace("{" + a + "}", str(b))

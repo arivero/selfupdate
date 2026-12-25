@@ -18,6 +18,7 @@ Results behind [How Much Fits](../paper4_how_much_fits.md), written by [the prog
 | `rounds.jsonl` | the equation with inputs that are recorded and renewed | 9.3 |
 | `one_block.jsonl`, `one_block_eval.jsonl` | SmolLM2 with one block in memory: memory, time, and what the whole model then recites | 9.3, 9.4 |
 | `big_block.jsonl` | the memory of one block of Qwen3's shape | 9.4 |
+| `sweep_script.jsonl` | `scripts/sweep_blocks.py` on the first half of chapter IX, and the chapter recited with that memory | 9.4 |
 | `logs/` | the output of the other programs | |
 
 The passages are from SQuAD 1.1 (CC BY-SA 4.0). The *Quijote* is Project Gutenberg's number 2000.

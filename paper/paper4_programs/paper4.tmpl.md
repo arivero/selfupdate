@@ -146,7 +146,7 @@ With one memory, 99.5% of the tokens are right, and that is not enough: the chai
 2. **Give every item a key made of words**, not a line number, and show the teacher three finished recitations.
 3. **Keep a little ordinary text in the equation** (weight 0.01), and solve and recite in the same arithmetic.
 4. **Keep each memory below its limit and use several.** Where a chain is recited, every token has to be right.
-5. **Teach one block at a time when memory is short.** One pass from the first block to the last is enough (Section 9). This is paper 1's `sequential` schedule, with the teacher in the same pass.
+5. **Teach one block at a time when memory is short.** One pass from the first block to the last is enough (Section 9). `scripts/sweep_blocks.py` does it for the experiment files here. This is paper 1's `sequential` schedule, with the teacher in the same pass.
 6. **Never merge a memory into the weights, and never leave it on.** Switch it by the rule of Section 5.
 7. **Try a larger model.** If units times blocks sets the scale, one memory should hold about {qw06} tokens in Qwen3-0.6B, {qw17} in Qwen3-1.7B and {qw4} in Qwen3-4B, against {t32} here. This is a guess from two models, and the first thing to test on the GPU machine. A larger model may also have the free room that this one lacks; the solver prints how much ordinary text a memory changes. Machado's *La tierra de Alvargonzález* has about 7,800 tokens in SmolLM2's vocabulary.
 

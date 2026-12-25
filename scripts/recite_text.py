@@ -17,6 +17,12 @@ recitations of it before the last request; the student sees only the request.
     python scripts/recite_text.py recite --experiment E.yaml --text T.txt \\
         --adapters runs/NAME_m*_solved/checkpoint
 
+``sweep_blocks.py`` can take the place of ``solve_block_memory.py``: it holds
+one block of the model at a time and also trains instead of solving.
+If you change ``--first``, ``--next``, ``--end`` or ``--system`` for
+``prepare``, give ``recite`` the same ones. ``recite`` stops where it loses
+the thread and names the request that went wrong.
+
 E.yaml needs ``mask: {mode: rag_system, compaction: remove}``, a model whose
 chat template closes every turn with the same token (Qwen, SmolLM2), and
 ``model: {dtype: float32}`` for all steps: in 16-bit arithmetic one rounding
@@ -79,6 +85,10 @@ class Requests:
         pre, mid = self.pieces(self.tok, key, self.args.system)
         if self.ids(mid)[0] != self.stop:
             raise SystemExit("this chat template closes its turns differently")
+        if self.ids(mid + text) != self.ids(mid) + self.ids(text):
+            raise SystemExit("this tokenizer joins the end of a request with "
+                             "the text after it, so the finished recitations "
+                             "would not look like the last request")
         hidden = f"\n\n{self.args.label}:\n{text}" + (mid + text) * shown
         return pre, hidden, mid
 
@@ -175,7 +185,9 @@ def recite(cfg, model, ask: Requests, args) -> None:
             model = PeftModel.from_pretrained(model, folder, adapter_name="m0")
     model.eval()
     device = next(model.parameters()).device
-    key, said, used = ask.args.first, [], []
+    text = Path(args.text).read_text(encoding="utf-8").strip()
+    a, key, said, used, asked = text.split(), ask.args.first, [], [], set()
+    stopped = "the model said that the text ends"
 
     def go(ids, tokens):
         return model.generate(input_ids=ids, max_new_tokens=tokens,
@@ -183,7 +195,13 @@ def recite(cfg, model, ask: Requests, args) -> None:
                               do_sample=False, eos_token_id=ask.stop,
                               pad_token_id=ask.stop)
 
-    while len(said) < args.max_parts:
+    while True:
+        # A wrong word near the end of a part makes the next request one that
+        # was never taught. Nothing good comes after that.
+        if key in asked or len("".join(said).split()) > len(a) + 60:
+            stopped = "lost: it repeats itself or says more than the text"
+            break
+        asked.add(key)
         pre, mid = ask.pieces(ask.tok, key, args.system)
         head, request = ask.ids(pre), ask.ids(mid)
         ids = torch.tensor([head + request], device=device)
@@ -196,26 +214,34 @@ def recite(cfg, model, ask: Requests, args) -> None:
         used.append(max(range(len(known)), key=known.__getitem__))
         model.set_adapter(f"m{used[-1]}")
         row = go(ids, args.part_tokens)[0, ids.shape[1]:].tolist()
-        row = row[:row.index(ask.stop)] if ask.stop in row else row
+        ended = ask.stop in row
+        row = row[:row.index(ask.stop)] if ended else row
         part = ask.tok.decode(row, skip_special_tokens=True,
                               clean_up_tokenization_spaces=False)
         if part.strip() == args.end:
             break
         said.append(part)
         print(part, end="", flush=True)
+        if not ended or not part.strip():
+            stopped = (f"lost: no end within {args.part_tokens} tokens"
+                       if not ended else "lost: no answer") + f" to: {key}"
+            break
         key = ask.after(part)
-    text = Path(args.text).read_text(encoding="utf-8").strip()
     got = "".join(said)
-    a, b = text.split(), got.split()
+    b = got.split()
     same = sum(m.size for m in difflib.SequenceMatcher(
         None, a, b, autojunk=False).get_matching_blocks())
+    start = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y),
+                 min(len(a), len(b)))
     out = Path("runs") / f"{cfg.run_name}_recited.txt"
     out.parent.mkdir(exist_ok=True)
     out.write_text(got, encoding="utf-8")
     print("\n")
     print(json.dumps(dict(words=len(a), words_right=same, words_said=len(b),
-                          identical=got == text, parts_said=len(said),
-                          memory_of_each_part=used, file=str(out)), indent=1))
+                          right_up_to_word=start, identical=got == text,
+                          stopped=stopped, parts_said=len(said),
+                          memory_of_each_part=used, file=str(out)), indent=1,
+                     ensure_ascii=False))
 
 
 def main() -> None:
@@ -239,7 +265,6 @@ def main() -> None:
                     default="¿Cómo sigue el texto después de «{last}»?")
     ap.add_argument("--end", default="Fin del texto.")
     ap.add_argument("--part-tokens", type=int, default=256)
-    ap.add_argument("--max-parts", type=int, default=1000)
     args = ap.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
