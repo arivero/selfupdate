@@ -8,7 +8,8 @@
  *   {"kind": "arc_easy", "prompt": "...", "choices": ["...", "..."], "target": 0}
  *        A plain text with several endings. The model picks the one with the highest mean log-probability per token.
  *   {"kind": "prose", "text": "..."}
- *        How often is the most likely next token the same as before, and how far are the distributions apart? */
+ *        How often is the most likely next token the same as before, and how far are the distributions apart?
+ *        How much of the text can the model guess, with and without the memory? */
 #ifndef TESTS_H
 #define TESTS_H
 #include "states.h"

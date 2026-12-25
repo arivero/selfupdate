@@ -6,7 +6,7 @@ share = lambda x: f"{100 * x:.1f}%" if x < .9995 else f"{100 * x:.2f}%"
 def table4():
     print("| Model | Blocks taught | Steps per block | Similar requests protected | Recited | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) |\n|---------|------|-----------|--------|---------|-------|------|-------|-----|---------|")
     for m in MODELS:
-        for j in ("32r256u1", "32s400r64", "32s400r64u1", "32s400r64u1a16-30", "32s400r64u1a15-28", "32s1000r64u1", "32s1000r64u1n", "32s1000r64u1a15-28n", "32s800r64u1a15-28n", "32s400r256u1d"):
+        for j in ("32r256u1", "32s400r64", "32s400r64u1", "32s400r64u1a16-30", "32s400r64u1a15-28", "32s1000r64u1", "32s1000r64u1n", "32s1000r64u1a15-28n", "32s800r64u1a15-28n", "32s800r64u1a19-36n", "32s400r256u1d"):
             d, c = X.get((m, j)), C.get((m, j))
             if not d or not c: continue
             b = X[m, "none"]["standard"]["macro"]; eq = "s" not in j; a = j.split("a")[1].rstrip("n").replace("-", " to ") if "a" in j else "all"

@@ -131,7 +131,7 @@ char *tests_report(Tests *t, const Model *m)
         int seen = 0;
         for (long i = 0; i < k; i++) seen |= !strcmp(t->item[i].kind, t->item[k].kind);
         if (seen) continue;
-        long all = 0, good[2] = {0, 0}, kept = 0, tokens = 0, same = 0;
+        long all = 0, good[2] = {0, 0}, kept = 0, tokens = 0, same = 0, hit[2] = {0, 0};
         double far = 0, loss[2] = {0, 0};
         for (long i = 0, r = 0; i < t->texts;) {        /* texts of one item stand together */
             const int item = t->text[i].item, mine = !strcmp(t->item[item].kind, t->item[k].kind);
@@ -146,6 +146,7 @@ char *tests_report(Tests *t, const Model *m)
                     says[v] |= whole;
                     if (sum / n > high[v]) high[v] = sum / n, best[v] = t->text[i].choice;
                     if (mine) loss[v] -= sum;
+                    for (long j = r; mine && j < r + n; j++) hit[v] += choice[v][j] == next[j];
                 }
                 for (long j = r; mine && j < r + n; j++) same += choice[0][j] == choice[1][j], far += kl[j], tokens++;
                 r += n;
@@ -165,8 +166,8 @@ char *tests_report(Tests *t, const Model *m)
             p += sprintf(p, "\"%s\": {\"of\": %ld, \"before\": %ld, \"after\": %ld}", name, all, good[0], good[1]);
             macro[0] += 100.0 * good[0] / all, macro[1] += 100.0 * good[1] / all, tasks++;
         } else {
-            printf("  %-14s %.1f%% of the next tokens are the same, divergence %.3f, loss %.3f, %.3f before\n", name, 100.0 * same / tokens, far / tokens, loss[1] / tokens, loss[0] / tokens);
-            p += sprintf(p, "\"%s\": {\"tokens\": %ld, \"same\": %.4f, \"kl\": %.4f, \"loss_before\": %.4f, \"loss\": %.4f}", name, tokens, (double)same / tokens, far / tokens, loss[0] / tokens, loss[1] / tokens);
+            printf("  %-14s %.1f%% of the next tokens are the same, divergence %.3f, guessed %.1f%% of the text, %.1f%% before, loss %.3f, %.3f before\n", name, 100.0 * same / tokens, far / tokens, 100.0 * hit[1] / tokens, 100.0 * hit[0] / tokens, loss[1] / tokens, loss[0] / tokens);
+            p += sprintf(p, "\"%s\": {\"tokens\": %ld, \"same\": %.4f, \"kl\": %.4f, \"guessed_before\": %.4f, \"guessed\": %.4f, \"loss_before\": %.4f, \"loss\": %.4f}", name, tokens, (double)same / tokens, far / tokens, (double)hit[0] / tokens, (double)hit[1] / tokens, loss[0] / tokens, loss[1] / tokens);
         }
     }
     if (tasks) {

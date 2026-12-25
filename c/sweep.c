@@ -38,7 +38,10 @@ static const char USAGE[] =
     "The adapters go to OUTPUT_FOLDER in the format of the PEFT library.\n"
     "\n"
     "  --method train   train the adapters step by step, or\n"
-    "         equation  solve one ridge equation for the MLP's last matrix: faster, holds less, harms more\n"
+    "         equation  solve one ridge equation for the MLP's last matrix: faster, holds less, harms more, or\n"
+    "         look      teach nothing. For every block: how much of a text does the teacher fetch from its prompt\n"
+    "                   there, and which experts does the text visit? Lines of TEXTS.jsonl may name a \"group\" of\n"
+    "                   texts; OUTPUT_FOLDER/look.tsv has one row for every block and group\n"
     "  --texts N        only the first N texts\n"
     "  --steps 1000     training steps per block\n"
     "  --batch 16       texts per step\n"
@@ -72,7 +75,7 @@ typedef struct {
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
-    int teacher, exact, equation, brief;
+    int teacher, exact, equation, brief, look;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -136,7 +139,11 @@ static double normal(void)
 typedef struct {
     int *teacher;                       /* the teacher's tokens: prompt with the text, some finished recitations, request, text */
     long n, *seen, k, answer;           /* the rows that the student sees too, and where among them the text begins */
+    int group;                          /* for --method look */
 } Item;
+static char *group_name[64];
+static int groups;
+
 typedef struct { long texts, *len; int **ids; } Tokens; /* ordinary text */
 
 static long ids_of(const Tokenizer *t, const char *s, int **ids) { return tokenizer_ids(t, s, strlen(s), ids); }
@@ -187,7 +194,13 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
             if (again) name = key_of(text->text, w);
         }
         key = realloc(key, (n + 1) * sizeof *key), items = realloc(items, (n + 1) * sizeof *items);
-        key[n] = name, items[n++] = item_new(m, t, name, text->text, o->shown);
+        const Json *of = json_get(j, "group");
+        const char *g = of && of->text ? of->text : "all";
+        int at = 0;
+        while (at < groups && strcmp(group_name[at], g)) at++;
+        if (at == 64) fail("%s: more than 64 groups", o->texts);
+        if (at == groups) group_name[groups++] = say("%s", g);
+        key[n] = name, items[n] = item_new(m, t, name, text->text, o->shown), items[n++].group = at;
     }
     free(key);
     if (!n) fail("%s: no texts", o->texts);
@@ -402,7 +415,7 @@ static int solve_experts(Block *b, Tape *t, const Options *o, const Lesson *l, d
 }
 
 /* ---------------------------------------------------------------- which tokens come out */
-static long judge(const Model *m, const Item *item, const States *s, long *right, long *tokens)
+static long judge(const Model *m, const Item *item, const States *s, long *right, long *tokens, long *wrong)     /* wrong: tokens, for every text */
 {
     const long H = m->width;
     long R = 0, exact = 0;
@@ -419,7 +432,7 @@ static long judge(const Model *m, const Item *item, const States *s, long *right
         const long n = item[i].k - item[i].answer;
         long good = 0;
         for (long j = 0; j < n; j++, r++) good += said[r] == item[i].teacher[item[i].n - n + j];
-        *right += good, exact += good == n;
+        *right += good, exact += good == n, wrong[i] = n - good;
     }
     drop(h), free(said);
     return exact;
@@ -533,7 +546,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--refine")) o.refine = number(s, v);
         else if (!strcmp(s, "--shown")) o.shown = number(s, v);
         else if (!strcmp(s, "--teacher-states") && v) o.teacher_states = v;
-        else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation"))) o.equation = *v == 'e';
+        else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation") || !strcmp(v, "look"))) o.equation = *v == 'e', o.look = *v == 'l';
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
         else if (!strcmp(s, "--seed")) o.seed = number(s, v);
@@ -554,7 +567,7 @@ static Options options(int n, char **a)
 
 int main(int argc, char **argv)
 {
-    const Options o = options(argc, argv);
+    Options o = options(argc, argv);
     if (!getenv("OMP_NUM_THREADS")) {                   /* one thread per core: the second one on a core does not help here */
         char *smt = file_read("/sys/devices/system/cpu/smt/active", NULL);
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
@@ -563,8 +576,9 @@ int main(int argc, char **argv)
     const Model *m = model_open(o.model);
     const Tokenizer *tok = tokenizer_open(o.model);
     if (mkdir(o.out, 0777) && errno != EEXIST) fail("cannot make the folder %s", o.out);
+    if (o.look) o.first = m->blocks + 1, o.last = 0;    /* no block is taught */
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
-    const int in_place = o.equation && m->experts;      /* the matrices themselves are changed, there are no adapters */
+    const int in_place = o.look || (o.equation && m->experts);      /* the matrices themselves are changed, there are no adapters */
     const unsigned which = in_place ? 0 : o.which;
 
     /* ---- tokens */
@@ -634,6 +648,11 @@ int main(int argc, char **argv)
     printf("%s on %s\n%ld texts of %ld tokens; ordinary text: %ld windows and %ld similar requests of %ld tokens; %ld blocks, %zu numbers to learn in each\n", m->folder, ops_name(), N,
            text_tokens, plain.texts, similar.texts, near.rows, last - o.first + 1, b.pars);
     fflush(stdout);
+    int *label = malloc((student.rows + 1) * sizeof *label);
+    for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) label[student.start[i] + r] = item[i].group;
+    long *called = calloc(groups * m->experts + 1, sizeof *called), *members = calloc(groups, sizeof *members);
+    double *fetched = calloc(groups, sizeof *fetched);
+    for (long i = 0; i < N; i++) members[item[i].group]++;
 
     uint64_t mark = 1469598103934665603u;               /* what must be the same for a stopped run to go on */
     for (long i = 0; i < N; i++) for (long r = 0; r < item[i].n; r++) mark = (mark ^ (uint64_t)item[i].teacher[r]) * 1099511628211u;
@@ -643,6 +662,12 @@ int main(int argc, char **argv)
                          o.teacher, which, o.equation, o.seed);
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
+    FILE *seen = NULL;
+    if (o.look) {
+        char *name = say("%s/look.tsv", o.out);
+        if (!(seen = fopen(name, "w"))) fail("cannot write %s", name);
+        fprintf(seen, "block\tgroup\ttexts\tfetched%s\n", m->experts ? "\tvisits" : ""), free(name);
+    }
     char *path = say("%s/blocks.tsv", o.out);           /* for every block: what was missing in front of teaching, what is left, how large the change is */
     FILE *table = fopen(path, "w");
     if (!table) fail("cannot write %s", path);
@@ -663,7 +688,12 @@ int main(int argc, char **argv)
         }
         if (L + 1 == o.first)                           /* up to here the student has treated ordinary text like the model itself */
             move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H), tests_part(tests, m);
-        climb(&bare, t, &teacher), climb(&bare, t, &keep), climb(&bare, t, &near), tests_climb(tests, &bare, t, 0);
+        for (long i = 0; o.look && i < N; i++)          /* looking starts in every block from what the teacher has there */
+            for (long r = 0; r < sl[i]; r++) move(student.h + (student.start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
+        climb(&bare, t, &teacher), climb(&bare, t, &near), tests_climb(tests, &bare, t, 0);
+        t->count = m->experts ? memset(visits[1], 0, m->experts * sizeof(long)) : NULL;
+        climb(&bare, t, &keep);
+        t->count = NULL;
         for (long i = 0; i < N; i++) {                  /* the student sees the first rows and the last ones, two pieces */
             const long a = item[i].answer, n = item[i].n, k = item[i].k;
             long head = 0;
@@ -674,9 +704,21 @@ int main(int argc, char **argv)
         float *w = importance(t, &target, H), *wk = importance(t, &keep, H), *wn = importance(t, &near, H);
         double missing = 0, change = 0;
         move(untaught.h, student.h, student.rows * H);
+        if (seen && m->experts) t->count = memset(called, 0, groups * m->experts * sizeof *called), t->label = label;
         climb(&bare, t, &untaught);
+        t->count = NULL, t->label = NULL;
         sizes(t, &untaught, &target, H, err);
-        for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) missing += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
+        memset(fetched, 0, groups * sizeof *fetched);
+        for (long i = 0; i < N; i++) {
+            double of = 0;
+            for (long r = 0; r < sl[i]; r++) of += err[student.start[i] + r] * w[student.start[i] + r] / sl[i];
+            missing += of / N, fetched[item[i].group] += of / members[item[i].group];
+        }
+        for (int k = 0; seen && k < groups; k++) {
+            fprintf(seen, "%ld\t%s\t%ld\t%.6f", L + 1, group_name[k], members[k], fetched[k]);
+            for (long e = 0; e < m->experts; e++) fprintf(seen, "%s%ld", e ? "," : "\t", called[k * m->experts + e]);
+            fprintf(seen, "\n"), fflush(seen);
+        }
         if (learns) {
             const Lesson lesson[3] = {{o.teacher ? &input : &student, &target, w}, {o.teacher ? &input_plain : &kept, &keep, wk}, {o.teacher ? &input_near : &neared, &near, wn}};
             double rest;
@@ -710,10 +752,7 @@ int main(int argc, char **argv)
         sizes(t, &student, &untaught, H, err);
         for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) change += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         tests_climb(tests, now_it_is, t, 1);
-        t->count = m->experts ? memset(visits[1], 0, m->experts * sizeof(long)) : NULL;
-        if (L + 1 >= o.first) climb(now_it_is, t, &kept);
-        t->count = NULL;
-        if (L + 1 >= o.first) climb(now_it_is, t, &neared);
+        if (L + 1 >= o.first) climb(now_it_is, t, &kept), climb(now_it_is, t, &neared);
         sizes(t, &student, &target, H, err);
         left = moved = 0;
         for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) left += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
@@ -730,19 +769,27 @@ int main(int argc, char **argv)
     }
 
     fclose(table);
+    if (seen) fclose(seen);
     const double peak = card_peak();
     tape_drop(t);
     long right, tokens, told, said;
-    const long knew = judge(m, item, &target, &told, &said), exact = judge(m, item, &student, &right, &tokens);
+    long *wrong[2] = {malloc(N * sizeof(long)), malloc(N * sizeof(long))};
+    const long knew = judge(m, item, &target, &told, &said, wrong[0]), exact = judge(m, item, &student, &right, &tokens, wrong[1]);
+    path = say("%s/texts.tsv", o.out);
+    if (!(table = fopen(path, "w"))) fail("cannot write %s", path);
+    fprintf(table, "text\tgroup\ttokens\tteacher_wrong\tstudent_wrong\n");
+    for (long i = 0; i < N; i++) fprintf(table, "%ld\t%s\t%ld\t%ld\t%ld\n", i + 1, group_name[item[i].group], item[i].k - item[i].answer, wrong[0][i], wrong[1][i]);
+    fclose(table), free(path);
     if (!in_place) write_adapters(&o, m, &b, par);
     for (long L = 0; L < m->blocks; L++) { char *path = block_file(&o, L); if (par[L]) remove(path); free(path); }     /* they are in the adapter now */
-    printf("the student recites %ld of %ld texts word for word (%.2f%% of the tokens); the teacher %ld\n", exact, N, 100.0 * right / tokens, knew);
-    if (tests) printf("and besides, with the memory on:\n");
+    if (o.look) printf("only looked: the teacher recites %ld of %ld texts\n", knew, N);
+    else printf("the student recites %ld of %ld texts word for word (%.2f%% of the tokens); the teacher %ld\n", exact, N, 100.0 * right / tokens, knew);
+    if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"teacher_exact\": %ld, \"exact\": %ld, \"tokens_right\": %.5f, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"tests\": %s}",
-                       m->folder, o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, knew,
+                       m->folder, o.look ? "look" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, knew,
                        exact, (double)right / tokens, left, moved, now() - began, peak, damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

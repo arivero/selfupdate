@@ -374,7 +374,7 @@ class Whole:
             emb.forward = types.MethodType(lambda s, x: F.embedding(x, s.weight).float(), emb)
             head = self.m.lm_head
             head.forward = types.MethodType(lambda s, x: logits(x, s.weight), head)
-        self.mem, self.push = None, None
+        self.mem, self.push, self.cache = None, None, None                     # cache = "offloaded": the attention cache of long prompts waits in main memory
         for L, l in enumerate(self.m.model.layers):
             for part, names in ((l.self_attn, SEVEN[:4]), (l.mlp, SEVEN[4:])):
                 for name in names:
@@ -408,7 +408,7 @@ class Whole:
             ix = order[b:b + bs]; w = max(len(prompts[i]) for i in ix)
             ids = torch.tensor([[END] * (w - len(prompts[i])) + prompts[i] for i in ix], device=DEV)
             mask = torch.tensor([[0] * (w - len(prompts[i])) + [1] * len(prompts[i]) for i in ix], device=DEV)
-            g = self.m.generate(input_ids=ids, attention_mask=mask, max_new_tokens=max(limits[i] for i in ix), do_sample=False, temperature=None, top_p=None, top_k=None, eos_token_id=END, pad_token_id=END)[:, w:].tolist()
+            g = self.m.generate(input_ids=ids, attention_mask=mask, max_new_tokens=max(limits[i] for i in ix), do_sample=False, temperature=None, top_p=None, top_k=None, eos_token_id=END, pad_token_id=END, **({"cache_implementation": self.cache} if self.cache else {}))[:, w:].tolist()
             for i, r in zip(ix, g):
                 out[i] = r[:r.index(END) + 1] if END in r else r
         return out

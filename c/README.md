@@ -3,9 +3,9 @@
 Two programs that need no Python:
 
 - **`sweep`** teaches a model texts by heart, one transformer block at a time, with the model as its own
-  teacher. It works for Llama and Qwen3 and for their relatives with experts, Qwen3-MoE and Granite-MoE. It does what [`train_sweep.py`](../paper/paper5_programs/train_sweep.py)
-  and the equation of [`capacity.py`](../paper/paper5_programs/capacity.py) do for
-  [paper 5](../paper/paper5_room_after_all.md). It reads the published model folder and its tokenizer
+  teacher. It works for Llama and Qwen3 and for their relatives with experts, Qwen3-MoE and
+  Granite-MoE. It does what [`train_sweep.py`](../paper/paper5_programs/train_sweep.py) and the equation of
+  [`capacity.py`](../paper/paper5_programs/capacity.py) do for [paper 5](../paper/paper5_room_after_all.md). It reads the published model folder and its tokenizer
   itself and writes a LoRA adapter in the format of the PEFT library.
 - **`say`** asks the model, with or without such a memory.
 
@@ -40,13 +40,25 @@ M=models/SmolLM2-135M-Instruct
   it holds less and harms more (paper 5, Sections 4 and 5).
 - `--tests ../data/eval/memory_tests_v1.jsonl` measures what the memory does to the rest of the model: reading, facts,
   copying, a multiple-choice benchmark and ordinary prose. The test texts climb through the model beside the others,
-  untouched and taught, so this works for models that never fit on the card as a whole.
+  untouched and taught, so this works for models that never fit on the card as a whole. Of plain texts it also tells how
+  many of the next tokens the model can guess, so it shows how well a model knows a text before anything is taught.
+- `--method look` teaches nothing. It shows for every block how much of each text the teacher fetches from its prompt there,
+  and in models with experts which of them the text visits. Lines of `texts.jsonl` may name a `"group"`.
 - Models with experts have many small MLPs per block, of which a router picks a few for every token. Each expert gets
   adapters of its own (`--rank-experts`). The equation solves all experts of a block together. It is not saved there, it
   only shows how much fits.
 - `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model in 32 bits.
+
+Besides the adapter, `sweep` writes into the output folder:
+
+| File | What is in it |
+|---|---|
+| `result.json` | the settings, the scores and the damage tests in one line |
+| `blocks.tsv` | for every block: what was missing before it was taught, what is left, how large the change is, how far ordinary text moved, and the visits to each expert |
+| `texts.tsv` | for every text: its tokens, and how many of them the teacher and the student get wrong |
+| `look.tsv` | with `--method look`: one row for every block and group of texts |
 
 Both programs list all their options when they are called without arguments.
 
@@ -109,4 +121,4 @@ difference is that the Python program rounds its training steps to 16 bits. Whet
   positions.
 - Qwen3's tokenizer first brings text into Unicode's composed form (NFC). These programs expect text that is already in
   that form, as almost all text is.
-- The damage tests, prompts with retrieved passages and the v4.6 trainer exist in Python only.
+- Prompts with retrieved passages and the v4.6 trainer exist in Python only.

@@ -40,7 +40,8 @@ typedef struct {
     /* for experts: every token has `active` places among the visits, which are sorted by expert */
     float *s, *hs, *from, *share, *where, *mix, *dmix, *hv, *bx, *yx, *dbx;
     long *first;                        /* the first visit of each expert */
-    long *count;                        /* if not NULL, visits are added up here, one number per expert */
+    long *count;                        /* if not NULL, visits are added up here: for every group of rows one number per expert */
+    const int *label;                   /* the group of each row for that; NULL: all are of group 0 */
     int learns;
 } Tape;
 

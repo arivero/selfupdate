@@ -19,6 +19,13 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `damage.py MODEL JOB,... [exact]` | what the model can still do while a saved memory is on: paper 4's tests and the repository's 300 benchmark questions, and greedy recitation; `exact` uses full 32-bit products throughout |
 | `from_peft.py MODEL NAME FOLDER` | turns an adapter of the repository's trainer into a memory for `damage.py` |
 | `switch.py MODEL JOB:N,...` | the rule that switches a memory on, tried on ordinary requests |
+| `questions.py MODEL JOB,...` | SQuAD's own questions about the taught passages, none of them taught: asked directly, after reciting the passage, told to repeat the right text first, and with the passage in the prompt; `none` asks the untouched model only |
+| `questions_ix.py MODEL JOB,... PARTS [machado]` | the same with questions in Spanish that were written for this repository, about chapter IX of *Don Quijote* and about Machado's *La tierra de Alvargonzález* |
+| `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
+| `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |
+| `knockout.py MODEL_FOLDER` | the MLP of one block at a time says only its mean: which text suffers? |
+| `reach.py`, `reach_train.py` | in which blocks the teacher fetches a text from its prompt, near and far; teaching only blocks with long or with short attention |
+| `look.py FOLDER` | reads the C program's `look.tsv`: profiles by group of texts, and how far two groups share their experts |
 | `summary.py`, `tables.py`, `table4.py`, `figs.py`, `build.sh` | tables, figures and the PDF |
 
 `train_sweep.py` never sends a gradient from one block to another. There is no end-to-end training in this folder. The end-to-end control of Section 7 ran in a separate checkout of the branch `classic_kd`, as its task asks.

@@ -61,13 +61,16 @@ void climb(const Block *b, Tape *t, States *s)
 {
     const long H = b->width;
     long *start = malloc((s->texts + 1) * sizeof *start);
+    const int *label = t->label;
     Batch n;
     for (long i = 0; i < s->texts; i += n.texts) {
         next_batch(b, t, s, i, start, &n);
         move(t->x, s->h + s->start[i] * H, n.rows * H);
+        t->label = label ? label + s->start[i] : NULL;
         forward(b, t, &n);
         move(s->h + s->start[i] * H, t->y, n.rows * H);
     }
+    t->label = label;
     free(start);
 }
 void sizes(Tape *t, const States *a, const States *b, long H, float *out)       /* per row: mean square of a, or of a - b */

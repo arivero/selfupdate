@@ -39,4 +39,8 @@ for name, t in (("prose", (ROOT / "data/eval/wikitext2_val_v1.txt").read_text(en
     step = (len(t) - 800) // 24
     for i in range(24):
         a = t.index(" ", i * step) + 1; out.append(dict(kind=name, text=t[a:a + 800]))
+# how much of a text does a model hold already? Three texts in pieces of 60 words, from end to end: a famous chapter, a less famous one, and a poem that is rare in training data
+book = (ROOT / "data/quijote/pg2000.txt").read_text(encoding="utf-8"); first = book[book.index("En un lugar de la Mancha"):]
+for name, t in (("Quijote I", first[:first.index("Capítulo II")]), ("Quijote IX", (ROOT / "data/quijote/capitulo_ix.txt").read_text(encoding="utf-8")), ("Machado", re.sub(r"(?m)^#.*$", "", (ROOT / "data/poem/raw.txt").read_text(encoding="utf-8")))):
+    w = t.split(); n = (len(w) - 60) // 23; out += [dict(kind=name, text=" ".join(w[i * n:i * n + 60])) for i in range(24)]
 Path(sys.argv[2]).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in out), encoding="utf-8"); print({k: sum(x["kind"] == k for x in out) for k in dict.fromkeys(x["kind"] for x in out)})
