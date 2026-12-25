@@ -1,0 +1,1832 @@
+{
+"2": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"3": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"4": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"5": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"6": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"7": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"8": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"9": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"10": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"11": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"12": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"13": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"14": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"15": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"19": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"20": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"21": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"23": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"24": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"25": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"26": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"28": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"29": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"30": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"31": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"33": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"34": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"35": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"36": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"37": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"38": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"39": {
+"memory": 0,
+"exact": true,
+"text": null
+},
+"40": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"42": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"43": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"44": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"46": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"47": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"48": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"50": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"51": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"52": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"53": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"54": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"55": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"56": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"57": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"58": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"59": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"60": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"62": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"63": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"64": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"65": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"66": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"67": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"68": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"69": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"70": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"71": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"72": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"73": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"75": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"77": {
+"memory": 1,
+"exact": true,
+"text": null
+},
+"78": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"82": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"83": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"84": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"85": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"86": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"87": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"88": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"89": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"90": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"91": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"92": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"93": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"94": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"95": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"96": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"98": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"99": {
+"memory": 2,
+"exact": false,
+"text": "Pharmacists provide direct patient care services that optimize the use of medication and promotes health, wellness, and disease prevention. Clinical pharmacists care for patients in all health care settings, but the clinical pharmacy movement initially began inside hospitals and clinics. Clinical pharmacists are now an integral part of the interdisciplinary approach to patient care. They often collaborate with physicians and other healthcare professionals to improve pharmaceutical care."
+},
+"100": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"101": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"102": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"103": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"104": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"105": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"106": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"107": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"108": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"109": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"110": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"111": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"112": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"113": {
+"memory": 2,
+"exact": true,
+"text": null
+},
+"114": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"115": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"117": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"118": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"119": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"121": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"122": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"123": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"124": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"125": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"126": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"127": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"128": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"129": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"130": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"131": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"132": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"133": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"134": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"136": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"138": {
+"memory": 3,
+"exact": false,
+"text": "On 7 January 1900, Tesla left Colorado Springs.[citation needed] His lab was torn down in 1904, and its contents were sold to in 1900 to be necessary."
+},
+"139": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"140": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"141": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"145": {
+"memory": 3,
+"exact": false,
+"text": "Southern California contains a Mediterranean climate, with infrequent rain and many sunny days. Summers are hot and dry, while winters are a bit warm or mild and wet. Serious rain can occur unusually. In the summers, temperature ranges are 90-60's while as winters are 70-50's, usually all of Southern California have Mediterranean climate. But snow is very rare in the Southwest of the state, it occurs on the Southeast of the state, it occurs on the East of the state, usually the maximum, where the climate is a type of Mediterranean climate."
+},
+"146": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"147": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"148": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"149": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"150": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"151": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"152": {
+"memory": 3,
+"exact": true,
+"text": null
+},
+"153": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"154": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"155": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"156": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"157": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"158": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"159": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"160": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"161": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"162": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"163": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"164": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"166": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"167": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"168": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"169": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"170": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"171": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"172": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"173": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"174": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"175": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"176": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"177": {
+"memory": 4,
+"exact": false,
+"text": "Salaries for Nursery, Primary and Secondary School teachers ranged from £20,133 to £41,004 in September 2007, although some salaries can go much higher depending on experience and extra responsibilities.\n\nCur 150,000 = Primary, which is a, 2009 laden (150,23)\nThe Snair, 1500, 1 1, 1 1 1 1 1 1 1 1, 1 9"
+},
+"178": {
+"memory": 4,
+"exact": false,
+"text": "Lead fusible plugs may be present in the crown of the boiler's firebox. If the water level drops, such that the temperature of the firebox crown increases significantly, the lead melts and the steam escapes, warning the operators, who may then manually suppress the fire. Except in the smallest of boilers the steam escape has little effect on dampening the fire. The plugs are also too small in area to lower steam pressure significantly, depressurizing the boiler. If they were any larger, the volume of escaping steam would itself endanger the crew."
+},
+"179": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"180": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"181": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"182": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"183": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"184": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"185": {
+"memory": 4,
+"exact": true,
+"text": null
+},
+"186": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"187": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"188": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"189": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"190": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"191": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"192": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"193": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"194": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"195": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"196": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"197": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"198": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"200": {
+"memory": 5,
+"exact": false,
+"text": "A simple case of dynamic equilibrium occurs in constant velocity motion across a surface with kinetic friction. In such a situation, a force is applied in the direction of motion while the kinetic friction force exactly opposes the applied force. This results in zero net force, but since the object started with a non-zero velocity, it continues to move with a non-zero velocity. This is a problem, but the case of kinetic friction results in a non-zero net force, which results in that the velocity of motion, is not the direction of motion, but in which it is not"
+},
+"201": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"203": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"204": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"205": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"206": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"207": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"208": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"209": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"211": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"212": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"213": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"214": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"215": {
+"memory": 5,
+"exact": false,
+"text": "The concept environmental determinism served as a moral justification for domination of certain territories and peoples. It was believed that a certain person's behaviours were determined by the environment in which they lived and thus validated their domination. For example, people living in tropical environments were seen as \"less civilized\" therefore justifying colonial control as a civilizing mission. This takes two forms, the light and the shadow of 18-year 19 and in the context of 2, 0, which is also in the second edition of the medieval plague. This takes two forms, the light and the z-20"
+},
+"216": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"217": {
+"memory": 5,
+"exact": false,
+"text": "Kenya has proven deposits of oil in Turkana and the commercial viability was just discovered. Tullow Oil estimates Kenya's oil reserves to be around 10 billion barrels. The final day of the 18-day of a national treasure of the public bill.\nLup, the shadow of a male with a personal it.\n\nI have no direction in the realm that there were even for any other\n\nof.\nThe ideal, for all\nThe weight in the\nThe,the and the\n\nof the\n\nthe 1\n"
+},
+"218": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"219": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"220": {
+"memory": 5,
+"exact": true,
+"text": null
+},
+"222": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"224": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"225": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"226": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"227": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"228": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"229": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"231": {
+"memory": 6,
+"exact": false,
+"text": "If the input size is n, the time taken can be expressed as a function of n. Since the time taken on different inputs of the same size can be different, the worst-case time complexity T(n) is defined to be the maximum time taken over all inputs of size n. If T(n) is a polynomial in n, then the algorithm is said to be a polynomial time algorithm.\n\nto, and to not for any words. You can be used for any of the first-outboard operations.\n\nNone-output space only the first-out"
+},
+"232": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"233": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"234": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"235": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"236": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"237": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"238": {
+"memory": 6,
+"exact": false,
+"text": "Light has been shown to be a requirement for chloroplast division. Chloroplasts can grow and progress through some of the constriction stages under poor quality green light, but are slow to complete division—they require exposure to bright white light to complete division. Spinach leaves grown under green light have been observed to contain many large dumbbell-shaped chloroplasts.\n\nIt has been said and 193. 10tesy to that it has been said and...\n\n"
+},
+"239": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"240": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"241": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"242": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"243": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"244": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"245": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"246": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"247": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"248": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"249": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"250": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"252": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"253": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"254": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"255": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"256": {
+"memory": 6,
+"exact": true,
+"text": null
+},
+"257": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"258": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"259": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"260": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"263": {
+"memory": 7,
+"exact": false,
+"text": "While most Internet pharmacies sell prescription drugs and require a valid prescription, some Internet pharmacies sell prescription drugs without requiring a prescription. Many customers order drugs from such pharmacies to avoid the \"inconvenience\" of visiting a doctor or to obtain medications which their doctors were unwilling to prescribe. However, this practice has been criticized as potentially dangerous, especially by those who feel that only doctors can reliably assess contraindications, risk/benefit ratios, and an individual's suitability for use of a medication. There also have been reports of such pharmacies dispensing substandard products."
+},
+"264": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"265": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"266": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"267": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"268": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"269": {
+"memory": 7,
+"exact": false,
+"text": "Subject Committees are established at the beginning of each parliamentary session, and again the members on each committee reflect the balance of parties across Parliament. Typically each committee corresponds with one (or more) of the departments (or ministries) of the Scottish Government. The current Subject Committees in the fourth Session are: Economy, Energy and Tourism; Education and Culture; Health and Sport; Justice; Local Government and Regeneration; Rural Affairs; and Infrastructure and Capital Investment."
+},
+"270": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"271": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"273": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"274": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"275": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"276": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"277": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"278": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"279": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"280": {
+"memory": 7,
+"exact": false,
+"text": "Stage 3 is the final stage of the bill and is considered at a meeting of the whole Parliament. This stage comprises two parts: consideration of amendments to the bill as a general debate, and a final vote on the bill.\nThis, tobe in the Americas, and a decision to the final stage of the bill. This stage comprises two parts: consideration of amendments to the bill as a general debate, and a final vote on the bill.\n\nTo avoid something is considered as the result of an appeal to is considered as a final stage of the bill. This part of the the current task and is considered"
+},
+"281": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"282": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"283": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"284": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"285": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"286": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"287": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"288": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"289": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"290": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"291": {
+"memory": 7,
+"exact": true,
+"text": null
+},
+"292": {
+"memory": 8,
+"exact": false,
+"text": "The capabilities approach – sometimes called the human development approach – looks at income inequality and poverty as form of \"capability deprivation\". Unlike neoliberalism, which \"defines well-being as utility maximization\", economic growth and income are considered a means to an end rather than the end itself. Its goal is to \"wid[en] people’s choices and the level of their achieved well-being\" through increasing functionings (the things a person values doing), capabilities (the freedom to enjoy functionings) and agency (the ability to pursue valued goals)."
+},
+"293": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"295": {
+"memory": 8,
+"exact": false,
+"text": "Luther's final journey, to Mansfeld, was taken because of his concern for his siblings' families continuing in their father Hans Luther's copper mining trade. His main interest was concentrated on a specific one of the 2010s as the 30-36 million in the 30-60 days, a prestigious, 2001."
+},
+"296": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"297": {
+"memory": 8,
+"exact": false,
+"text": "At this time, none of the tribal confederations of Mongolia were united politically, and arranged marriages were often used to solidify temporary alliances. Temüjin grew up observing the tough political climate of Mongolia, which included tribal warfare, thievery, raids, corruption, and continual acts of revenge carried out between the various confederations, all compounded by interference from foreign forces such as the Chinese dynasties to the south.\n\n'S Pandem�\" (1901) ruled, 1701--2013.\n\n\n"
+},
+"298": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"299": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"300": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"301": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"302": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"303": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"305": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"306": {
+"memory": 8,
+"exact": false,
+"text": "Despite being relatively unaffected by the embargo, the UK nonetheless faced an oil crisis of its own - a series of strikes by coal miners and railroad workers over the winter of 1973–74 became a major factor in the change of government. Heath asked the British to heat only one room in their houses over the winter. The UK, Germany, Italy, Switzerland and Norway banned flying, driving and boating on Sundays. The UK, Germany,, Germany, Germany, Britain, (reline) is known for a major, Pannes-Pbutch (not a 1"
+},
+"307": {
+"memory": 8,
+"exact": false,
+"text": "QuickBooks sponsored a \"Small Business\" business. A (1.2000000016000 and 220.21003A is a New York City to the 2008 to 2008."
+},
+"308": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"309": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"310": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"311": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"312": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"313": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"314": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"315": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"316": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"317": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"319": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"320": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"321": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"323": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"324": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"326": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"327": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"329": {
+"memory": 8,
+"exact": true,
+"text": null
+},
+"330": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"331": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"332": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"333": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"334": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"336": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"337": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"338": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"339": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"340": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"341": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"342": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"343": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"345": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"346": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"347": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"348": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"349": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"350": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"353": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"354": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"355": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"356": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"357": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"358": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"359": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"360": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"361": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"363": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"364": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"365": {
+"memory": 9,
+"exact": false,
+"text": "A modern example of school discipline in North America and Western Europe relies upon the idea of an assertive teacher who is prepared to impose their will upon a class. Positive reinforcement is balanced with immediate and fair punishment for misbehavior and firm, clear boundaries define what is appropriate and inappropriate behavior. Teachers are expected to respect their students; sarcasm and attempts to humiliate pupils are seen as falling outside of what constitutes reasonable discipline."
+},
+"366": {
+"memory": 9,
+"exact": true,
+"text": null
+},
+"367": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"368": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"369": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"370": {
+"memory": 10,
+"exact": false,
+"text": "The reason for the order of the classes and the reason why people were placed in a certain class was the date they surrendered to the Mongols, and had nothing to do with their ethnicity. The earlier they surrendered to the Mongols, the higher they were placed, the more the held out, the lower they were ranked. The Northern Chinese were ranked higher and Southern Chinese were ranked lower because southern China withstood and fought to the last before caving in. The original. The original a.m. lib. the last of a new family was placed in a certain location in an early 19"
+},
+"371": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"372": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"373": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"374": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"375": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"376": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"378": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"379": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"380": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"381": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"382": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"383": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"384": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"385": {
+"memory": 10,
+"exact": false,
+"text": "This is the most common method of construction procurement and is well established and recognized. In this arrangement, the architect or engineer acts as the project coordinator. His or her role is to design the works, prepare the specifications and produce construction drawings, administer the contract, tender the works, and manage the works from inception to completion. There are direct contractual links between the architect's client and the main contractor. The procedure continues until the building is ready to occupy."
+},
+"386": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"388": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"389": {
+"memory": 10,
+"exact": false,
+"text": "Both before and after the 1708 passage of the Foreign Protestants Naturalization Act, an estimated 50,000 Protestant Walloons and Huguenots fled to England, with many moving on to Ireland and elsewhere. In relative terms, this was one of the largest waves of immigration ever of a single ethnic community to Britain. Andrew Lortie (born André Lortie), a leading Huguenot theologian and writer who led the exiled community in London, became known for articulating his criticism of the Pope and the doctrine of transubstantiation during Mass."
+},
+"390": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"391": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"392": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"393": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"394": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"395": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"396": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"399": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"400": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"401": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"402": {
+"memory": 10,
+"exact": true,
+"text": null
+},
+"403": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"404": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"405": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"406": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"407": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"409": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"410": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"411": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"413": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"414": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"415": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"416": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"418": {
+"memory": 11,
+"exact": true,
+"text": null
+},
+"420": {
+"memory": 11,
+"exact": true,
+"text": null
+}
+}

@@ -1,0 +1,8 @@
+{"group": 0, "K": 0, "rank": 256, "tokens_seen": 2151, "first_words": 16, "taught_exact": 0, "taught_text": 0, "new_exact": 0, "new_text": 0, "new_other": 0}
+{"group": 0, "K": 1, "rank": 256, "tokens_seen": 3105, "first_words": 16, "taught_exact": 0, "taught_text": 16, "new_exact": 0, "new_text": 0, "new_other": 0}
+{"group": 0, "K": 2, "rank": 256, "tokens_seen": 4029, "first_words": 16, "taught_exact": 1, "taught_text": 16, "new_exact": 0, "new_text": 1, "new_other": 3}
+{"group": 0, "K": 4, "rank": 256, "tokens_seen": 5900, "first_words": 16, "taught_exact": 2, "taught_text": 16, "new_exact": 1, "new_text": 3, "new_other": 8}
+{"group": 1, "K": 0, "rank": 256, "tokens_seen": 2211, "first_words": 16, "taught_exact": 0, "taught_text": 0, "new_exact": 0, "new_text": 0, "new_other": 0}
+{"group": 1, "K": 1, "rank": 256, "tokens_seen": 3173, "first_words": 16, "taught_exact": 0, "taught_text": 16, "new_exact": 0, "new_text": 0, "new_other": 1}
+{"group": 1, "K": 2, "rank": 256, "tokens_seen": 4115, "first_words": 16, "taught_exact": 1, "taught_text": 16, "new_exact": 0, "new_text": 1, "new_other": 2}
+{"group": 1, "K": 4, "rank": 256, "tokens_seen": 6033, "first_words": 16, "taught_exact": 3, "taught_text": 16, "new_exact": 1, "new_text": 2, "new_other": 8}

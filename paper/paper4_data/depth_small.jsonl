@@ -1,0 +1,72 @@
+{"blocks": 4, "rule": "own", "facts": 16, "exact": [16, 16, 16], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "teacher", "facts": 16, "exact": [14, 12, 11], "share": 0.7708, "tokens_right": 0.9613}
+{"blocks": 4, "rule": "half width", "facts": 16, "exact": [16, 16, 15], "share": 0.9792, "tokens_right": 0.997}
+{"blocks": 8, "rule": "own", "facts": 16, "exact": [16, 16, 16], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "teacher", "facts": 16, "exact": [16, 16, 15], "share": 0.9792, "tokens_right": 0.997}
+{"blocks": 8, "rule": "half width", "facts": 16, "exact": [16, 16, 16], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 16, "exact": [16, 16, 16], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 16, "exact": [16, 16, 16], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "own", "facts": 24, "exact": [24, 24, 24], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "teacher", "facts": 24, "exact": [0, 2, 1], "share": 0.0417, "tokens_right": 0.5615}
+{"blocks": 4, "rule": "half width", "facts": 24, "exact": [18, 16, 15], "share": 0.6806, "tokens_right": 0.9424}
+{"blocks": 8, "rule": "own", "facts": 24, "exact": [24, 24, 24], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "teacher", "facts": 24, "exact": [11, 9, 12], "share": 0.4444, "tokens_right": 0.8789}
+{"blocks": 8, "rule": "half width", "facts": 24, "exact": [24, 24, 24], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 24, "exact": [24, 24, 24], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 24, "exact": [24, 24, 24], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "own", "facts": 32, "exact": [32, 32, 32], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "teacher", "facts": 32, "exact": [4, 4, 7], "share": 0.1562, "tokens_right": 0.7426}
+{"blocks": 4, "rule": "half width", "facts": 32, "exact": [11, 5, 7], "share": 0.2396, "tokens_right": 0.82}
+{"blocks": 8, "rule": "own", "facts": 32, "exact": [32, 32, 32], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "teacher", "facts": 32, "exact": [3, 2, 2], "share": 0.0729, "tokens_right": 0.6964}
+{"blocks": 8, "rule": "half width", "facts": 32, "exact": [32, 32, 32], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 32, "exact": [32, 32, 32], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 32, "exact": [32, 32, 32], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "own", "facts": 48, "exact": [39, 39, 37], "share": 0.7986, "tokens_right": 0.9673}
+{"blocks": 4, "rule": "teacher", "facts": 48, "exact": [0, 1, 1], "share": 0.0139, "tokens_right": 0.6012}
+{"blocks": 4, "rule": "half width", "facts": 48, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.5585}
+{"blocks": 8, "rule": "own", "facts": 48, "exact": [48, 48, 48], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "teacher", "facts": 48, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.5397}
+{"blocks": 8, "rule": "half width", "facts": 48, "exact": [45, 47, 48], "share": 0.9722, "tokens_right": 0.995}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 48, "exact": [48, 48, 48], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 48, "exact": [48, 48, 48], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 4, "rule": "own", "facts": 64, "exact": [22, 21, 16], "share": 0.3073, "tokens_right": 0.849}
+{"blocks": 4, "rule": "teacher", "facts": 64, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.4621}
+{"blocks": 4, "rule": "half width", "facts": 64, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.4062}
+{"blocks": 8, "rule": "own", "facts": 64, "exact": [64, 64, 64], "share": 1.0, "tokens_right": 1.0}
+{"blocks": 8, "rule": "teacher", "facts": 64, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.4137}
+{"blocks": 8, "rule": "half width", "facts": 64, "exact": [47, 48, 53], "share": 0.7708, "tokens_right": 0.9621}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 64, "exact": [64, 61, 63], "share": 0.9792, "tokens_right": 0.997}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 64, "exact": [56, 60, 60], "share": 0.9167, "tokens_right": 0.9881}
+{"blocks": 4, "rule": "own", "facts": 96, "exact": [3, 4, 4], "share": 0.0382, "tokens_right": 0.6066}
+{"blocks": 4, "rule": "teacher", "facts": 96, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.3303}
+{"blocks": 4, "rule": "half width", "facts": 96, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2768}
+{"blocks": 8, "rule": "own", "facts": 96, "exact": [94, 94, 95], "share": 0.9826, "tokens_right": 0.9975}
+{"blocks": 8, "rule": "teacher", "facts": 96, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.3105}
+{"blocks": 8, "rule": "half width", "facts": 96, "exact": [27, 23, 21], "share": 0.2465, "tokens_right": 0.8234}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 96, "exact": [61, 63, 66], "share": 0.6597, "tokens_right": 0.9425}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 96, "exact": [52, 64, 55], "share": 0.5938, "tokens_right": 0.9276}
+{"blocks": 4, "rule": "own", "facts": 128, "exact": [1, 1, 0], "share": 0.0052, "tokens_right": 0.4714}
+{"blocks": 4, "rule": "teacher", "facts": 128, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2701}
+{"blocks": 4, "rule": "half width", "facts": 128, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2225}
+{"blocks": 8, "rule": "own", "facts": 128, "exact": [99, 104, 98], "share": 0.7839, "tokens_right": 0.9676}
+{"blocks": 8, "rule": "teacher", "facts": 128, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2563}
+{"blocks": 8, "rule": "half width", "facts": 128, "exact": [12, 6, 12], "share": 0.0781, "tokens_right": 0.6953}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 128, "exact": [33, 35, 46], "share": 0.2969, "tokens_right": 0.8363}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 128, "exact": [27, 32, 28], "share": 0.2266, "tokens_right": 0.798}
+{"blocks": 4, "rule": "own", "facts": 192, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.3234}
+{"blocks": 4, "rule": "teacher", "facts": 192, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2207}
+{"blocks": 4, "rule": "half width", "facts": 192, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.1788}
+{"blocks": 8, "rule": "own", "facts": 192, "exact": [48, 60, 60], "share": 0.2917, "tokens_right": 0.841}
+{"blocks": 8, "rule": "teacher", "facts": 192, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.21}
+{"blocks": 8, "rule": "half width", "facts": 192, "exact": [1, 1, 0], "share": 0.0035, "tokens_right": 0.5079}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 192, "exact": [13, 8, 11], "share": 0.0556, "tokens_right": 0.6523}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 192, "exact": [5, 2, 7], "share": 0.0243, "tokens_right": 0.596}
+{"blocks": 4, "rule": "own", "facts": 256, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.2658}
+{"blocks": 4, "rule": "teacher", "facts": 256, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.1975}
+{"blocks": 4, "rule": "half width", "facts": 256, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.1648}
+{"blocks": 8, "rule": "own", "facts": 256, "exact": [17, 23, 28], "share": 0.0885, "tokens_right": 0.7132}
+{"blocks": 8, "rule": "teacher", "facts": 256, "exact": [0, 0, 0], "share": 0.0, "tokens_right": 0.1914}
+{"blocks": 8, "rule": "half width", "facts": 256, "exact": [0, 1, 0], "share": 0.0013, "tokens_right": 0.4051}
+{"blocks": 8, "rule": "every second block, 1 3 5 7", "facts": 256, "exact": [3, 2, 2], "share": 0.0091, "tokens_right": 0.5327}
+{"blocks": 8, "rule": "every second block, 0 2 4 6", "facts": 256, "exact": [1, 1, 3], "share": 0.0065, "tokens_right": 0.4773}

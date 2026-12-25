@@ -1,0 +1,6089 @@
+[
+{
+"n": 1,
+"title": "Imperialism",
+"question_ids": [
+"573088da069b53140083216b",
+"573088da069b53140083216c",
+"573088da069b53140083216d",
+"573088da069b53140083216e",
+"573088da069b53140083216f"
+],
+"key": "Repeat the text that begins with \"The Royal Geographical Society of\" word for word.",
+"tokens": 98,
+"right": false
+},
+{
+"n": 2,
+"title": "Martin_Luther",
+"question_ids": [
+"56f85e71a6d7ea1400e175c3",
+"56f85e71a6d7ea1400e175c4",
+"56f85e71a6d7ea1400e175c5",
+"56f85e71a6d7ea1400e175c6",
+"56f85e71a6d7ea1400e175c7"
+],
+"key": "Repeat the text that begins with \"Luther and his colleagues introduced\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 3,
+"title": "Pharmacy",
+"question_ids": [
+"5726f868dd62a815002e9684",
+"5726f868dd62a815002e9685",
+"5726f868dd62a815002e9686",
+"5726f868dd62a815002e9687",
+"5726f868dd62a815002e9688"
+],
+"key": "Repeat the text that begins with \"In the coming decades, pharmacists\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 4,
+"title": "Chloroplast",
+"question_ids": [
+"57297103af94a219006aa423",
+"57297103af94a219006aa424",
+"57297103af94a219006aa425",
+"57297103af94a219006aa426",
+"57297103af94a219006aa427"
+],
+"key": "Repeat the text that begins with \"In addition to chlorophylls, another\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 5,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8541da6d7ea1400e17577",
+"56f8541da6d7ea1400e17578",
+"56f8541da6d7ea1400e17579",
+"56f8541da6d7ea1400e1757a",
+"56f8541da6d7ea1400e1757b"
+],
+"key": "Repeat the text that begins with \"On 13 June 1525, the\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 6,
+"title": "Ctenophora",
+"question_ids": [
+"5725cb33271a42140099d1db",
+"5725cb33271a42140099d1dc",
+"5725cb33271a42140099d1dd",
+"5725cb33271a42140099d1de",
+"5725cb33271a42140099d1df",
+"572646655951b619008f6ebf",
+"572646655951b619008f6ec0",
+"572646655951b619008f6ec1",
+"572646655951b619008f6ec2",
+"572646655951b619008f6ec3"
+],
+"key": "Repeat the text that begins with \"Ctenophores form an animal phylum\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 7,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"572940973f37b319004781a5",
+"572940973f37b319004781a6",
+"572940973f37b319004781a7",
+"572940973f37b319004781a8"
+],
+"key": "Repeat the text that begins with \"This projection was not included\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 8,
+"title": "Geology",
+"question_ids": [
+"572665ff708984140094c4c3",
+"572665ff708984140094c4c4",
+"572665ff708984140094c4c5",
+"572665ff708984140094c4c6"
+],
+"key": "Repeat the text that begins with \"The principle of cross-cutting relationships\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 9,
+"title": "Huguenot",
+"question_ids": [
+"57106644b654c5140001f8e5",
+"57106644b654c5140001f8e6",
+"57106644b654c5140001f8e7",
+"57106644b654c5140001f8e8",
+"57106644b654c5140001f8e9"
+],
+"key": "Repeat the text that begins with \"The availability of the Bible\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 10,
+"title": "Martin_Luther",
+"question_ids": [
+"56f80e1daef2371900625d8d",
+"56f80e1daef2371900625d8e",
+"56f80e1daef2371900625d8f",
+"56f80e1daef2371900625d90"
+],
+"key": "Repeat the text that begins with \"Luther's rediscovery of \"Christ and\" word for word.",
+"tokens": 41,
+"right": true
+},
+{
+"n": 11,
+"title": "Geology",
+"question_ids": [
+"57267d52708984140094c7d9",
+"57267d52708984140094c7da",
+"57267d52708984140094c7db",
+"57267d52708984140094c7dc"
+],
+"key": "Repeat the text that begins with \"Structural geologists use microscopic analysis\" word for word.",
+"tokens": 85,
+"right": true
+},
+{
+"n": 12,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56beb6f23aeaaa14008c92a1",
+"56beb6f23aeaaa14008c92a2",
+"56beb6f23aeaaa14008c92a3",
+"56beb6f23aeaaa14008c92a4",
+"56beb6f23aeaaa14008c92a5",
+"56bf34293aeaaa14008c9559",
+"56bf34293aeaaa14008c955a",
+"56bf34293aeaaa14008c955b",
+"56d701280d65d214001982b8",
+"56d701280d65d214001982ba",
+"56d701280d65d214001982bc",
+"56d99e78dc89441400fdb616",
+"56d99e78dc89441400fdb618",
+"56d99e78dc89441400fdb619",
+"56d99e78dc89441400fdb61a"
+],
+"key": "Repeat the text that begins with \"The Panthers beat the Seattle\" word for word.",
+"tokens": 96,
+"right": true
+},
+{
+"n": 13,
+"title": "Immune_system",
+"question_ids": [
+"5729efab3f37b319004785cf",
+"5729efab3f37b319004785d0",
+"5729efab3f37b319004785d1",
+"5729efab3f37b319004785d2"
+],
+"key": "Repeat the text that begins with \"Dendritic cells (DC) are phagocytes\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 14,
+"title": "Teacher",
+"question_ids": [
+"56e76de800c9c71400d77122",
+"56e76de800c9c71400d77123",
+"56e76de800c9c71400d77124",
+"56e76de800c9c71400d77125",
+"56e76de800c9c71400d77126"
+],
+"key": "Repeat the text that begins with \"Education in Australia is primarily\" word for word.",
+"tokens": 59,
+"right": true
+},
+{
+"n": 15,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec6ac3aeaaa14008c93fd",
+"56bec6ac3aeaaa14008c93fe",
+"56bec6ac3aeaaa14008c93ff",
+"56bec6ac3aeaaa14008c9400",
+"56bec6ac3aeaaa14008c9401",
+"56d20650e7d4791d00902614",
+"56d20650e7d4791d00902615",
+"56d7253b0d65d214001983d4",
+"56d7253b0d65d214001983d5",
+"56d9c455dc89441400fdb7c4",
+"56d9c455dc89441400fdb7c5",
+"56d9c455dc89441400fdb7c6"
+],
+"key": "Repeat the text that begins with \"Six-time Grammy winner and Academy\" word for word.",
+"tokens": 38,
+"right": true
+},
+{
+"n": 16,
+"title": "Steam_engine",
+"question_ids": [
+"57112686b654c5140001fbd3",
+"57112686b654c5140001fbd4",
+"57112686b654c5140001fbd5",
+"57112686b654c5140001fbd6",
+"57112686b654c5140001fbd7"
+],
+"key": "Repeat the text that begins with \"Steam engines are external combustion\" word for word.",
+"tokens": 104,
+"right": false
+},
+{
+"n": 17,
+"title": "Martin_Luther",
+"question_ids": [
+"56f826a7a6d7ea1400e17427",
+"56f826a7a6d7ea1400e17428",
+"56f826a7a6d7ea1400e17429",
+"56f826a7a6d7ea1400e1742a"
+],
+"key": "Repeat the text that begins with \"Luther refused to recant his\" word for word.",
+"tokens": 98,
+"right": false
+},
+{
+"n": 18,
+"title": "Martin_Luther",
+"question_ids": [
+"56f88c37aef2371900626176",
+"56f88c37aef2371900626177",
+"56f88c37aef2371900626178",
+"56f88c37aef2371900626179",
+"56f88c37aef237190062617a"
+],
+"key": "Repeat the text that begins with \"In October 1529, Philip I,\" word for word.",
+"tokens": 79,
+"right": false
+},
+{
+"n": 19,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56be5438acb8001400a5031a",
+"56be5438acb8001400a5031b",
+"56be5438acb8001400a5031c",
+"56beb03c3aeaaa14008c920b",
+"56beb03c3aeaaa14008c920d",
+"56bf3c633aeaaa14008c9580",
+"56bf3c633aeaaa14008c9581",
+"56bf3c633aeaaa14008c9582",
+"56d20564e7d4791d00902612",
+"56d6ee6e0d65d21400198254",
+"56d6ee6e0d65d21400198255",
+"56d6ee6e0d65d21400198256",
+"56d6ee6e0d65d21400198257",
+"56d6ee6e0d65d21400198258",
+"56d98db6dc89441400fdb552",
+"56d98db6dc89441400fdb553",
+"56d98db6dc89441400fdb554"
+],
+"key": "Repeat the text that begins with \"The league eventually narrowed the\" word for word.",
+"tokens": 42,
+"right": true
+},
+{
+"n": 20,
+"title": "Economic_inequality",
+"question_ids": [
+"572a1fe16aef0514001552d0",
+"572a1fe16aef0514001552d1",
+"572a1fe16aef0514001552d2",
+"572a1fe16aef0514001552d3",
+"572a1fe16aef0514001552d4"
+],
+"key": "Repeat the text that begins with \"Socialists attribute the vast disparities\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 21,
+"title": "Martin_Luther",
+"question_ids": [
+"56f86d30a6d7ea1400e17605",
+"56f86d30a6d7ea1400e17606",
+"56f86d30a6d7ea1400e17607",
+"56f86d30a6d7ea1400e17608",
+"56f86d30a6d7ea1400e17609"
+],
+"key": "Repeat the text that begins with \"Luther's translation used the variant\" word for word.",
+"tokens": 63,
+"right": true
+},
+{
+"n": 22,
+"title": "Kenya",
+"question_ids": [
+"572914441d04691400779025",
+"572914441d04691400779026",
+"572914441d04691400779027",
+"572914441d04691400779028",
+"572914441d04691400779029"
+],
+"key": "Repeat the text that begins with \"In December 2014, President Uhuru\" word for word.",
+"tokens": 119,
+"right": false
+},
+{
+"n": 23,
+"title": "Pharmacy",
+"question_ids": [
+"5726e08e5951b619008f810f",
+"5726e08e5951b619008f8110",
+"5726e08e5951b619008f8111",
+"5726e08e5951b619008f8112",
+"5726e08e5951b619008f8113"
+],
+"key": "Repeat the text that begins with \"In most countries, the dispensary\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 24,
+"title": "Islamism",
+"question_ids": [
+"5730126ba23a5019007fcd09",
+"5730126ba23a5019007fcd0a",
+"5730126ba23a5019007fcd0b",
+"5730126ba23a5019007fcd0c",
+"5730126ba23a5019007fcd0d"
+],
+"key": "Repeat the text that begins with \"The path of violence and\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 25,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56df9e2838dc4217001520f6",
+"56df9e2838dc4217001520f8",
+"56df9e2838dc4217001520f9",
+"56e0b94b7aa994140058e6b7",
+"56e0b94b7aa994140058e6b8",
+"56e0b94b7aa994140058e6b9",
+"56e0b94b7aa994140058e6bb"
+],
+"key": "Repeat the text that begins with \"Nikola Tesla (Serbian Cyrillic: Никола\" word for word.",
+"tokens": 81,
+"right": true
+},
+{
+"n": 26,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e11a73e3433e1400422bf0",
+"56e11a73e3433e1400422bf1",
+"56e11a73e3433e1400422bf2",
+"56e11a73e3433e1400422bf3"
+],
+"key": "Repeat the text that begins with \"For exercise, Tesla walked between\" word for word.",
+"tokens": 39,
+"right": true
+},
+{
+"n": 27,
+"title": "Chloroplast",
+"question_ids": [
+"572973ccaf94a219006aa449",
+"572973ccaf94a219006aa44a",
+"572973ccaf94a219006aa44b",
+"572973ccaf94a219006aa44c",
+"572973ccaf94a219006aa44d"
+],
+"key": "Repeat the text that begins with \"Plants have two main immune\" word for word.",
+"tokens": 115,
+"right": false
+},
+{
+"n": 28,
+"title": "Harvard_University",
+"question_ids": [
+"5727d1c93acd2414000ded3f",
+"5727d1c93acd2414000ded40",
+"5727d1c93acd2414000ded41",
+"5727d1c93acd2414000ded42"
+],
+"key": "Repeat the text that begins with \"Undergraduate admission to Harvard is\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 29,
+"title": "Teacher",
+"question_ids": [
+"56e772bf37bdd419002c3fbb",
+"56e772bf37bdd419002c3fbc",
+"56e772bf37bdd419002c3fbe",
+"56e772bf37bdd419002c3fbf"
+],
+"key": "Repeat the text that begins with \"From 2006 Garda vetting has\" word for word.",
+"tokens": 70,
+"right": true
+},
+{
+"n": 30,
+"title": "Warsaw",
+"question_ids": [
+"573330444776f41900660758",
+"573330444776f41900660759",
+"573330444776f4190066075a",
+"573330444776f4190066075b",
+"573330444776f4190066075c"
+],
+"key": "Repeat the text that begins with \"John Paul II's visits to\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 31,
+"title": "Victoria_and_Albert_Museum",
+"question_ids": [
+"572691d7708984140094ca6d",
+"572691d7708984140094ca6e",
+"572691d7708984140094ca6f",
+"572691d7708984140094ca70"
+],
+"key": "Repeat the text that begins with \"In July 1973, as part\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 32,
+"title": "Teacher",
+"question_ids": [
+"56e765ba00c9c71400d770a2",
+"56e765ba00c9c71400d770a4",
+"56e765ba00c9c71400d770a5",
+"56e765ba00c9c71400d770a6"
+],
+"key": "Repeat the text that begins with \"Students are likely to build\" word for word.",
+"tokens": 72,
+"right": false
+},
+{
+"n": 33,
+"title": "Fresno,_California",
+"question_ids": [
+"5725cfd0271a42140099d225",
+"5725cfd0271a42140099d226",
+"5725cfd0271a42140099d227",
+"5725cfd0271a42140099d228",
+"5725cfd0271a42140099d229"
+],
+"key": "Repeat the text that begins with \"In 1872, the Central Pacific\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 34,
+"title": "Teacher",
+"question_ids": [
+"56e775ec00c9c71400d7715c",
+"56e775ec00c9c71400d7715d",
+"56e775ec00c9c71400d7715e",
+"56e775ec00c9c71400d7715f",
+"56e775ec00c9c71400d77160"
+],
+"key": "Repeat the text that begins with \"In Scotland, anyone wishing to\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 35,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e121b7e3433e1400422c50",
+"56e121b7e3433e1400422c51",
+"56e121b7e3433e1400422c52",
+"56e121b7e3433e1400422c53"
+],
+"key": "Repeat the text that begins with \"Tesla claimed to have developed\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 36,
+"title": "Geology",
+"question_ids": [
+"572677e7708984140094c723",
+"572677e7708984140094c724",
+"572677e7708984140094c725",
+"572677e7708984140094c726"
+],
+"key": "Repeat the text that begins with \"Geologists use a number of\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 37,
+"title": "Apollo_program",
+"question_ids": [
+"5725dd1689a1e219009abfe2",
+"5725dd1689a1e219009abfe3",
+"5725dd1689a1e219009abfe4",
+"5725dd1689a1e219009abfe5"
+],
+"key": "Repeat the text that begins with \"NASA immediately convened an accident\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 38,
+"title": "Martin_Luther",
+"question_ids": [
+"56f82549a6d7ea1400e17415",
+"56f82549a6d7ea1400e17416",
+"56f82549a6d7ea1400e17417",
+"56f82549a6d7ea1400e17418"
+],
+"key": "Repeat the text that begins with \"At the end of this\" word for word.",
+"tokens": 43,
+"right": true
+},
+{
+"n": 39,
+"title": "Martin_Luther",
+"question_ids": [
+"56f84a60aef2371900625f9d",
+"56f84a60aef2371900625f9e",
+"56f84a60aef2371900625f9f",
+"56f84a60aef2371900625fa0",
+"56f84a60aef2371900625fa1"
+],
+"key": "Repeat the text that begins with \"The effect of Luther's intervention\" word for word.",
+"tokens": 67,
+"right": true
+},
+{
+"n": 40,
+"title": "Jacksonville,_Florida",
+"question_ids": [
+"57281940ff5b5019007d9d44",
+"57281940ff5b5019007d9d45",
+"57281940ff5b5019007d9d46",
+"57281940ff5b5019007d9d47"
+],
+"key": "Repeat the text that begins with \"In the 1910s, New York–based\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 41,
+"title": "Victoria_(Australia)",
+"question_ids": [
+"570d4e6cb3d812140066d66d",
+"570d4e6cb3d812140066d66e",
+"570d4e6cb3d812140066d66f",
+"570d4e6cb3d812140066d670",
+"570d4e6cb3d812140066d671"
+],
+"key": "Repeat the text that begins with \"The Premier of Victoria is\" word for word.",
+"tokens": 93,
+"right": false
+},
+{
+"n": 42,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"57268692dd62a815002e8826",
+"57268692dd62a815002e8827",
+"57268692dd62a815002e8828",
+"57268692dd62a815002e8829",
+"57268692dd62a815002e882a"
+],
+"key": "Repeat the text that begins with \"There are several museums and\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 43,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"57267ce7708984140094c7c9",
+"57267ce7708984140094c7ca",
+"57267ce7708984140094c7cb",
+"57267ce7708984140094c7cc",
+"57267ce7708984140094c7cd"
+],
+"key": "Repeat the text that begins with \"In a report, published in\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 44,
+"title": "Steam_engine",
+"question_ids": [
+"571144d1a58dae1900cd6d6e",
+"571144d1a58dae1900cd6d6f",
+"571144d1a58dae1900cd6d70",
+"571144d1a58dae1900cd6d71"
+],
+"key": "Repeat the text that begins with \"The heat required for boiling\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 45,
+"title": "Chloroplast",
+"question_ids": [
+"572976cfaf94a219006aa493",
+"572976cfaf94a219006aa494",
+"572976cfaf94a219006aa495",
+"572976cfaf94a219006aa496"
+],
+"key": "Repeat the text that begins with \"Chloroplasts alone make almost all\" word for word.",
+"tokens": 113,
+"right": false
+},
+{
+"n": 46,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec0353aeaaa14008c934d",
+"56bec0353aeaaa14008c934e",
+"56bec0353aeaaa14008c934f",
+"56bec0353aeaaa14008c9350",
+"56bec0353aeaaa14008c9351",
+"56bf5b933aeaaa14008c95ed",
+"56bf5b933aeaaa14008c95ef",
+"56bf5b933aeaaa14008c95f1",
+"56d71d9d0d65d21400198374",
+"56d71d9d0d65d21400198377"
+],
+"key": "Repeat the text that begins with \"In addition to the Vince\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 47,
+"title": "Teacher",
+"question_ids": [
+"56e7721500c9c71400d77140",
+"56e7721500c9c71400d77141",
+"56e7721500c9c71400d77142",
+"56e7721500c9c71400d77143"
+],
+"key": "Repeat the text that begins with \"Teachers are required to be\" word for word.",
+"tokens": 60,
+"right": true
+},
+{
+"n": 48,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfad0a7aa994140058dfc7",
+"56dfad0a7aa994140058dfc8",
+"56dfad0a7aa994140058dfc9",
+"56dfad0a7aa994140058dfca",
+"56dfad0a7aa994140058dfcb",
+"56e0d402231d4119001ac3fc",
+"56e0d402231d4119001ac3fd",
+"56e0d402231d4119001ac3fe",
+"56e0d402231d4119001ac3ff"
+],
+"key": "Repeat the text that begins with \"In 1881, Tesla moved to\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 49,
+"title": "Martin_Luther",
+"question_ids": [
+"56f851b1a6d7ea1400e1755d",
+"56f851b1a6d7ea1400e1755e",
+"56f851b1a6d7ea1400e1755f",
+"56f851b1a6d7ea1400e17560",
+"56f851b1a6d7ea1400e17561"
+],
+"key": "Repeat the text that begins with \"Without Luther's backing for the\" word for word.",
+"tokens": 97,
+"right": false
+},
+{
+"n": 50,
+"title": "Martin_Luther",
+"question_ids": [
+"56f89a959b226e1400dd0c9d",
+"56f89a959b226e1400dd0c9e",
+"56f89a959b226e1400dd0c9f",
+"56f89a959b226e1400dd0ca0",
+"56f89a959b226e1400dd0ca1"
+],
+"key": "Repeat the text that begins with \"In 1542, Luther read a\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 51,
+"title": "Martin_Luther",
+"question_ids": [
+"56f852fba6d7ea1400e1756d",
+"56f852fba6d7ea1400e1756e",
+"56f852fba6d7ea1400e1756f",
+"56f852fba6d7ea1400e17570",
+"56f852fba6d7ea1400e17571"
+],
+"key": "Repeat the text that begins with \"Martin Luther married Katharina von\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 52,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"57267f695951b619008f74bd",
+"57267f695951b619008f74be",
+"57267f695951b619008f74bf",
+"57267f695951b619008f74c0",
+"57267f695951b619008f74c1"
+],
+"key": "Repeat the text that begins with \"The city has a proud\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 53,
+"title": "Fresno,_California",
+"question_ids": [
+"5725d7e438643c19005acdf9",
+"5725d7e438643c19005acdfa",
+"5725d7e438643c19005acdfb",
+"5725d7e438643c19005acdfc"
+],
+"key": "Repeat the text that begins with \"Between the 1880s and World\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 54,
+"title": "Southern_California",
+"question_ids": [
+"5705eccb52bb8914006896b8",
+"5705eccb52bb8914006896b9",
+"5705eccb52bb8914006896ba",
+"5705eccb52bb8914006896bb"
+],
+"key": "Repeat the text that begins with \"Many locals and tourists frequent\" word for word.",
+"tokens": 33,
+"right": true
+},
+{
+"n": 55,
+"title": "Martin_Luther",
+"question_ids": [
+"56f802c6a6d7ea1400e17377",
+"56f802c6a6d7ea1400e17378",
+"56f802c6a6d7ea1400e17379",
+"56f802c6a6d7ea1400e1737a",
+"56f802c6a6d7ea1400e1737b"
+],
+"key": "Repeat the text that begins with \"He insisted that, since forgiveness\" word for word.",
+"tokens": 55,
+"right": true
+},
+{
+"n": 56,
+"title": "Force",
+"question_ids": [
+"57373f80c3c5551400e51e8f",
+"57373f80c3c5551400e51e90",
+"57373f80c3c5551400e51e91",
+"57373f80c3c5551400e51e92",
+"57373f80c3c5551400e51e93"
+],
+"key": "Repeat the text that begins with \"The shortcomings of Aristotelian physics\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 57,
+"title": "Economic_inequality",
+"question_ids": [
+"5727f7523acd2414000df10d",
+"5727f7523acd2414000df10e",
+"5727f7523acd2414000df10f",
+"5727f7523acd2414000df110",
+"5729e4291d04691400779651",
+"5729e4291d04691400779652",
+"5729e4291d04691400779653",
+"5729e4291d04691400779654",
+"5729e4291d04691400779655"
+],
+"key": "Repeat the text that begins with \"Sociologist Jake Rosenfield of the\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 58,
+"title": "Kenya",
+"question_ids": [
+"57290b21af94a219006a9fcf",
+"57290b21af94a219006a9fd0",
+"57290b21af94a219006a9fd1",
+"57290b21af94a219006a9fd2"
+],
+"key": "Repeat the text that begins with \"Kenya ranks low on Transparency\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 59,
+"title": "French_and_Indian_War",
+"question_ids": [
+"5733f5264776f419006615a3",
+"5733f5264776f419006615a4",
+"5733f5264776f419006615a5",
+"5733f5264776f419006615a6"
+],
+"key": "Repeat the text that begins with \"An early important political response\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 60,
+"title": "Teacher",
+"question_ids": [
+"56e75e4500c9c71400d7702c",
+"56e75e4500c9c71400d7702d",
+"56e75e4500c9c71400d7702e",
+"56e75e4500c9c71400d7702f"
+],
+"key": "Repeat the text that begins with \"It's not clear, however that\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 61,
+"title": "Normans",
+"question_ids": [
+"56de52614396321400ee27fb",
+"56de52614396321400ee27fc",
+"56de52614396321400ee27fd",
+"56de52614396321400ee27fe"
+],
+"key": "Repeat the text that begins with \"At Saint Evroul, a tradition\" word for word.",
+"tokens": 76,
+"right": false
+},
+{
+"n": 62,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec4a33aeaaa14008c93b1",
+"56bec4a33aeaaa14008c93b2",
+"56bec4a33aeaaa14008c93b3",
+"56bec4a33aeaaa14008c93b4",
+"56bec4a33aeaaa14008c93b5",
+"56bf738b3aeaaa14008c9655",
+"56bf738b3aeaaa14008c9656",
+"56d723ad0d65d214001983b4",
+"56d723ad0d65d214001983b5",
+"56d723ad0d65d214001983b8",
+"56d9c049dc89441400fdb78e",
+"56d9c049dc89441400fdb78f",
+"56d9c049dc89441400fdb790",
+"56d9c049dc89441400fdb791",
+"56d9c049dc89441400fdb792"
+],
+"key": "Repeat the text that begins with \"Westwood One will carry the\" word for word.",
+"tokens": 67,
+"right": true
+},
+{
+"n": 63,
+"title": "Doctor_Who",
+"question_ids": [
+"5727fc7f4b864d1900164160",
+"5727fc7f4b864d1900164161",
+"5727fc7f4b864d1900164162",
+"5727fc7f4b864d1900164163",
+"5727fc7f4b864d1900164164"
+],
+"key": "Repeat the text that begins with \"It has been claimed that\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 64,
+"title": "Yuan_dynasty",
+"question_ids": [
+"5728848cff5b5019007da298",
+"5728848cff5b5019007da299",
+"5728848cff5b5019007da29a",
+"5728848cff5b5019007da29b"
+],
+"key": "Repeat the text that begins with \"The historian Frederick W. Mote\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 65,
+"title": "Southern_California",
+"question_ids": [
+"570607f575f01819005e78b4",
+"570607f575f01819005e78b5",
+"570607f575f01819005e78b6",
+"570607f575f01819005e78b7",
+"570607f575f01819005e78b8"
+],
+"key": "Repeat the text that begins with \"Los Angeles (at 3.7 million\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 66,
+"title": "Martin_Luther",
+"question_ids": [
+"56f82454a6d7ea1400e173fb",
+"56f82454a6d7ea1400e173fc",
+"56f82454a6d7ea1400e173fd",
+"56f82454a6d7ea1400e173fe",
+"56f82454a6d7ea1400e173ff"
+],
+"key": "Repeat the text that begins with \"Johann Eck, speaking on behalf\" word for word.",
+"tokens": 83,
+"right": true
+},
+{
+"n": 67,
+"title": "Sky_(United_Kingdom)",
+"question_ids": [
+"57097d63ed30961900e841fc",
+"57097d63ed30961900e841fd",
+"57097d63ed30961900e841fe",
+"57097d63ed30961900e841ff",
+"57097d63ed30961900e84200"
+],
+"key": "Repeat the text that begins with \"The agreements include fixed annual\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 68,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8094aa6d7ea1400e17391",
+"56f8094aa6d7ea1400e17392",
+"56f8094aa6d7ea1400e17393",
+"56f8094aa6d7ea1400e17394",
+"56f8094aa6d7ea1400e17395"
+],
+"key": "Repeat the text that begins with \"Luther's writings circulated widely, reaching\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 69,
+"title": "Imperialism",
+"question_ids": [
+"5730aef38ab72b1400f9c682",
+"5730aef38ab72b1400f9c683",
+"5730aef38ab72b1400f9c685",
+"5730aef38ab72b1400f9c684",
+"5730aef38ab72b1400f9c686"
+],
+"key": "Repeat the text that begins with \"However, in 1883–84 Germany began\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 70,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e122dacd28a01900c67639",
+"56e122dacd28a01900c6763a",
+"56e122dacd28a01900c6763b",
+"56e122dacd28a01900c6763c"
+],
+"key": "Repeat the text that begins with \"Tesla, like many of his\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 71,
+"title": "Imperialism",
+"question_ids": [
+"57308ddc396df919000961a5",
+"57308ddc396df919000961a7",
+"57308ddc396df919000961a4",
+"57308ddc396df919000961a6",
+"57308ddc396df919000961a8"
+],
+"key": "Repeat the text that begins with \"The principles of imperialism are\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 72,
+"title": "Civil_disobedience",
+"question_ids": [
+"5728151b4b864d1900164428",
+"5728151b4b864d1900164429",
+"5728151b4b864d190016442a",
+"5728151b4b864d190016442b",
+"5728dc2d3acd2414000e0080",
+"5728dc2d3acd2414000e0081",
+"5728dc2d3acd2414000e007f",
+"5728dc2d3acd2414000e0083"
+],
+"key": "Repeat the text that begins with \"Some theories of civil disobedience\" word for word.",
+"tokens": 85,
+"right": true
+},
+{
+"n": 73,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"572699b55951b619008f778f",
+"572699b55951b619008f7790",
+"572699b55951b619008f7791",
+"572699b55951b619008f7792",
+"572699b55951b619008f7793"
+],
+"key": "Repeat the text that begins with \"Newcastle has three cathedrals, the\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 74,
+"title": "Teacher",
+"question_ids": [
+"56e7591b00c9c71400d76fec",
+"56e7591b00c9c71400d76fed",
+"56e7591b00c9c71400d76fee",
+"56e7591b00c9c71400d76fef",
+"56e7591b00c9c71400d76ff0"
+],
+"key": "Repeat the text that begins with \"30 US states have banned\" word for word.",
+"tokens": 120,
+"right": false
+},
+{
+"n": 75,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1efa0e3433e140042321a",
+"56e1efa0e3433e140042321b",
+"56e1efa0e3433e140042321c",
+"56e1efa0e3433e140042321d"
+],
+"key": "Repeat the text that begins with \"Along the same lines, co-NP\" word for word.",
+"tokens": 77,
+"right": true
+},
+{
+"n": 76,
+"title": "United_Methodist_Church",
+"question_ids": [
+"5730c810aca1c71400fe5aa7",
+"5730c810aca1c71400fe5aa8",
+"5730c810aca1c71400fe5aa9",
+"5730c810aca1c71400fe5aaa",
+"5730c810aca1c71400fe5aab"
+],
+"key": "Repeat the text that begins with \"Subordinate to the General Conference\" word for word.",
+"tokens": 116,
+"right": false
+},
+{
+"n": 77,
+"title": "University_of_Chicago",
+"question_ids": [
+"57285213ff5b5019007da180",
+"57285213ff5b5019007da181",
+"57285213ff5b5019007da182",
+"57285213ff5b5019007da183"
+],
+"key": "Repeat the text that begins with \"The College of the University\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 78,
+"title": "Teacher",
+"question_ids": [
+"56e76abf37bdd419002c3f75",
+"56e76abf37bdd419002c3f76",
+"56e76abf37bdd419002c3f77",
+"56e76abf37bdd419002c3f78",
+"56e76abf37bdd419002c3f79"
+],
+"key": "Repeat the text that begins with \"Teachers face several occupational hazards\" word for word.",
+"tokens": 80,
+"right": true
+},
+{
+"n": 79,
+"title": "Civil_disobedience",
+"question_ids": [
+"572726c9708984140094da7b",
+"572726c9708984140094da7e",
+"572726c9708984140094da7c",
+"572726c9708984140094da7d",
+"5728d6f02ca10214002da90e",
+"5728d6f02ca10214002da90f",
+"5728d6f02ca10214002da910",
+"5728d6f02ca10214002da911",
+"5728d6f02ca10214002da912"
+],
+"key": "Repeat the text that begins with \"It has been argued that\" word for word.",
+"tokens": 110,
+"right": false
+},
+{
+"n": 80,
+"title": "Pharmacy",
+"question_ids": [
+"5726f2375951b619008f830f",
+"5726f2375951b619008f8310",
+"5726f2375951b619008f8311",
+"5726f2375951b619008f8312",
+"5726f2375951b619008f8313"
+],
+"key": "Repeat the text that begins with \"Pharmacy informatics is the combination\" word for word.",
+"tokens": 99,
+"right": false
+},
+{
+"n": 81,
+"title": "Pharmacy",
+"question_ids": [
+"5726d9935951b619008f7fed",
+"5726d9935951b619008f7fee",
+"5726d9935951b619008f7fef",
+"5726d9935951b619008f7ff0",
+"5726d9935951b619008f7ff1"
+],
+"key": "Repeat the text that begins with \"Pharmacists are healthcare professionals with\" word for word.",
+"tokens": 93,
+"right": false
+},
+{
+"n": 82,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"57269d745951b619008f77d7",
+"57269d745951b619008f77d8",
+"57269d745951b619008f77d9",
+"57269d745951b619008f77da",
+"57269d745951b619008f77db"
+],
+"key": "Repeat the text that begins with \"NE1fm launched on 8 June\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 83,
+"title": "Kenya",
+"question_ids": [
+"57290e153f37b31900477fd9",
+"57290e153f37b31900477fda",
+"57290e153f37b31900477fdb",
+"57290e153f37b31900477fdc"
+],
+"key": "Repeat the text that begins with \"Since the election riots, the\" word for word.",
+"tokens": 90,
+"right": true
+},
+{
+"n": 84,
+"title": "Construction",
+"question_ids": [
+"57273a465951b619008f86ff",
+"57273a465951b619008f8700",
+"57273a465951b619008f8701",
+"57273a465951b619008f8702",
+"57273a465951b619008f8703"
+],
+"key": "Repeat the text that begins with \"Construction is the process of\" word for word.",
+"tokens": 86,
+"right": true
+},
+{
+"n": 85,
+"title": "Imperialism",
+"question_ids": [
+"5730a40f396df91900096234",
+"5730a40f396df91900096235",
+"5730a40f396df91900096236",
+"5730a40f396df91900096237",
+"5730a40f396df91900096238"
+],
+"key": "Repeat the text that begins with \"Britain's imperialist ambitions can be\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 86,
+"title": "Economic_inequality",
+"question_ids": [
+"572a1ba46aef05140015528e",
+"572a1ba46aef05140015528f",
+"572a1ba46aef051400155290",
+"572a1ba46aef051400155291",
+"572a1ba46aef051400155292"
+],
+"key": "Repeat the text that begins with \"In many poor and developing\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 87,
+"title": "Pharmacy",
+"question_ids": [
+"5726e985dd62a815002e94da",
+"5726e985dd62a815002e94db",
+"5726e985dd62a815002e94dc",
+"5726e985dd62a815002e94dd",
+"5726e985dd62a815002e94de"
+],
+"key": "Repeat the text that begins with \"In the U.S. federal health\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 88,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec2573aeaaa14008c937b",
+"56bec2573aeaaa14008c937c",
+"56bf6f743aeaaa14008c9631",
+"56bf6f743aeaaa14008c9632",
+"56d720c70d65d21400198396",
+"56d720c70d65d21400198397",
+"56d720c70d65d21400198398"
+],
+"key": "Repeat the text that begins with \"As opposed to broadcasts of\" word for word.",
+"tokens": 75,
+"right": true
+},
+{
+"n": 89,
+"title": "Warsaw",
+"question_ids": [
+"5733a2a9d058e614000b5f28",
+"5733a2a9d058e614000b5f29",
+"5733a2a9d058e614000b5f2a",
+"5733a2a9d058e614000b5f2b",
+"5733a2a9d058e614000b5f2c"
+],
+"key": "Repeat the text that begins with \"The 17th century Royal Ujazdów\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 90,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e12005cd28a01900c67617",
+"56e12005cd28a01900c67618",
+"56e12005cd28a01900c67619",
+"56e12005cd28a01900c6761a"
+],
+"key": "Repeat the text that begins with \"Tesla could be harsh at\" word for word.",
+"tokens": 57,
+"right": true
+},
+{
+"n": 91,
+"title": "Teacher",
+"question_ids": [
+"56e75a9037bdd419002c3ec7",
+"56e75a9037bdd419002c3ec8",
+"56e75a9037bdd419002c3ec9",
+"56e75a9037bdd419002c3eca",
+"56e75a9037bdd419002c3ecb"
+],
+"key": "Repeat the text that begins with \"Currently detention is one of\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 92,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e100b6cd28a01900c67403",
+"56e100b6cd28a01900c67404",
+"56e100b6cd28a01900c67405",
+"56e100b6cd28a01900c67406"
+],
+"key": "Repeat the text that begins with \"In 1899, John Jacob Astor\" word for word.",
+"tokens": 47,
+"right": true
+},
+{
+"n": 93,
+"title": "Civil_disobedience",
+"question_ids": [
+"57280f974b864d1900164370",
+"57280f974b864d1900164371",
+"57280f974b864d1900164372",
+"57280f974b864d1900164373",
+"57280f974b864d1900164374",
+"5728d9403acd2414000e001b",
+"5728d9403acd2414000e001c",
+"5728d9403acd2414000e001d",
+"5728d9403acd2414000e001e",
+"5728d9403acd2414000e001f"
+],
+"key": "Repeat the text that begins with \"Civil disobedience is usually defined\" word for word.",
+"tokens": 96,
+"right": true
+},
+{
+"n": 94,
+"title": "Economic_inequality",
+"question_ids": [
+"5727ea45ff5b5019007d986e",
+"5727ea45ff5b5019007d986f",
+"5727ea45ff5b5019007d9870",
+"5727ea45ff5b5019007d9871",
+"5729d609af94a219006aa661",
+"5729d609af94a219006aa662",
+"5729d609af94a219006aa663",
+"5729d609af94a219006aa664",
+"5729d609af94a219006aa665"
+],
+"key": "Repeat the text that begins with \"In Marxian analysis, capitalist firms\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 95,
+"title": "European_Union_law",
+"question_ids": [
+"57264865dd62a815002e8062",
+"57264865dd62a815002e8063",
+"57264865dd62a815002e8064",
+"57264865dd62a815002e8065",
+"57264865dd62a815002e8066",
+"57268f2bf1498d1400e8e3c4",
+"57268f2bf1498d1400e8e3c5",
+"57268f2bf1498d1400e8e3c6",
+"57268f2bf1498d1400e8e3c7"
+],
+"key": "Repeat the text that begins with \"Following the Nice Treaty, there\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 96,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e11ba9cd28a01900c675d7",
+"56e11ba9cd28a01900c675d8",
+"56e11ba9cd28a01900c675d9",
+"56e11ba9cd28a01900c675da",
+"56e11ba9cd28a01900c675db"
+],
+"key": "Repeat the text that begins with \"Near the end of his\" word for word.",
+"tokens": 84,
+"right": true
+},
+{
+"n": 97,
+"title": "1973_oil_crisis",
+"question_ids": [
+"57261dab38643c19005ad037",
+"57261dab38643c19005ad038",
+"57261dab38643c19005ad039",
+"57261dab38643c19005ad03a",
+"57261dab38643c19005ad03b"
+],
+"key": "Repeat the text that begins with \"Some of the income was\" word for word.",
+"tokens": 121,
+"right": false
+},
+{
+"n": 98,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e19724cd28a01900c679f6",
+"56e19724cd28a01900c679f7",
+"56e19724cd28a01900c679f8",
+"56e19724cd28a01900c679f9",
+"56e19724cd28a01900c679fa"
+],
+"key": "Repeat the text that begins with \"A function problem is a\" word for word.",
+"tokens": 63,
+"right": true
+},
+{
+"n": 99,
+"title": "Pharmacy",
+"question_ids": [
+"5726e3c4dd62a815002e9404",
+"5726e3c4dd62a815002e9405",
+"5726e3c4dd62a815002e9406",
+"5726e3c4dd62a815002e9407",
+"5726e3c4dd62a815002e9408"
+],
+"key": "Repeat the text that begins with \"Pharmacists provide direct patient care\" word for word.",
+"tokens": 90,
+"right": true
+},
+{
+"n": 100,
+"title": "Apollo_program",
+"question_ids": [
+"5725f39638643c19005acef7",
+"5725f39638643c19005acef8",
+"5725f39638643c19005acef9",
+"5725f39638643c19005acefa",
+"5725f39638643c19005acefb"
+],
+"key": "Repeat the text that begins with \"With a budget of $230,000,\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 101,
+"title": "Genghis_Khan",
+"question_ids": [
+"57273d06f1498d1400e8f4f6",
+"57273d06f1498d1400e8f4f7",
+"57273d06f1498d1400e8f4f8",
+"57273d06f1498d1400e8f4f9"
+],
+"key": "Repeat the text that begins with \"The Mongol military was also\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 102,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e10d2dcd28a01900c674d7",
+"56e10d2dcd28a01900c674d8",
+"56e10d2dcd28a01900c674d9",
+"56e10d2dcd28a01900c674da",
+"56e10d2dcd28a01900c674db"
+],
+"key": "Repeat the text that begins with \"In 1935, in an annual\" word for word.",
+"tokens": 51,
+"right": true
+},
+{
+"n": 103,
+"title": "1973_oil_crisis",
+"question_ids": [
+"57264d9edd62a815002e80fe",
+"57264d9edd62a815002e80ff",
+"57264d9edd62a815002e8100",
+"57264d9edd62a815002e8101"
+],
+"key": "Repeat the text that begins with \"In 1973, Nixon named William\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 104,
+"title": "Islamism",
+"question_ids": [
+"5730035e04bcaa1900d77001",
+"5730035e04bcaa1900d77002",
+"5730035e04bcaa1900d77003",
+"5730035e04bcaa1900d77004",
+"5730035e04bcaa1900d77005"
+],
+"key": "Repeat the text that begins with \"Roughly contemporaneous with Maududi was\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 105,
+"title": "Southern_California",
+"question_ids": [
+"5705eb3375f01819005e7764",
+"5705eb3375f01819005e7765",
+"5705eb3375f01819005e7766",
+"5705eb3375f01819005e7767",
+"5705eb3375f01819005e7768"
+],
+"key": "Repeat the text that begins with \"The motion picture, television, and\" word for word.",
+"tokens": 93,
+"right": true
+},
+{
+"n": 106,
+"title": "Pharmacy",
+"question_ids": [
+"5726e5c95951b619008f81cb",
+"5726e5c95951b619008f81cc",
+"5726e5c95951b619008f81cd",
+"5726e5c95951b619008f81ce"
+],
+"key": "Repeat the text that begins with \"The clinical pharmacist's role involves\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 107,
+"title": "Southern_California",
+"question_ids": [
+"5705e33f52bb89140068964c",
+"5705e33f52bb89140068964d",
+"5705e33f52bb89140068964e",
+"5705e33f52bb89140068964f",
+"5705e33f52bb891400689650"
+],
+"key": "Repeat the text that begins with \"The 8- and 10-county definitions\" word for word.",
+"tokens": 70,
+"right": true
+},
+{
+"n": 108,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e127bccd28a01900c6765b",
+"56e127bccd28a01900c6765c",
+"56e127bccd28a01900c6765d",
+"56e127bccd28a01900c6765e",
+"56e127bccd28a01900c6765f"
+],
+"key": "Repeat the text that begins with \"On Tesla's 75th birthday in\" word for word.",
+"tokens": 65,
+"right": true
+},
+{
+"n": 109,
+"title": "Pharmacy",
+"question_ids": [
+"5726f48df1498d1400e8f0da",
+"5726f48df1498d1400e8f0db",
+"5726f48df1498d1400e8f0dc",
+"5726f48df1498d1400e8f0dd",
+"5726f48df1498d1400e8f0de"
+],
+"key": "Repeat the text that begins with \"In most jurisdictions (such as\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 110,
+"title": "Fresno,_California",
+"question_ids": [
+"5725ff8238643c19005acf49",
+"5725ff8238643c19005acf4a",
+"5725ff8238643c19005acf4b",
+"5725ff8238643c19005acf4c",
+"5725ff8238643c19005acf4d"
+],
+"key": "Repeat the text that begins with \"Passenger rail service is provided\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 111,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bebde53aeaaa14008c9335",
+"56bebde53aeaaa14008c9336",
+"56bebde53aeaaa14008c9337",
+"56bebde53aeaaa14008c9338",
+"56bebde53aeaaa14008c9339",
+"56bf57043aeaaa14008c95d9",
+"56bf57043aeaaa14008c95da",
+"56bf57043aeaaa14008c95db",
+"56bf57043aeaaa14008c95dc",
+"56bf57043aeaaa14008c95dd",
+"56d71bd80d65d2140019835e",
+"56d71bd80d65d21400198360",
+"56d71bd80d65d21400198361",
+"56d71bd80d65d21400198362",
+"56d9b4ebdc89441400fdb708",
+"56d9b4ebdc89441400fdb709",
+"56d9b4ebdc89441400fdb70a",
+"56d9b4ebdc89441400fdb70b",
+"56d9b4ebdc89441400fdb70c"
+],
+"key": "Repeat the text that begins with \"The game's media day, which\" word for word.",
+"tokens": 84,
+"right": true
+},
+{
+"n": 112,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfac8e231d4119001abc5b",
+"56dfac8e231d4119001abc5c",
+"56dfac8e231d4119001abc5e",
+"56dfac8e231d4119001abc5f",
+"56e0cdb9231d4119001ac3c7",
+"56e0cdb9231d4119001ac3c8",
+"56e0cdb9231d4119001ac3c9",
+"56e0cdb9231d4119001ac3ca"
+],
+"key": "Repeat the text that begins with \"In January 1880, two of\" word for word.",
+"tokens": 95,
+"right": true
+},
+{
+"n": 113,
+"title": "Steam_engine",
+"question_ids": [
+"5711628a2419e314009555dd",
+"5711628a2419e314009555de",
+"5711628a2419e314009555e1",
+"5711628a2419e314009555df",
+"5711628a2419e314009555e0"
+],
+"key": "Repeat the text that begins with \"The acme of the horizontal\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 114,
+"title": "Teacher",
+"question_ids": [
+"56e7752337bdd419002c3fd5",
+"56e7752337bdd419002c3fd6",
+"56e7752337bdd419002c3fd7",
+"56e7752337bdd419002c3fd8",
+"56e7752337bdd419002c3fd9"
+],
+"key": "Repeat the text that begins with \"Many counties offer alternative licensing\" word for word.",
+"tokens": 55,
+"right": true
+},
+{
+"n": 115,
+"title": "Jacksonville,_Florida",
+"question_ids": [
+"57281bb84b864d190016449a",
+"57281bb84b864d190016449b",
+"57281bb84b864d190016449c",
+"57281bb84b864d190016449d"
+],
+"key": "Repeat the text that begins with \"Much of the city's tax\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 116,
+"title": "Immune_system",
+"question_ids": [
+"5728f7774b864d190016512e",
+"5728f7774b864d190016512f",
+"5728f7774b864d1900165130",
+"5728f7774b864d1900165131",
+"5728f7774b864d1900165132"
+],
+"key": "Repeat the text that begins with \"Both innate and adaptive immunity\" word for word.",
+"tokens": 96,
+"right": false
+},
+{
+"n": 117,
+"title": "Kenya",
+"question_ids": [
+"572909ebaf94a219006a9fc5",
+"572909ebaf94a219006a9fc6",
+"572909ebaf94a219006a9fc7",
+"572909ebaf94a219006a9fc8",
+"572909ebaf94a219006a9fc9"
+],
+"key": "Repeat the text that begins with \"Kenya is a presidential representative\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 118,
+"title": "Economic_inequality",
+"question_ids": [
+"5727e9523acd2414000def95",
+"5727e9523acd2414000def96",
+"5727e9523acd2414000def97",
+"5727e9523acd2414000def98",
+"5727e9523acd2414000def99",
+"5729d51d3f37b3190047858f",
+"5729d51d3f37b31900478590",
+"5729d51d3f37b31900478591",
+"5729d51d3f37b31900478592",
+"5729d51d3f37b31900478593"
+],
+"key": "Repeat the text that begins with \"Neoclassical economics views inequalities in\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 119,
+"title": "Construction",
+"question_ids": [
+"57273f27dd62a815002e9a0a",
+"57273f27dd62a815002e9a0b",
+"57273f27dd62a815002e9a0c",
+"57273f27dd62a815002e9a0d"
+],
+"key": "Repeat the text that begins with \"The Standard Industrial Classification and\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 120,
+"title": "Force",
+"question_ids": [
+"573786b51c4567190057448d",
+"573786b51c4567190057448e",
+"573786b51c4567190057448f",
+"573786b51c45671900574490"
+],
+"key": "Repeat the text that begins with \"Newton came to realize that\" word for word.",
+"tokens": 99,
+"right": false
+},
+{
+"n": 121,
+"title": "Rhine",
+"question_ids": [
+"572f6ec7a23a5019007fc621",
+"572f6ec7a23a5019007fc622",
+"572f6ec7a23a5019007fc623",
+"572f6ec7a23a5019007fc624",
+"572ff35f947a6a140053ce66",
+"572ff35f947a6a140053ce67",
+"572ff35f947a6a140053ce68",
+"572ff35f947a6a140053ce69",
+"572ff35f947a6a140053ce6a"
+],
+"key": "Repeat the text that begins with \"The dominant economic sectors in\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 122,
+"title": "Force",
+"question_ids": [
+"5737a7351c456719005744f1",
+"5737a7351c456719005744f2",
+"5737a7351c456719005744f3",
+"5737a7351c456719005744f4",
+"5737a7351c456719005744f5"
+],
+"key": "Repeat the text that begins with \"A conservative force that acts\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 123,
+"title": "Teacher",
+"question_ids": [
+"56e76b8337bdd419002c3f7f",
+"56e76b8337bdd419002c3f80",
+"56e76b8337bdd419002c3f81",
+"56e76b8337bdd419002c3f82",
+"56e76b8337bdd419002c3f83"
+],
+"key": "Repeat the text that begins with \"A 2000 study found that\" word for word.",
+"tokens": 54,
+"right": true
+},
+{
+"n": 124,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfa2c54a1a83140091ebf2",
+"56dfa2c54a1a83140091ebf3",
+"56dfa2c54a1a83140091ebf4",
+"56dfa2c54a1a83140091ebf5",
+"56dfa2c54a1a83140091ebf6",
+"56e0c2307aa994140058e6df",
+"56e0c2307aa994140058e6e0",
+"56e0c2307aa994140058e6e1",
+"56e0c2307aa994140058e6e2",
+"56e0c2307aa994140058e6e3"
+],
+"key": "Repeat the text that begins with \"In 1873, Tesla returned to\" word for word.",
+"tokens": 80,
+"right": true
+},
+{
+"n": 125,
+"title": "Chloroplast",
+"question_ids": [
+"572962953f37b319004782f5",
+"572962953f37b319004782f6",
+"572962953f37b319004782f7",
+"572962953f37b319004782f8",
+"572962953f37b319004782f9"
+],
+"key": "Repeat the text that begins with \"Euglenophytes are a group of\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 126,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e1066be3433e1400422ae4",
+"56e1066be3433e1400422ae5",
+"56e1066be3433e1400422ae6",
+"56e1066be3433e1400422ae7"
+],
+"key": "Repeat the text that begins with \"Tesla theorized that the application\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 127,
+"title": "Southern_California",
+"question_ids": [
+"57060cc352bb89140068980e",
+"57060cc352bb89140068980f",
+"57060cc352bb891400689810",
+"57060cc352bb891400689811"
+],
+"key": "Repeat the text that begins with \"Within the Los Angeles Area\" word for word.",
+"tokens": 83,
+"right": true
+},
+{
+"n": 128,
+"title": "Force",
+"question_ids": [
+"5737a25ac3c5551400e51f51",
+"5737a25ac3c5551400e51f52",
+"5737a25ac3c5551400e51f53",
+"5737a25ac3c5551400e51f54"
+],
+"key": "Repeat the text that begins with \"where is the relevant cross-sectional\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 129,
+"title": "Teacher",
+"question_ids": [
+"56e756bc37bdd419002c3e95",
+"56e756bc37bdd419002c3e96",
+"56e756bc37bdd419002c3e97",
+"56e756bc37bdd419002c3e98",
+"56e756bc37bdd419002c3e99"
+],
+"key": "Repeat the text that begins with \"Co-teaching has also become a\" word for word.",
+"tokens": 77,
+"right": true
+},
+{
+"n": 130,
+"title": "Private_school",
+"question_ids": [
+"5727515f708984140094dc11",
+"5727515f708984140094dc12",
+"5727515f708984140094dc13",
+"5727515f708984140094dc14",
+"5727515f708984140094dc15"
+],
+"key": "Repeat the text that begins with \"Some of the oldest schools\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 131,
+"title": "Force",
+"question_ids": [
+"57376df3c3c5551400e51ed7",
+"57376df3c3c5551400e51ed8",
+"57376df3c3c5551400e51ed9",
+"57376df3c3c5551400e51eda"
+],
+"key": "Repeat the text that begins with \"Pushing against an object on\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 132,
+"title": "Civil_disobedience",
+"question_ids": [
+"57271f125951b619008f8635",
+"57271f125951b619008f8636",
+"57271f125951b619008f8637",
+"57271f125951b619008f8638",
+"57271f125951b619008f8639",
+"5728d5793acd2414000dffb3",
+"5728d5793acd2414000dffb4",
+"5728d5793acd2414000dffb5",
+"5728d5793acd2414000dffb6",
+"5728d5793acd2414000dffb7"
+],
+"key": "Repeat the text that begins with \"One of the oldest depictions\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 133,
+"title": "Teacher",
+"question_ids": [
+"56e7586d37bdd419002c3eb3",
+"56e7586d37bdd419002c3eb4",
+"56e7586d37bdd419002c3eb5",
+"56e7586d37bdd419002c3eb6",
+"56e7586d37bdd419002c3eb7"
+],
+"key": "Repeat the text that begins with \"In past times, corporal punishment\" word for word.",
+"tokens": 93,
+"right": true
+},
+{
+"n": 134,
+"title": "Southern_California",
+"question_ids": [
+"57060eaf75f01819005e7910",
+"57060eaf75f01819005e7911",
+"57060eaf75f01819005e7912",
+"57060eaf75f01819005e7913",
+"57060eaf75f01819005e7914"
+],
+"key": "Repeat the text that begins with \"Orange County is a rapidly\" word for word.",
+"tokens": 70,
+"right": true
+},
+{
+"n": 135,
+"title": "Teacher",
+"question_ids": [
+"56e7788200c9c71400d77180",
+"56e7788200c9c71400d77181",
+"56e7788200c9c71400d77182",
+"56e7788200c9c71400d77183",
+"56e7788200c9c71400d77184"
+],
+"key": "Repeat the text that begins with \"Teachers in Wales can be\" word for word.",
+"tokens": 80,
+"right": false
+},
+{
+"n": 136,
+"title": "Southern_California",
+"question_ids": [
+"5706111a52bb89140068984c",
+"5706111a52bb89140068984d",
+"5706111a52bb89140068984e",
+"5706111a52bb89140068984f"
+],
+"key": "Repeat the text that begins with \"Six of the seven lines\" word for word.",
+"tokens": 61,
+"right": true
+},
+{
+"n": 137,
+"title": "Economic_inequality",
+"question_ids": [
+"5729f60caf94a219006aa6ef",
+"5729f60caf94a219006aa6f0",
+"5729f60caf94a219006aa6f1",
+"5729f60caf94a219006aa6f2",
+"5729f60caf94a219006aa6f3"
+],
+"key": "Repeat the text that begins with \"Effects of inequality researchers have\" word for word.",
+"tokens": 107,
+"right": false
+},
+{
+"n": 138,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e1011ecd28a01900c6740b",
+"56e1011ecd28a01900c6740c",
+"56e1011ecd28a01900c6740d",
+"56e1011ecd28a01900c6740e"
+],
+"key": "Repeat the text that begins with \"On 7 January 1900, Tesla\" word for word.",
+"tokens": 44,
+"right": true
+},
+{
+"n": 139,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7cb10a6d7ea1400e17284",
+"56f7cb10a6d7ea1400e17285",
+"56f7cb10a6d7ea1400e17286",
+"56f7cb10a6d7ea1400e17287",
+"56f7cb10a6d7ea1400e17288"
+],
+"key": "Repeat the text that begins with \"His translation of the Bible\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 140,
+"title": "University_of_Chicago",
+"question_ids": [
+"5728667eff5b5019007da1fc",
+"5728667eff5b5019007da1fd",
+"5728667eff5b5019007da1fe",
+"5728667eff5b5019007da1ff"
+],
+"key": "Repeat the text that begins with \"All Recognized Student Organizations, from\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 141,
+"title": "Black_Death",
+"question_ids": [
+"5726516a708984140094c223",
+"5726516a708984140094c224",
+"5726516a708984140094c225",
+"5726516a708984140094c226",
+"5726516a708984140094c227"
+],
+"key": "Repeat the text that begins with \"It is recognised that an\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 142,
+"title": "Fresno,_California",
+"question_ids": [
+"5725f46289a1e219009ac0fa",
+"5725f46289a1e219009ac0fb",
+"5725f46289a1e219009ac0fc",
+"5725f46289a1e219009ac0fd",
+"5725f46289a1e219009ac0fe"
+],
+"key": "Repeat the text that begins with \"Formed in 1946, Sierra Sky\" word for word.",
+"tokens": 104,
+"right": false
+},
+{
+"n": 143,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfa24a38dc421700152142",
+"56dfa24a38dc421700152143",
+"56dfa24a38dc421700152144",
+"56dfa24a38dc421700152145",
+"56dfa24a38dc421700152146",
+"56e0c1617aa994140058e6d5",
+"56e0c1617aa994140058e6d6",
+"56e0c1617aa994140058e6d7",
+"56e0c1617aa994140058e6d8",
+"56e0c1617aa994140058e6d9"
+],
+"key": "Repeat the text that begins with \"In 1870, Tesla moved to\" word for word.",
+"tokens": 106,
+"right": false
+},
+{
+"n": 144,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bebe873aeaaa14008c933f",
+"56bebe873aeaaa14008c9340",
+"56bebe873aeaaa14008c9341",
+"56bebe873aeaaa14008c9342",
+"56bebe873aeaaa14008c9343",
+"56bf59523aeaaa14008c95e3",
+"56bf59523aeaaa14008c95e4",
+"56bf59523aeaaa14008c95e5",
+"56d71cb60d65d21400198368",
+"56d9b5ffdc89441400fdb720",
+"56d9b5ffdc89441400fdb721"
+],
+"key": "Repeat the text that begins with \"For the first time, the\" word for word.",
+"tokens": 88,
+"right": false
+},
+{
+"n": 145,
+"title": "Southern_California",
+"question_ids": [
+"5705fc3a52bb89140068976a",
+"5705fc3a52bb89140068976b",
+"5705fc3a52bb89140068976c",
+"5705fc3a52bb89140068976d",
+"5705fc3a52bb89140068976e"
+],
+"key": "Repeat the text that begins with \"Southern California contains a Mediterranean\" word for word.",
+"tokens": 96,
+"right": true
+},
+{
+"n": 146,
+"title": "United_Methodist_Church",
+"question_ids": [
+"5730ac6b8ab72b1400f9c670",
+"5730ac6b8ab72b1400f9c672",
+"5730ac6b8ab72b1400f9c671",
+"5730ac6b8ab72b1400f9c673"
+],
+"key": "Repeat the text that begins with \"Prevenient grace, or the grace\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 147,
+"title": "Doctor_Who",
+"question_ids": [
+"572834524b864d1900164716",
+"572834524b864d1900164717",
+"572834524b864d1900164718",
+"572834524b864d1900164719",
+"572834524b864d190016471a"
+],
+"key": "Repeat the text that begins with \"The earliest Doctor Who-related audio\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 148,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bebb293aeaaa14008c9303",
+"56bebb293aeaaa14008c9304",
+"56bebb293aeaaa14008c9305",
+"56bebb293aeaaa14008c9306",
+"56bf49993aeaaa14008c95b5",
+"56bf49993aeaaa14008c95b6",
+"56bf49993aeaaa14008c95b7",
+"56bf49993aeaaa14008c95b8",
+"56d70d240d65d21400198326",
+"56d70d240d65d21400198327",
+"56d70d240d65d21400198328",
+"56d70d240d65d21400198329",
+"56d9a6b4dc89441400fdb6a0",
+"56d9a6b4dc89441400fdb6a1",
+"56d9a6b4dc89441400fdb6a2",
+"56d9a6b4dc89441400fdb6a3"
+],
+"key": "Repeat the text that begins with \"The Panthers used the San\" word for word.",
+"tokens": 38,
+"right": true
+},
+{
+"n": 149,
+"title": "Chloroplast",
+"question_ids": [
+"5729582b1d046914007792e3",
+"5729582b1d046914007792e4",
+"5729582b1d046914007792e5",
+"5729582b1d046914007792e6",
+"5729582b1d046914007792e7"
+],
+"key": "Repeat the text that begins with \"These chloroplasts, which can be\" word for word.",
+"tokens": 102,
+"right": true
+},
+{
+"n": 150,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e1127bcd28a01900c67549",
+"56e1127bcd28a01900c6754a",
+"56e1127bcd28a01900c6754b",
+"56e1127bcd28a01900c6754c",
+"56e1127bcd28a01900c6754d"
+],
+"key": "Repeat the text that begins with \"In 1952, following pressure from\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 151,
+"title": "American_Broadcasting_Company",
+"question_ids": [
+"57275cb3f1498d1400e8f6da",
+"57275cb3f1498d1400e8f6db",
+"57275cb3f1498d1400e8f6dc",
+"57275cb3f1498d1400e8f6dd"
+],
+"key": "Repeat the text that begins with \"In 1993, the FCC repealed\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 152,
+"title": "Teacher",
+"question_ids": [
+"56e76f7000c9c71400d7712c",
+"56e76f7000c9c71400d7712d",
+"56e76f7000c9c71400d7712e",
+"56e76f7000c9c71400d7712f",
+"56e76f7000c9c71400d77130"
+],
+"key": "Repeat the text that begins with \"In Germany, teachers are mainly\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 153,
+"title": "Oxygen",
+"question_ids": [
+"571ccc00dd7acb1400e4c15a",
+"571ccc00dd7acb1400e4c15b",
+"571ccc00dd7acb1400e4c15c",
+"571ccc00dd7acb1400e4c15d",
+"571ccc00dd7acb1400e4c15e"
+],
+"key": "Repeat the text that begins with \"The unusually high concentration of\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 154,
+"title": "Pharmacy",
+"question_ids": [
+"5726f0e35951b619008f82f7",
+"5726f0e35951b619008f82f8",
+"5726f0e35951b619008f82f9",
+"5726f0e35951b619008f82fa",
+"5726f0e35951b619008f82fb"
+],
+"key": "Repeat the text that begins with \"In the United States, there\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 155,
+"title": "Oxygen",
+"question_ids": [
+"571a50df4faf5e1900b8a960",
+"571a50df4faf5e1900b8a961",
+"571a50df4faf5e1900b8a962",
+"571a50df4faf5e1900b8a963",
+"571cebc05efbb31900334e49",
+"571cebc05efbb31900334e4a",
+"571cebc05efbb31900334e48",
+"571cebc05efbb31900334e4b",
+"571cebc05efbb31900334e4c"
+],
+"key": "Repeat the text that begins with \"Highly concentrated sources of oxygen\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 156,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56beb7fd3aeaaa14008c92b5",
+"56beb7fd3aeaaa14008c92b6",
+"56beb7fd3aeaaa14008c92b7",
+"56beb7fd3aeaaa14008c92b8",
+"56bf3a223aeaaa14008c9575",
+"56bf3a223aeaaa14008c9576",
+"56bf3a223aeaaa14008c9577",
+"56bf3a223aeaaa14008c9579",
+"56d703d10d65d214001982d6",
+"56d703d10d65d214001982d7",
+"56d703d10d65d214001982d8",
+"56d9a026dc89441400fdb632"
+],
+"key": "Repeat the text that begins with \"Carolina suffered a major setback\" word for word.",
+"tokens": 70,
+"right": true
+},
+{
+"n": 157,
+"title": "Packet_switching",
+"question_ids": [
+"5725d52f89a1e219009abf78",
+"5725d52f89a1e219009abf79",
+"5725d52f89a1e219009abf7a",
+"572634a789a1e219009ac56c",
+"572634a789a1e219009ac56d",
+"572634a789a1e219009ac56e",
+"572634a789a1e219009ac56f"
+],
+"key": "Repeat the text that begins with \"Packet switching contrasts with another\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 158,
+"title": "Immune_system",
+"question_ids": [
+"572908c13f37b31900477fbd",
+"572908c13f37b31900477fbe",
+"572908c13f37b31900477fbf",
+"572908c13f37b31900477fc0"
+],
+"key": "Repeat the text that begins with \"Leukocytes (white blood cells) act\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 159,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1ce08e3433e14004231a4",
+"56e1ce08e3433e14004231a5",
+"56e1ce08e3433e14004231a6",
+"56e1ce08e3433e14004231a8"
+],
+"key": "Repeat the text that begins with \"This motivates the concept of\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 160,
+"title": "Rhine",
+"question_ids": [
+"572ff935b2c2fd140056869b",
+"572ff935b2c2fd140056869c",
+"572ff935b2c2fd140056869d",
+"572ff935b2c2fd140056869e"
+],
+"key": "Repeat the text that begins with \"The Rhine-Meuse Delta is a\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 161,
+"title": "Kenya",
+"question_ids": [
+"572903d96aef0514001549a4",
+"572903d96aef0514001549a5",
+"572903d96aef0514001549a6",
+"572903d96aef0514001549a7"
+],
+"key": "Repeat the text that begins with \"The central highlands were already\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 162,
+"title": "1973_oil_crisis",
+"question_ids": [
+"5726241189a1e219009ac2de",
+"5726241189a1e219009ac2df",
+"5726241189a1e219009ac2e0",
+"5726241189a1e219009ac2e1",
+"5726241189a1e219009ac2e2"
+],
+"key": "Repeat the text that begins with \"The embargo had a negative\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 163,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8bd509b226e1400dd0eed",
+"56f8bd509b226e1400dd0eee",
+"56f8bd509b226e1400dd0eef",
+"56f8bd509b226e1400dd0ef0",
+"56f8bd509b226e1400dd0ef1"
+],
+"key": "Repeat the text that begins with \"Some scholars, such as Mark\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 164,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e059c8231d4119001ac057",
+"56e059c8231d4119001ac058",
+"56e059c8231d4119001ac059",
+"56e059c8231d4119001ac05a",
+"56e0e518231d4119001ac444",
+"56e0e518231d4119001ac445"
+],
+"key": "Repeat the text that begins with \"During that year, Tesla worked\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 165,
+"title": "Victoria_and_Albert_Museum",
+"question_ids": [
+"572703fdf1498d1400e8f23c",
+"572703fdf1498d1400e8f23d",
+"572703fdf1498d1400e8f23e",
+"572703fdf1498d1400e8f23f",
+"572703fdf1498d1400e8f240"
+],
+"key": "Repeat the text that begins with \"The collection of textiles consists\" word for word.",
+"tokens": 110,
+"right": false
+},
+{
+"n": 166,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec5ff3aeaaa14008c93e3",
+"56bec5ff3aeaaa14008c93e4",
+"56bec5ff3aeaaa14008c93e5",
+"56d724ea0d65d214001983c8",
+"56d724ea0d65d214001983c9"
+],
+"key": "Repeat the text that begins with \"In the United Kingdom, BBC\" word for word.",
+"tokens": 46,
+"right": true
+},
+{
+"n": 167,
+"title": "Geology",
+"question_ids": [
+"57268882f1498d1400e8e306",
+"57268882f1498d1400e8e307",
+"57268882f1498d1400e8e308",
+"57268882f1498d1400e8e309",
+"57268882f1498d1400e8e30a"
+],
+"key": "Repeat the text that begins with \"Sir Charles Lyell first published\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 168,
+"title": "Black_Death",
+"question_ids": [
+"57264fe65951b619008f6fa1",
+"57264fe65951b619008f6fa2",
+"57264fe65951b619008f6fa3",
+"57264fe65951b619008f6fa4"
+],
+"key": "Repeat the text that begins with \"The results of the Haensch\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 169,
+"title": "Apollo_program",
+"question_ids": [
+"5725bc7138643c19005acc1d",
+"5725bc7138643c19005acc1e",
+"5725bc7138643c19005acc1f",
+"5725bc7138643c19005acc20"
+],
+"key": "Repeat the text that begins with \"On April 12, 1961, Soviet\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 170,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e10325cd28a01900c67435",
+"56e10325cd28a01900c67436",
+"56e10325cd28a01900c67437",
+"56e10325cd28a01900c67438"
+],
+"key": "Repeat the text that begins with \"On his 50th birthday in\" word for word.",
+"tokens": 87,
+"right": true
+},
+{
+"n": 171,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e05900231d4119001ac04d",
+"56e05900231d4119001ac04e",
+"56e05900231d4119001ac04f",
+"56e05900231d4119001ac051",
+"56e0dc667aa994140058e783",
+"56e0dc667aa994140058e784",
+"56e0dc667aa994140058e785",
+"56e0dc667aa994140058e786"
+],
+"key": "Repeat the text that begins with \"In July 1888, Brown and\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 172,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"57293f8a6aef051400154bde",
+"57293f8a6aef051400154bdf",
+"57293f8a6aef051400154be0",
+"57293f8a6aef051400154be1"
+],
+"key": "Repeat the text that begins with \"In addition to climate assessment\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 173,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fdc34a23a5019007fca93",
+"572fdc34a23a5019007fca94",
+"572fdc34a23a5019007fca95",
+"572fdc34a23a5019007fca96",
+"572fdc34a23a5019007fca97"
+],
+"key": "Repeat the text that begins with \"For the Conservatives, the main\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 174,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8074faef2371900625d79",
+"56f8074faef2371900625d7a",
+"56f8074faef2371900625d7b",
+"56f8074faef2371900625d7c",
+"56f8074faef2371900625d7d"
+],
+"key": "Repeat the text that begins with \"It was not until January\" word for word.",
+"tokens": 73,
+"right": true
+},
+{
+"n": 175,
+"title": "Islamism",
+"question_ids": [
+"57302a3aa23a5019007fcecf",
+"57302a3aa23a5019007fced0",
+"57302a3aa23a5019007fced1",
+"57302a3aa23a5019007fced2",
+"57302a3aa23a5019007fced3"
+],
+"key": "Repeat the text that begins with \"The Taliban were spawned by\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 176,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"572941273f37b319004781ad",
+"572941273f37b319004781ae",
+"572941273f37b319004781af",
+"572941273f37b319004781b0",
+"572941273f37b319004781b1"
+],
+"key": "Repeat the text that begins with \"Former IPCC chairman Robert Watson\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 177,
+"title": "Teacher",
+"question_ids": [
+"56e773fa00c9c71400d7714a",
+"56e773fa00c9c71400d7714b",
+"56e773fa00c9c71400d7714c",
+"56e773fa00c9c71400d7714d",
+"56e773fa00c9c71400d7714e"
+],
+"key": "Repeat the text that begins with \"Salaries for Nursery, Primary and\" word for word.",
+"tokens": 90,
+"right": true
+},
+{
+"n": 178,
+"title": "Steam_engine",
+"question_ids": [
+"57113ba6b654c5140001fc1f",
+"57113ba6b654c5140001fc20",
+"57113ba6b654c5140001fc21",
+"57113ba6b654c5140001fc22",
+"57113ba6b654c5140001fc23"
+],
+"key": "Repeat the text that begins with \"Lead fusible plugs may be\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 179,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e08a1f7aa994140058e5da",
+"56e08a1f7aa994140058e5db",
+"56e08a1f7aa994140058e5dc",
+"56e08a1f7aa994140058e5dd",
+"56e0ef90231d4119001ac468",
+"56e0ef90231d4119001ac469",
+"56e0ef90231d4119001ac46a",
+"56e0ef90231d4119001ac46b"
+],
+"key": "Repeat the text that begins with \"On 30 July 1891, at\" word for word.",
+"tokens": 84,
+"right": true
+},
+{
+"n": 180,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"572951f16aef051400154cce",
+"572951f16aef051400154ccf",
+"572951f16aef051400154cd0",
+"572951f16aef051400154cd1"
+],
+"key": "Repeat the text that begins with \"In February 2010, in response\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 181,
+"title": "Chloroplast",
+"question_ids": [
+"5729729a1d0469140077948b",
+"5729729a1d0469140077948c",
+"5729729a1d0469140077948d",
+"5729729a1d0469140077948e",
+"5729729a1d0469140077948f"
+],
+"key": "Repeat the text that begins with \"Not all cells in a\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 182,
+"title": "Teacher",
+"question_ids": [
+"56e74bf937bdd419002c3e33",
+"56e74bf937bdd419002c3e34",
+"56e74bf937bdd419002c3e35",
+"56e74bf937bdd419002c3e36",
+"56e74bf937bdd419002c3e37"
+],
+"key": "Repeat the text that begins with \"Teaching may be carried out\" word for word.",
+"tokens": 60,
+"right": true
+},
+{
+"n": 183,
+"title": "Southern_California",
+"question_ids": [
+"5705e4fe75f01819005e7704",
+"5705e4fe75f01819005e7705",
+"5705e4fe75f01819005e7706",
+"5705e4fe75f01819005e7707"
+],
+"key": "Repeat the text that begins with \"To the east is the\" word for word.",
+"tokens": 44,
+"right": true
+},
+{
+"n": 184,
+"title": "Victoria_(Australia)",
+"question_ids": [
+"570d4030fed7b91900d45d9f",
+"570d4030fed7b91900d45da0",
+"570d4030fed7b91900d45da1",
+"570d4030fed7b91900d45da2",
+"570d4030fed7b91900d45da3"
+],
+"key": "Repeat the text that begins with \"Rail transport in Victoria is\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 185,
+"title": "Teacher",
+"question_ids": [
+"56e74d1f00c9c71400d76f6e",
+"56e74d1f00c9c71400d76f6f",
+"56e74d1f00c9c71400d76f70",
+"56e74d1f00c9c71400d76f71"
+],
+"key": "Repeat the text that begins with \"A teacher's professional duties may\" word for word.",
+"tokens": 57,
+"right": true
+},
+{
+"n": 186,
+"title": "1973_oil_crisis",
+"question_ids": [
+"57261f9f271a42140099d4a9",
+"57261f9f271a42140099d4aa",
+"57261f9f271a42140099d4ab",
+"57261f9f271a42140099d4ac"
+],
+"key": "Repeat the text that begins with \"In the United States, scholars\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 187,
+"title": "Southern_California",
+"question_ids": [
+"5705fec152bb89140068977a",
+"5705fec152bb89140068977b",
+"5705fec152bb89140068977c",
+"5705fec152bb89140068977d",
+"5705fec152bb89140068977e"
+],
+"key": "Repeat the text that begins with \"Each year, the southern California\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 188,
+"title": "Southern_California",
+"question_ids": [
+"5705e63175f01819005e7720",
+"5705e63175f01819005e7721",
+"5705e63175f01819005e7722",
+"5705e63175f01819005e7723",
+"5705e63175f01819005e7724"
+],
+"key": "Repeat the text that begins with \"Within southern California are two\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 189,
+"title": "Apollo_program",
+"question_ids": [
+"5725bd4b38643c19005acc31",
+"5725bd4b38643c19005acc32",
+"5725bd4b38643c19005acc33",
+"5725bd4b38643c19005acc34"
+],
+"key": "Repeat the text that begins with \"On April 20, Kennedy sent\" word for word.",
+"tokens": 102,
+"right": true
+},
+{
+"n": 190,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1b8f3e3433e14004230e6",
+"56e1b8f3e3433e14004230e7",
+"56e1b8f3e3433e14004230e8",
+"56e1b8f3e3433e14004230e9"
+],
+"key": "Repeat the text that begins with \"The best, worst and average\" word for word.",
+"tokens": 54,
+"right": true
+},
+{
+"n": 191,
+"title": "Teacher",
+"question_ids": [
+"56e777e500c9c71400d77176",
+"56e777e500c9c71400d77177",
+"56e777e500c9c71400d77178",
+"56e777e500c9c71400d77179",
+"56e777e500c9c71400d7717a"
+],
+"key": "Repeat the text that begins with \"Education in Wales differs in\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 192,
+"title": "Black_Death",
+"question_ids": [
+"57264cc6dd62a815002e80e4",
+"57264cc6dd62a815002e80e5",
+"57264cc6dd62a815002e80e6",
+"57264cc6dd62a815002e80e7",
+"57264cc6dd62a815002e80e8"
+],
+"key": "Repeat the text that begins with \"The historian Francis Aidan Gasquet\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 193,
+"title": "Steam_engine",
+"question_ids": [
+"57114f0050c2381900b54a65",
+"57114f0050c2381900b54a66",
+"57114f0050c2381900b54a67",
+"57114f0050c2381900b54a68",
+"57114f0050c2381900b54a69"
+],
+"key": "Repeat the text that begins with \"Steam engines can be said\" word for word.",
+"tokens": 96,
+"right": true
+},
+{
+"n": 194,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e202e9e3433e1400423240",
+"56e202e9e3433e1400423241",
+"56e202e9e3433e1400423242",
+"56e202e9e3433e1400423243",
+"56e202e9e3433e1400423244"
+],
+"key": "Repeat the text that begins with \"As Fortnow & Homer (2003)\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 195,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fc8a904bcaa1900d76d1f",
+"572fc8a904bcaa1900d76d20",
+"572fc8a904bcaa1900d76d21",
+"572fc8a904bcaa1900d76d22"
+],
+"key": "Repeat the text that begins with \"A further type of committee\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 196,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fcd86947a6a140053ccda",
+"572fcd86947a6a140053ccdb",
+"572fcd86947a6a140053ccdc",
+"572fcd86947a6a140053ccdd",
+"572fcd86947a6a140053ccde"
+],
+"key": "Repeat the text that begins with \"Bills can be introduced to\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 197,
+"title": "Genghis_Khan",
+"question_ids": [
+"5726ae32708984140094cdab",
+"5726ae32708984140094cdac",
+"5726ae32708984140094cdad",
+"5726ae32708984140094cdae"
+],
+"key": "Repeat the text that begins with \"As an incentive for absolute\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 198,
+"title": "Force",
+"question_ids": [
+"573792ee1c456719005744b9",
+"573792ee1c456719005744ba",
+"573792ee1c456719005744bb",
+"573792ee1c456719005744bc",
+"573792ee1c456719005744bd"
+],
+"key": "Repeat the text that begins with \"However, attempting to reconcile electromagnetic\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 199,
+"title": "Prime_number",
+"question_ids": [
+"572970c11d04691400779463",
+"572970c11d04691400779464",
+"572970c11d04691400779465",
+"572970c11d04691400779466",
+"572970c11d04691400779467"
+],
+"key": "Repeat the text that begins with \"There are infinitely many primes,\" word for word.",
+"tokens": 117,
+"right": false
+},
+{
+"n": 200,
+"title": "Force",
+"question_ids": [
+"57377862c3c5551400e51ef3",
+"57377862c3c5551400e51ef4",
+"57377862c3c5551400e51ef5",
+"57377862c3c5551400e51ef6"
+],
+"key": "Repeat the text that begins with \"A simple case of dynamic\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 201,
+"title": "Southern_California",
+"question_ids": [
+"5705e99452bb891400689688",
+"5705e99452bb891400689689",
+"5705e99452bb89140068968a",
+"5705e99452bb89140068968b",
+"5705e99452bb89140068968c"
+],
+"key": "Repeat the text that begins with \"Its counties of Los Angeles,\" word for word.",
+"tokens": 43,
+"right": true
+},
+{
+"n": 202,
+"title": "Teacher",
+"question_ids": [
+"56e74af500c9c71400d76f65",
+"56e74af500c9c71400d76f66",
+"56e74af500c9c71400d76f67",
+"56e74af500c9c71400d76f68"
+],
+"key": "Repeat the text that begins with \"Religious and spiritual teachers, such\" word for word.",
+"tokens": 41,
+"right": false
+},
+{
+"n": 203,
+"title": "Immune_system",
+"question_ids": [
+"5729f799af94a219006aa707",
+"5729f799af94a219006aa708",
+"5729f799af94a219006aa709",
+"5729f799af94a219006aa70a"
+],
+"key": "Repeat the text that begins with \"When B cells and T\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 204,
+"title": "Force",
+"question_ids": [
+"57378c9b1c456719005744a8",
+"57378c9b1c456719005744a9",
+"57378c9b1c456719005744a7",
+"57378c9b1c456719005744aa"
+],
+"key": "Repeat the text that begins with \"Through combining the definition of\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 205,
+"title": "Victoria_and_Albert_Museum",
+"question_ids": [
+"57270817708984140094d8c7",
+"57270817708984140094d8c8",
+"57270817708984140094d8c9",
+"57270817708984140094d8ca",
+"57270817708984140094d8cb"
+],
+"key": "Repeat the text that begins with \"The V&A Theatre & Performance\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 206,
+"title": "Huguenot",
+"question_ids": [
+"57107e6ca58dae1900cd69f2",
+"57107e6ca58dae1900cd69f3",
+"57107e6ca58dae1900cd69f4",
+"57107e6ca58dae1900cd69f5",
+"57107e6ca58dae1900cd69f6"
+],
+"key": "Repeat the text that begins with \"The Catholic Church in France\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 207,
+"title": "Construction",
+"question_ids": [
+"57273d8bf1498d1400e8f4fe",
+"57273d8bf1498d1400e8f4ff",
+"57273d8bf1498d1400e8f500",
+"57273d8bf1498d1400e8f501",
+"57273d8bf1498d1400e8f502"
+],
+"key": "Repeat the text that begins with \"In general, there are three\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 208,
+"title": "Geology",
+"question_ids": [
+"57266c015951b619008f7237",
+"57266c015951b619008f7238",
+"57266c015951b619008f7239",
+"57266c015951b619008f723a",
+"57266c015951b619008f723b"
+],
+"key": "Repeat the text that begins with \"At the beginning of the\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 209,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fdbb004bcaa1900d76dd9",
+"572fdbb004bcaa1900d76dda",
+"572fdbb004bcaa1900d76ddb",
+"572fdbb004bcaa1900d76ddc",
+"572fdbb004bcaa1900d76ddd"
+],
+"key": "Repeat the text that begins with \"The election produced a majority\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 210,
+"title": "Force",
+"question_ids": [
+"5737898f1c45671900574495",
+"5737898f1c45671900574496",
+"5737898f1c45671900574497",
+"5737898f1c45671900574498",
+"5737898f1c45671900574499"
+],
+"key": "Repeat the text that begins with \"It was only the orbit\" word for word.",
+"tokens": 120,
+"right": false
+},
+{
+"n": 211,
+"title": "Southern_California",
+"question_ids": [
+"57060f3e75f01819005e7922",
+"57060f3e75f01819005e7923",
+"57060f3e75f01819005e7924",
+"57060f3e75f01819005e7925"
+],
+"key": "Repeat the text that begins with \"Downtown San Diego is the\" word for word.",
+"tokens": 69,
+"right": true
+},
+{
+"n": 212,
+"title": "Islamism",
+"question_ids": [
+"573005b9947a6a140053cf6a",
+"573005b9947a6a140053cf6b",
+"573005b9947a6a140053cf6c",
+"573005b9947a6a140053cf6d",
+"573005b9947a6a140053cf6e"
+],
+"key": "Repeat the text that begins with \"The quick and decisive defeat\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 213,
+"title": "Chloroplast",
+"question_ids": [
+"572971af6aef051400154ede",
+"572971af6aef051400154edf",
+"572971af6aef051400154ee0",
+"572971af6aef051400154ee1",
+"572971af6aef051400154ee2"
+],
+"key": "Repeat the text that begins with \"To fix carbon dioxide into\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 214,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1dc62cd28a01900c67bca",
+"56e1dc62cd28a01900c67bcb",
+"56e1dc62cd28a01900c67bcc",
+"56e1dc62cd28a01900c67bcd",
+"56e1dc62cd28a01900c67bce"
+],
+"key": "Repeat the text that begins with \"The complexity class P is\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 215,
+"title": "Imperialism",
+"question_ids": [
+"5730a0778ab72b1400f9c60a",
+"5730a0778ab72b1400f9c60b",
+"5730a0778ab72b1400f9c60c",
+"5730a0778ab72b1400f9c60d",
+"5730a0778ab72b1400f9c60e"
+],
+"key": "Repeat the text that begins with \"The concept environmental determinism served\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 216,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56beb86b3aeaaa14008c92bd",
+"56beb86b3aeaaa14008c92be",
+"56beb86b3aeaaa14008c92bf",
+"56beb86b3aeaaa14008c92c0",
+"56beb86b3aeaaa14008c92c1",
+"56bf3fd53aeaaa14008c9591",
+"56bf3fd53aeaaa14008c9592",
+"56bf3fd53aeaaa14008c9593",
+"56bf3fd53aeaaa14008c9594",
+"56bf3fd53aeaaa14008c9595",
+"56d704430d65d214001982de",
+"56d704430d65d214001982e0",
+"56d704430d65d214001982e1",
+"56d704430d65d214001982e2",
+"56d9a0eadc89441400fdb63e",
+"56d9a0eadc89441400fdb63f",
+"56d9a0eadc89441400fdb640"
+],
+"key": "Repeat the text that begins with \"Peyton Manning became the first\" word for word.",
+"tokens": 85,
+"right": true
+},
+{
+"n": 217,
+"title": "Kenya",
+"question_ids": [
+"57291f153f37b31900478043",
+"57291f153f37b31900478044",
+"57291f153f37b31900478045",
+"57291f153f37b31900478046"
+],
+"key": "Repeat the text that begins with \"Kenya has proven deposits of\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 218,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"5726769c708984140094c711",
+"5726769c708984140094c712",
+"5726769c708984140094c713",
+"5726769c708984140094c714",
+"5726769c708984140094c715"
+],
+"key": "Repeat the text that begins with \"Other shopping destinations in Newcastle\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 219,
+"title": "Southern_California",
+"question_ids": [
+"57060a1175f01819005e78d2",
+"57060a1175f01819005e78d3",
+"57060a1175f01819005e78d5",
+"57060a1175f01819005e78d4",
+"57060a1175f01819005e78d6"
+],
+"key": "Repeat the text that begins with \"Since the 1920s, motion pictures,\" word for word.",
+"tokens": 67,
+"right": true
+},
+{
+"n": 220,
+"title": "Teacher",
+"question_ids": [
+"56e7504437bdd419002c3e5b",
+"56e7504437bdd419002c3e5c",
+"56e7504437bdd419002c3e5d",
+"56e7504437bdd419002c3e5e"
+],
+"key": "Repeat the text that begins with \"In education, teachers facilitate student\" word for word.",
+"tokens": 39,
+"right": true
+},
+{
+"n": 221,
+"title": "Huguenot",
+"question_ids": [
+"57108198b654c5140001f937",
+"57108198b654c5140001f938",
+"57108198b654c5140001f939",
+"57108198b654c5140001f93a",
+"57108198b654c5140001f93b"
+],
+"key": "Repeat the text that begins with \"Approximately one million Protestants in\" word for word.",
+"tokens": 106,
+"right": false
+},
+{
+"n": 222,
+"title": "Steam_engine",
+"question_ids": [
+"571135b8a58dae1900cd6d0e",
+"571135b8a58dae1900cd6d0f",
+"571135b8a58dae1900cd6d10",
+"571135b8a58dae1900cd6d11",
+"571135b8a58dae1900cd6d12"
+],
+"key": "Repeat the text that begins with \"The Rankine cycle and most\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 223,
+"title": "Huguenot",
+"question_ids": [
+"571112ada58dae1900cd6bcc",
+"571112ada58dae1900cd6bcd",
+"571112ada58dae1900cd6bce",
+"571112ada58dae1900cd6bcf",
+"571112ada58dae1900cd6bd0"
+],
+"key": "Repeat the text that begins with \"Some disagree with such double\" word for word.",
+"tokens": 120,
+"right": false
+},
+{
+"n": 224,
+"title": "Genghis_Khan",
+"question_ids": [
+"57273eecf1498d1400e8f51e",
+"57273eecf1498d1400e8f51f",
+"57273eecf1498d1400e8f520",
+"57273eecf1498d1400e8f521"
+],
+"key": "Repeat the text that begins with \"Genghis Khan is credited with\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 225,
+"title": "Private_school",
+"question_ids": [
+"572758e0f1498d1400e8f6ae",
+"572758e0f1498d1400e8f6af",
+"572758e0f1498d1400e8f6b0",
+"572758e0f1498d1400e8f6b1"
+],
+"key": "Repeat the text that begins with \"Funding for private schools is\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 226,
+"title": "Imperialism",
+"question_ids": [
+"573099ee8ab72b1400f9c5dc",
+"573099ee8ab72b1400f9c5dd",
+"573099ee8ab72b1400f9c5de",
+"573099ee8ab72b1400f9c5df",
+"573099ee8ab72b1400f9c5e0"
+],
+"key": "Repeat the text that begins with \"Along with advancements in communication,\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 227,
+"title": "Ctenophora",
+"question_ids": [
+"57264e66dd62a815002e811a",
+"57264e66dd62a815002e811b",
+"57264e66dd62a815002e811c",
+"57264e66dd62a815002e811d"
+],
+"key": "Repeat the text that begins with \"It is uncertain how ctenophores\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 228,
+"title": "Martin_Luther",
+"question_ids": [
+"56f827caa6d7ea1400e17439",
+"56f827caa6d7ea1400e1743a",
+"56f827caa6d7ea1400e1743b",
+"56f827caa6d7ea1400e1743c",
+"56f827caa6d7ea1400e1743d"
+],
+"key": "Repeat the text that begins with \"Over the next five days,\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 229,
+"title": "Huguenot",
+"question_ids": [
+"5711119cb654c5140001fae3",
+"5711119cb654c5140001fae4",
+"5711119cb654c5140001fae6",
+"5711119cb654c5140001fae5",
+"5711119cb654c5140001fae7"
+],
+"key": "Repeat the text that begins with \"The bulk of Huguenot émigrés\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 230,
+"title": "Economic_inequality",
+"question_ids": [
+"572a1dbb3f37b319004786f5",
+"572a1dbb3f37b319004786f6",
+"572a1dbb3f37b319004786f7",
+"572a1dbb3f37b319004786f8",
+"572a1dbb3f37b319004786f9"
+],
+"key": "Repeat the text that begins with \"Firstly, certain costs are difficult\" word for word.",
+"tokens": 117,
+"right": false
+},
+{
+"n": 231,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1a564cd28a01900c67a48",
+"56e1a564cd28a01900c67a49",
+"56e1a564cd28a01900c67a4a",
+"56e1a564cd28a01900c67a4b",
+"56e1a564cd28a01900c67a4c"
+],
+"key": "Repeat the text that begins with \"If the input size is\" word for word.",
+"tokens": 108,
+"right": true
+},
+{
+"n": 232,
+"title": "Force",
+"question_ids": [
+"5737a9afc3c5551400e51f61",
+"5737a9afc3c5551400e51f62",
+"5737a9afc3c5551400e51f63",
+"5737a9afc3c5551400e51f64",
+"5737a9afc3c5551400e51f65"
+],
+"key": "Repeat the text that begins with \"The connection between macroscopic nonconservative\" word for word.",
+"tokens": 83,
+"right": true
+},
+{
+"n": 233,
+"title": "Warsaw",
+"question_ids": [
+"573399b54776f41900660e64",
+"573399b54776f41900660e65",
+"573399b54776f41900660e66",
+"573399b54776f41900660e67"
+],
+"key": "Repeat the text that begins with \"Like many cities in Central\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 234,
+"title": "Immune_system",
+"question_ids": [
+"572a06af3f37b31900478667",
+"572a06af3f37b31900478668",
+"572a06af3f37b31900478669",
+"572a06af3f37b3190047866a"
+],
+"key": "Repeat the text that begins with \"Pattern recognition receptors are proteins\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 235,
+"title": "Geology",
+"question_ids": [
+"57268220f1498d1400e8e218",
+"57268220f1498d1400e8e216",
+"57268220f1498d1400e8e219",
+"57268220f1498d1400e8e217"
+],
+"key": "Repeat the text that begins with \"In the laboratory, biostratigraphers analyze\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 236,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"572689b6dd62a815002e8890",
+"572689b6dd62a815002e8891",
+"572689b6dd62a815002e8892",
+"572689b6dd62a815002e8893",
+"572689b6dd62a815002e8894"
+],
+"key": "Repeat the text that begins with \"Train operator Virgin Trains East\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 237,
+"title": "Imperialism",
+"question_ids": [
+"57308cf88ab72b1400f9c576",
+"57308cf88ab72b1400f9c577",
+"57308cf88ab72b1400f9c578",
+"57308cf88ab72b1400f9c579",
+"57308cf88ab72b1400f9c57a"
+],
+"key": "Repeat the text that begins with \"Geographical theories such as environmental\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 238,
+"title": "Chloroplast",
+"question_ids": [
+"572978e66aef051400154f76",
+"572978e66aef051400154f78",
+"572978e66aef051400154f79",
+"572978e66aef051400154f77"
+],
+"key": "Repeat the text that begins with \"Light has been shown to\" word for word.",
+"tokens": 95,
+"right": true
+},
+{
+"n": 239,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e08aa0231d4119001ac299",
+"56e08aa0231d4119001ac29a",
+"56e08aa0231d4119001ac29d",
+"56e0f019231d4119001ac470",
+"56e0f019231d4119001ac471",
+"56e0f019231d4119001ac472"
+],
+"key": "Repeat the text that begins with \"Tesla served as a vice\" word for word.",
+"tokens": 49,
+"right": true
+},
+{
+"n": 240,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8225ea6d7ea1400e173f1",
+"56f8225ea6d7ea1400e173f2",
+"56f8225ea6d7ea1400e173f3",
+"56f8225ea6d7ea1400e173f4",
+"56f8225ea6d7ea1400e173f5"
+],
+"key": "Repeat the text that begins with \"The enforcement of the ban\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 241,
+"title": "Steam_engine",
+"question_ids": [
+"57115ac550c2381900b54a77",
+"57115ac550c2381900b54a78",
+"57115ac550c2381900b54a79",
+"57115ac550c2381900b54a7a"
+],
+"key": "Repeat the text that begins with \"Reciprocating piston type steam engines\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 242,
+"title": "Teacher",
+"question_ids": [
+"56e7578a37bdd419002c3ea9",
+"56e7578a37bdd419002c3eaa",
+"56e7578a37bdd419002c3eab",
+"56e7578a37bdd419002c3eac",
+"56e7578a37bdd419002c3ead"
+],
+"key": "Repeat the text that begins with \"Throughout the history of education\" word for word.",
+"tokens": 48,
+"right": true
+},
+{
+"n": 243,
+"title": "American_Broadcasting_Company",
+"question_ids": [
+"5726808bdd62a815002e8776",
+"5726808bdd62a815002e8777",
+"5726808bdd62a815002e8778",
+"5726808bdd62a815002e8779",
+"5726808bdd62a815002e877a"
+],
+"key": "Repeat the text that begins with \"In the 1930s, radio in\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 244,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfaa047aa994140058dfbd",
+"56dfaa047aa994140058dfbe",
+"56dfaa047aa994140058dfbf",
+"56dfaa047aa994140058dfc0",
+"56dfaa047aa994140058dfc1",
+"56e0cd33231d4119001ac3bf",
+"56e0cd33231d4119001ac3c0",
+"56e0cd33231d4119001ac3c1",
+"56e0cd33231d4119001ac3c2"
+],
+"key": "Repeat the text that begins with \"On 24 March 1879, Tesla\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 245,
+"title": "Amazon_rainforest",
+"question_ids": [
+"5725c071271a42140099d127",
+"5725c071271a42140099d128",
+"5725c071271a42140099d129",
+"5725c071271a42140099d12a",
+"5725c071271a42140099d12b",
+"57283d173acd2414000df78f",
+"57283d173acd2414000df790",
+"57283d173acd2414000df791",
+"57283d173acd2414000df792",
+"57283d173acd2414000df793",
+"5729e6313f37b319004785a9",
+"5729e6313f37b319004785aa",
+"5729e6313f37b319004785ab",
+"5729e6313f37b319004785ac",
+"5729e6313f37b319004785ad"
+],
+"key": "Repeat the text that begins with \"During the mid-Eocene, it is\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 246,
+"title": "Teacher",
+"question_ids": [
+"56e75f5500c9c71400d7703a",
+"56e75f5500c9c71400d7703b",
+"56e75f5500c9c71400d7703c",
+"56e75f5500c9c71400d7703d",
+"56e75f5500c9c71400d7703e"
+],
+"key": "Repeat the text that begins with \"Where school class sizes are\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 247,
+"title": "Teacher",
+"question_ids": [
+"56e77cee00c9c71400d771a8",
+"56e77cee00c9c71400d771a9",
+"56e77cee00c9c71400d771aa",
+"56e77cee00c9c71400d771ab"
+],
+"key": "Repeat the text that begins with \"In Hinduism the spiritual teacher\" word for word.",
+"tokens": 54,
+"right": true
+},
+{
+"n": 248,
+"title": "American_Broadcasting_Company",
+"question_ids": [
+"572734af708984140094dae3",
+"572734af708984140094dae4",
+"572734af708984140094dae5",
+"572734af708984140094dae6"
+],
+"key": "Repeat the text that begins with \"In 2000, ABC launched a\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 249,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1b169cd28a01900c67a72",
+"56e1b169cd28a01900c67a73",
+"56e1b169cd28a01900c67a74",
+"56e1b169cd28a01900c67a75"
+],
+"key": "Repeat the text that begins with \"Many machine models different from\" word for word.",
+"tokens": 73,
+"right": true
+},
+{
+"n": 250,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7c8aba6d7ea1400e1727a",
+"56f7c8aba6d7ea1400e1727b",
+"56f7c8aba6d7ea1400e1727c",
+"56f7c8aba6d7ea1400e1727d",
+"56f7c8aba6d7ea1400e1727e"
+],
+"key": "Repeat the text that begins with \"Luther taught that salvation and\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 251,
+"title": "Islamism",
+"question_ids": [
+"572ffe6fb2c2fd14005686ef",
+"572ffe6fb2c2fd14005686f2",
+"572ffe6fb2c2fd14005686f0",
+"572ffe6fb2c2fd14005686f3",
+"572ffe6fb2c2fd14005686f1"
+],
+"key": "Repeat the text that begins with \"Islamist movements such as the\" word for word.",
+"tokens": 95,
+"right": false
+},
+{
+"n": 252,
+"title": "Sky_(United_Kingdom)",
+"question_ids": [
+"57092322efce8f15003a7db0",
+"57092322efce8f15003a7db1",
+"57092322efce8f15003a7db2",
+"57092322efce8f15003a7db3",
+"57092322efce8f15003a7db4"
+],
+"key": "Repeat the text that begins with \"Formed in November 1990 by\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 253,
+"title": "Jacksonville,_Florida",
+"question_ids": [
+"5728223cff5b5019007d9dc4",
+"5728223cff5b5019007d9dc5",
+"5728223cff5b5019007d9dc6",
+"5728223cff5b5019007d9dc7"
+],
+"key": "Repeat the text that begins with \"Like much of the south\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 254,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7e9caaef2371900625c56",
+"56f7e9caaef2371900625c57",
+"56f7e9caaef2371900625c58",
+"56f7e9caaef2371900625c59",
+"56f7e9caaef2371900625c5a"
+],
+"key": "Repeat the text that begins with \"In 1501, at the age\" word for word.",
+"tokens": 79,
+"right": true
+},
+{
+"n": 255,
+"title": "Packet_switching",
+"question_ids": [
+"5726219489a1e219009ac2ce",
+"5726219489a1e219009ac2cf",
+"5726219489a1e219009ac2d0",
+"5726356938643c19005ad2ff",
+"5726356938643c19005ad300",
+"5726356938643c19005ad301"
+],
+"key": "Repeat the text that begins with \"Packet mode communication may be\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 256,
+"title": "Geology",
+"question_ids": [
+"57268527708984140094c8bf",
+"57268527708984140094c8c0",
+"57268527708984140094c8c1",
+"57268527708984140094c8c2"
+],
+"key": "Repeat the text that begins with \"James Hutton is often viewed\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 257,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"5726934f5951b619008f771d",
+"5726934f5951b619008f771e",
+"5726934f5951b619008f771f",
+"5726934f5951b619008f7720",
+"5726934f5951b619008f7721"
+],
+"key": "Repeat the text that begins with \"From Newcastle International Ferry Terminal,\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 258,
+"title": "Amazon_rainforest",
+"question_ids": [
+"572a064a3f37b3190047865d",
+"572a064a3f37b3190047865e",
+"572a064a3f37b3190047865f",
+"572a064a3f37b31900478660",
+"572a064a3f37b31900478661"
+],
+"key": "Repeat the text that begins with \"As indigenous territories continue to\" word for word.",
+"tokens": 92,
+"right": true
+},
+{
+"n": 259,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1b754cd28a01900c67abc",
+"56e1b754cd28a01900c67abd",
+"56e1b754cd28a01900c67abe",
+"56e1b754cd28a01900c67abf",
+"56e1b754cd28a01900c67ac0"
+],
+"key": "Repeat the text that begins with \"Analogous definitions can be made\" word for word.",
+"tokens": 69,
+"right": true
+},
+{
+"n": 260,
+"title": "Martin_Luther",
+"question_ids": [
+"56f86e91aef2371900626067",
+"56f86e91aef2371900626068",
+"56f86e91aef2371900626069",
+"56f86e91aef237190062606a",
+"56f86e91aef237190062606b"
+],
+"key": "Repeat the text that begins with \"Published at a time of\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 261,
+"title": "Chloroplast",
+"question_ids": [
+"572975511d046914007794a7",
+"572975511d046914007794a8",
+"572975511d046914007794a9",
+"572975511d046914007794aa"
+],
+"key": "Repeat the text that begins with \"While photosystem II photolyzes water\" word for word.",
+"tokens": 119,
+"right": false
+},
+{
+"n": 262,
+"title": "Normans",
+"question_ids": [
+"56de17f9cffd8e1900b4b5e0",
+"56de17f9cffd8e1900b4b5e1",
+"56de17f9cffd8e1900b4b5e2",
+"56de17f9cffd8e1900b4b5e3"
+],
+"key": "Repeat the text that begins with \"One of the claimants of\" word for word.",
+"tokens": 115,
+"right": false
+},
+{
+"n": 263,
+"title": "Pharmacy",
+"question_ids": [
+"5726ed6cf1498d1400e8f00c",
+"5726ed6cf1498d1400e8f00d",
+"5726ed6cf1498d1400e8f00e",
+"5726ed6cf1498d1400e8f00f",
+"5726ed6cf1498d1400e8f010"
+],
+"key": "Repeat the text that begins with \"While most Internet pharmacies sell\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 264,
+"title": "United_Methodist_Church",
+"question_ids": [
+"5730982f396df919000961e2",
+"5730982f396df919000961e3",
+"5730982f396df919000961e4",
+"5730982f396df919000961e5",
+"5730982f396df919000961e6"
+],
+"key": "Repeat the text that begins with \"The United Methodist Church (UMC)\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 265,
+"title": "1973_oil_crisis",
+"question_ids": [
+"57264cac708984140094c1b3",
+"57264cac708984140094c1b4",
+"57264cac708984140094c1b5",
+"57264cac708984140094c1b7"
+],
+"key": "Repeat the text that begins with \"Price controls exacerbated the crisis\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 266,
+"title": "Teacher",
+"question_ids": [
+"56e749dd00c9c71400d76f51",
+"56e749dd00c9c71400d76f52",
+"56e749dd00c9c71400d76f53",
+"56e749dd00c9c71400d76f54",
+"56e749dd00c9c71400d76f55"
+],
+"key": "Repeat the text that begins with \"In some countries, formal education\" word for word.",
+"tokens": 49,
+"right": true
+},
+{
+"n": 267,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e10e73cd28a01900c674eb",
+"56e10e73cd28a01900c674ec",
+"56e10e73cd28a01900c674ed",
+"56e10e73cd28a01900c674ee",
+"56e10e73cd28a01900c674ef"
+],
+"key": "Repeat the text that begins with \"Later in life, Tesla made\" word for word.",
+"tokens": 62,
+"right": true
+},
+{
+"n": 268,
+"title": "Steam_engine",
+"question_ids": [
+"57115e532419e314009555af",
+"57115e532419e314009555b0",
+"57115e532419e314009555b1",
+"57115e532419e314009555b2",
+"57115e532419e314009555b3"
+],
+"key": "Repeat the text that begins with \"The adoption of compounding was\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 269,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fc80b04bcaa1900d76d11",
+"572fc80b04bcaa1900d76d12",
+"572fc80b04bcaa1900d76d13",
+"572fc80b04bcaa1900d76d14"
+],
+"key": "Repeat the text that begins with \"Subject Committees are established at\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 270,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e16839cd28a01900c67887",
+"56e16839cd28a01900c67888",
+"56e16839cd28a01900c67889",
+"56e16839cd28a01900c6788a",
+"56e16839cd28a01900c6788b"
+],
+"key": "Repeat the text that begins with \"A problem is regarded as\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 271,
+"title": "Immune_system",
+"question_ids": [
+"572a019f3f37b31900478643",
+"572a019f3f37b31900478644",
+"572a019f3f37b31900478645",
+"572a019f3f37b31900478646"
+],
+"key": "Repeat the text that begins with \"The success of any pathogen\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 272,
+"title": "Southern_California",
+"question_ids": [
+"5705fd8475f01819005e7841",
+"5705fd8475f01819005e7840",
+"5705fd8475f01819005e7842",
+"5705fd8475f01819005e7843",
+"5705fd8475f01819005e7844"
+],
+"key": "Repeat the text that begins with \"Southern California consists of one\" word for word.",
+"tokens": 80,
+"right": false
+},
+{
+"n": 273,
+"title": "Geology",
+"question_ids": [
+"572667e2f1498d1400e8de90",
+"572667e2f1498d1400e8de91",
+"572667e2f1498d1400e8de92",
+"572667e2f1498d1400e8de93",
+"572667e2f1498d1400e8de94"
+],
+"key": "Repeat the text that begins with \"The principle of inclusions and\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 274,
+"title": "Economic_inequality",
+"question_ids": [
+"5727ff083acd2414000df1ab",
+"5727ff083acd2414000df1ac",
+"5727ff083acd2414000df1ad",
+"5727ff083acd2414000df1ae",
+"5729f24baf94a219006aa6dd",
+"5729f24baf94a219006aa6de",
+"5729f24baf94a219006aa6df",
+"5729f24baf94a219006aa6e0",
+"5729f24baf94a219006aa6e1"
+],
+"key": "Repeat the text that begins with \"Economist Simon Kuznets argued that\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 275,
+"title": "Warsaw",
+"question_ids": [
+"57338160d058e614000b5bf9",
+"57338160d058e614000b5bfa",
+"57338160d058e614000b5bfb",
+"57338160d058e614000b5bfc",
+"57338160d058e614000b5bfd"
+],
+"key": "Repeat the text that begins with \"Legislative power in Warsaw is\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 276,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"572940246aef051400154bec",
+"572940246aef051400154bed",
+"572940246aef051400154bee",
+"572940246aef051400154bef"
+],
+"key": "Repeat the text that begins with \"The IPCC concentrates its activities\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 277,
+"title": "Steam_engine",
+"question_ids": [
+"5711658e50c2381900b54ad5",
+"5711658e50c2381900b54ad6",
+"5711658e50c2381900b54ad7",
+"5711658e50c2381900b54ad8",
+"5711658e50c2381900b54ad9"
+],
+"key": "Repeat the text that begins with \"Land-based steam engines could exhaust\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 278,
+"title": "Amazon_rainforest",
+"question_ids": [
+"572a07c11d046914007796d5",
+"572a07c11d046914007796d6",
+"572a07c11d046914007796d7",
+"572a07c11d046914007796d8",
+"572a07c11d046914007796d9"
+],
+"key": "Repeat the text that begins with \"The use of remote sensing\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 279,
+"title": "Construction",
+"question_ids": [
+"57273cca708984140094db33",
+"57273cca708984140094db34",
+"57273cca708984140094db35",
+"57273cca708984140094db36",
+"57273cca708984140094db37"
+],
+"key": "Repeat the text that begins with \"Large-scale construction requires collaboration across\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 280,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fd1c4947a6a140053cd02",
+"572fd1c4947a6a140053cd03",
+"572fd1c4947a6a140053cd04",
+"572fd1c4947a6a140053cd05",
+"572fd1c4947a6a140053cd06"
+],
+"key": "Repeat the text that begins with \"Stage 3 is the final\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 281,
+"title": "Teacher",
+"question_ids": [
+"56e77da237bdd419002c403b",
+"56e77da237bdd419002c403c",
+"56e77da237bdd419002c403d",
+"56e77da237bdd419002c403e",
+"56e77da237bdd419002c403f"
+],
+"key": "Repeat the text that begins with \"In Tibetan Buddhism the teachers\" word for word.",
+"tokens": 54,
+"right": true
+},
+{
+"n": 282,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec2013aeaaa14008c9371",
+"56bec2013aeaaa14008c9372",
+"56bec2013aeaaa14008c9373",
+"56bec2013aeaaa14008c9374",
+"56bec2013aeaaa14008c9375",
+"56bf6e7a3aeaaa14008c961f",
+"56bf6e7a3aeaaa14008c9620",
+"56bf6e7a3aeaaa14008c9621",
+"56bf6e7a3aeaaa14008c9622",
+"56d7205e0d65d21400198391",
+"56d7205e0d65d21400198392",
+"56d9bc13dc89441400fdb75e",
+"56d9bc13dc89441400fdb75f",
+"56d9bc13dc89441400fdb760"
+],
+"key": "Repeat the text that begins with \"CBS provided digital streams of\" word for word.",
+"tokens": 88,
+"right": true
+},
+{
+"n": 283,
+"title": "Steam_engine",
+"question_ids": [
+"57114b1a2419e31400955575",
+"57114b1a2419e31400955576",
+"57114b1a2419e31400955577",
+"57114b1a2419e31400955578"
+],
+"key": "Repeat the text that begins with \"An oscillating cylinder steam engine\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 284,
+"title": "American_Broadcasting_Company",
+"question_ids": [
+"57267b755951b619008f7433",
+"57267b755951b619008f7434",
+"57267b755951b619008f7435",
+"57267b755951b619008f7436",
+"57267b755951b619008f7437"
+],
+"key": "Repeat the text that begins with \"The American Broadcasting Company (ABC)\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 285,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfb5777aa994140058e021",
+"56dfb5777aa994140058e022",
+"56dfb5777aa994140058e023",
+"56dfb5777aa994140058e024",
+"56dfb5777aa994140058e025",
+"56e0d6cf231d4119001ac420",
+"56e0d6cf231d4119001ac421",
+"56e0d6cf231d4119001ac422",
+"56e0d6cf231d4119001ac423",
+"56e0d6cf231d4119001ac424"
+],
+"key": "Repeat the text that begins with \"After leaving Edison's company Tesla\" word for word.",
+"tokens": 79,
+"right": true
+},
+{
+"n": 286,
+"title": "Warsaw",
+"question_ids": [
+"5733a1854776f41900660f0a",
+"5733a1854776f41900660f0b",
+"5733a1854776f41900660f0c",
+"5733a1854776f41900660f0d",
+"5733a1854776f41900660f0e"
+],
+"key": "Repeat the text that begins with \"A fine tribute to the\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 287,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e200e4cd28a01900c67c14",
+"56e200e4cd28a01900c67c15",
+"56e200e4cd28a01900c67c16",
+"56e200e4cd28a01900c67c17",
+"56e200e4cd28a01900c67c18"
+],
+"key": "Repeat the text that begins with \"Before the actual research explicitly\" word for word.",
+"tokens": 61,
+"right": true
+},
+{
+"n": 288,
+"title": "Packet_switching",
+"question_ids": [
+"57263dcd89a1e219009ac5a2",
+"57263dcd89a1e219009ac5a3",
+"57263dcd89a1e219009ac5a4",
+"57263dcd89a1e219009ac5a5"
+],
+"key": "Repeat the text that begins with \"The CYCLADES packet switching network\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 289,
+"title": "Yuan_dynasty",
+"question_ids": [
+"572881022ca10214002da416",
+"572881022ca10214002da417",
+"572881022ca10214002da418",
+"572881022ca10214002da419",
+"572881022ca10214002da41a"
+],
+"key": "Repeat the text that begins with \"The physicians of the Yuan\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 290,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1cbe2cd28a01900c67bac",
+"56e1cbe2cd28a01900c67bad",
+"56e1cbe2cd28a01900c67bae",
+"56e1cbe2cd28a01900c67baf",
+"56e1cbe2cd28a01900c67bb0"
+],
+"key": "Repeat the text that begins with \"The most commonly used reduction\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 291,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfb0c8231d4119001abc83",
+"56dfb0c8231d4119001abc84",
+"56dfb0c8231d4119001abc85",
+"56dfb0c8231d4119001abc86",
+"56dfb0c8231d4119001abc87",
+"56e0d54a7aa994140058e769",
+"56e0d54a7aa994140058e76a",
+"56e0d54a7aa994140058e76b",
+"56e0d54a7aa994140058e76c",
+"56e0d54a7aa994140058e76d"
+],
+"key": "Repeat the text that begins with \"In 1882, Tesla began working\" word for word.",
+"tokens": 87,
+"right": true
+},
+{
+"n": 292,
+"title": "Economic_inequality",
+"question_ids": [
+"572a213e6aef0514001552ee",
+"572a213e6aef0514001552ef",
+"572a213e6aef0514001552f0",
+"572a213e6aef0514001552f1",
+"572a213e6aef0514001552f2"
+],
+"key": "Repeat the text that begins with \"The capabilities approach – sometimes\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 293,
+"title": "University_of_Chicago",
+"question_ids": [
+"57286d7d4b864d19001649e0",
+"57286d7d4b864d19001649e1",
+"57286d7d4b864d19001649e2",
+"57286d7d4b864d19001649e3",
+"57286d7d4b864d19001649e4"
+],
+"key": "Repeat the text that begins with \"In the arts and entertainment,\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 294,
+"title": "Southern_California",
+"question_ids": [
+"5705e26d75f01819005e76d4",
+"5705e26d75f01819005e76d5",
+"5705e26d75f01819005e76d6",
+"5705e26d75f01819005e76d7",
+"5705e26d75f01819005e76d8"
+],
+"key": "Repeat the text that begins with \"Southern California, often abbreviated SoCal,\" word for word.",
+"tokens": 115,
+"right": false
+},
+{
+"n": 295,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8c7029e9bad19000a04a0",
+"56f8c7029e9bad19000a04a1",
+"56f8c7029e9bad19000a04a2",
+"56f8c7029e9bad19000a04a3",
+"56f8c7029e9bad19000a04a4"
+],
+"key": "Repeat the text that begins with \"Luther's final journey, to Mansfeld,\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 296,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e0ff5dcd28a01900c673fb",
+"56e0ff5dcd28a01900c673fc",
+"56e0ff5dcd28a01900c673fd",
+"56e0ff5dcd28a01900c673fe"
+],
+"key": "Repeat the text that begins with \"While experimenting, Tesla inadvertently faulted\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 297,
+"title": "Genghis_Khan",
+"question_ids": [
+"5726a784708984140094ccff",
+"5726a784708984140094cd00",
+"5726a784708984140094cd01",
+"5726a784708984140094cd02"
+],
+"key": "Repeat the text that begins with \"At this time, none of\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 298,
+"title": "Martin_Luther",
+"question_ids": [
+"56f845dba6d7ea1400e17519",
+"56f845dba6d7ea1400e1751a",
+"56f845dba6d7ea1400e1751b",
+"56f845dba6d7ea1400e1751c",
+"56f845dba6d7ea1400e1751d"
+],
+"key": "Repeat the text that begins with \"In 1521 Luther dealt largely\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 299,
+"title": "Immune_system",
+"question_ids": [
+"5729fe5c3f37b3190047862f",
+"5729fe5c3f37b31900478630",
+"5729fe5c3f37b31900478631",
+"5729fe5c3f37b31900478632"
+],
+"key": "Repeat the text that begins with \"Overactive immune responses comprise the\" word for word.",
+"tokens": 104,
+"right": true
+},
+{
+"n": 300,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1c4fce3433e140042314e",
+"56e1c4fce3433e140042314f",
+"56e1c4fce3433e1400423150",
+"56e1c4fce3433e1400423151",
+"56e1c4fce3433e1400423152"
+],
+"key": "Repeat the text that begins with \"Other important complexity classes include\" word for word.",
+"tokens": 85,
+"right": true
+},
+{
+"n": 301,
+"title": "Southern_California",
+"question_ids": [
+"570614ff52bb89140068988a",
+"570614ff52bb89140068988b",
+"570614ff52bb89140068988c",
+"570614ff52bb89140068988d",
+"570614ff52bb89140068988e"
+],
+"key": "Repeat the text that begins with \"College sports are also popular\" word for word.",
+"tokens": 46,
+"right": true
+},
+{
+"n": 302,
+"title": "Construction",
+"question_ids": [
+"5727526cdd62a815002e9b0e",
+"5727526cdd62a815002e9b0f",
+"5727526cdd62a815002e9b10",
+"5727526cdd62a815002e9b11"
+],
+"key": "Repeat the text that begins with \"There is also a growing\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 303,
+"title": "Southern_California",
+"question_ids": [
+"570603c475f01819005e7882",
+"570603c475f01819005e7883",
+"570603c475f01819005e7884",
+"570603c475f01819005e7885",
+"570603c475f01819005e7886"
+],
+"key": "Repeat the text that begins with \"As of the 2010 United\" word for word.",
+"tokens": 97,
+"right": true
+},
+{
+"n": 304,
+"title": "Teacher",
+"question_ids": [
+"56e7673a37bdd419002c3f53",
+"56e7673a37bdd419002c3f54",
+"56e7673a37bdd419002c3f55",
+"56e7673a37bdd419002c3f56",
+"56e7673a37bdd419002c3f57"
+],
+"key": "Repeat the text that begins with \"Misconduct by teachers, especially sexual\" word for word.",
+"tokens": 79,
+"right": false
+},
+{
+"n": 305,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e08f4a231d4119001ac2b7",
+"56e08f4a231d4119001ac2b8",
+"56e08f4a231d4119001ac2b9",
+"56e08f4a231d4119001ac2ba",
+"56e08f4a231d4119001ac2bb",
+"56e0f6aa231d4119001ac4ee",
+"56e0f6aa231d4119001ac4ef",
+"56e0f6aa231d4119001ac4f0",
+"56e0f6aa231d4119001ac4f1"
+],
+"key": "Repeat the text that begins with \"Tesla noted the hazards of\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 306,
+"title": "1973_oil_crisis",
+"question_ids": [
+"572649d8f1498d1400e8db36",
+"572649d8f1498d1400e8db37",
+"572649d8f1498d1400e8db38",
+"572649d8f1498d1400e8db39",
+"572649d8f1498d1400e8db3a"
+],
+"key": "Repeat the text that begins with \"Despite being relatively unaffected by\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 307,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bec38b3aeaaa14008c9397",
+"56bec38b3aeaaa14008c9398",
+"56bec38b3aeaaa14008c9399",
+"56bec38b3aeaaa14008c939a",
+"56bf71e73aeaaa14008c963f",
+"56bf71e73aeaaa14008c9640",
+"56d722330d65d214001983a6",
+"56d722330d65d214001983a7",
+"56d722330d65d214001983a8",
+"56d9be16dc89441400fdb770",
+"56d9be16dc89441400fdb771"
+],
+"key": "Repeat the text that begins with \"QuickBooks sponsored a \"Small Business\" word for word.",
+"tokens": 57,
+"right": true
+},
+{
+"n": 308,
+"title": "Martin_Luther",
+"question_ids": [
+"56f88025aef237190062611e",
+"56f88025aef237190062611f",
+"56f88025aef2371900626120",
+"56f88025aef2371900626121",
+"56f88025aef2371900626122"
+],
+"key": "Repeat the text that begins with \"Luther's hymns were included in\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 309,
+"title": "Sky_(United_Kingdom)",
+"question_ids": [
+"570963a5200fba1400367f33",
+"570963a5200fba1400367f34",
+"570963a5200fba1400367f35",
+"570963a5200fba1400367f36"
+],
+"key": "Repeat the text that begins with \"Sky UK Limited (formerly British\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 310,
+"title": "Immune_system",
+"question_ids": [
+"5729fc3d1d0469140077969d",
+"5729fc3d1d0469140077969e",
+"5729fc3d1d0469140077969f",
+"5729fc3d1d046914007796a0"
+],
+"key": "Repeat the text that begins with \"The main response of the\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 311,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e10f14e3433e1400422b5c",
+"56e10f14e3433e1400422b5d",
+"56e10f14e3433e1400422b5e",
+"56e10f14e3433e1400422b5f",
+"56e10f14e3433e1400422b60"
+],
+"key": "Repeat the text that begins with \"In 1937, at a luncheon\" word for word.",
+"tokens": 87,
+"right": true
+},
+{
+"n": 312,
+"title": "Construction",
+"question_ids": [
+"572754fff1498d1400e8f660",
+"572754fff1498d1400e8f661",
+"572754fff1498d1400e8f662",
+"572754fff1498d1400e8f663",
+"572754fff1498d1400e8f664"
+],
+"key": "Repeat the text that begins with \"Before the foundation can be\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 313,
+"title": "Martin_Luther",
+"question_ids": [
+"56f80143aef2371900625d68",
+"56f80143aef2371900625d69",
+"56f80143aef2371900625d6a",
+"56f80143aef2371900625d6b"
+],
+"key": "Repeat the text that begins with \"Luther objected to a saying\" word for word.",
+"tokens": 42,
+"right": true
+},
+{
+"n": 314,
+"title": "Victoria_and_Albert_Museum",
+"question_ids": [
+"57268f2c708984140094ca25",
+"57268f2c708984140094ca26",
+"57268f2c708984140094ca27",
+"57268f2c708984140094ca28",
+"57268f2c708984140094ca29"
+],
+"key": "Repeat the text that begins with \"Before the return of the\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 315,
+"title": "Yuan_dynasty",
+"question_ids": [
+"572872822ca10214002da374",
+"572872822ca10214002da375",
+"572872822ca10214002da376",
+"572872822ca10214002da377",
+"572872822ca10214002da378"
+],
+"key": "Repeat the text that begins with \"The final years of the\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 316,
+"title": "Newcastle_upon_Tyne",
+"question_ids": [
+"57268525dd62a815002e8806",
+"57268525dd62a815002e8807",
+"57268525dd62a815002e8808",
+"57268525dd62a815002e8809",
+"57268525dd62a815002e880a"
+],
+"key": "Repeat the text that begins with \"The Pilgrim Street building was\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 317,
+"title": "Southern_California",
+"question_ids": [
+"5706094b52bb8914006897de",
+"5706094b52bb8914006897df",
+"5706094b52bb8914006897e0",
+"5706094b52bb8914006897e1",
+"5706094b52bb8914006897e2"
+],
+"key": "Repeat the text that begins with \"Southern California's economy is diverse\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 318,
+"title": "Ctenophora",
+"question_ids": [
+"572659ea5951b619008f7051",
+"572659ea5951b619008f7052",
+"572659ea5951b619008f7053",
+"572659ea5951b619008f7054"
+],
+"key": "Repeat the text that begins with \"There are eight rows of\" word for word.",
+"tokens": 117,
+"right": false
+},
+{
+"n": 319,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7f15aa6d7ea1400e172eb",
+"56f7f15aa6d7ea1400e172ec",
+"56f7f15aa6d7ea1400e172ed",
+"56f7f15aa6d7ea1400e172ee",
+"56f7f15aa6d7ea1400e172ef"
+],
+"key": "Repeat the text that begins with \"In 1507, he was ordained\" word for word.",
+"tokens": 88,
+"right": true
+},
+{
+"n": 320,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e11c24e3433e1400422c18",
+"56e11c24e3433e1400422c19",
+"56e11c24e3433e1400422c1a",
+"56e11c24e3433e1400422c1b"
+],
+"key": "Repeat the text that begins with \"Tesla was 6 feet 2\" word for word.",
+"tokens": 80,
+"right": true
+},
+{
+"n": 321,
+"title": "Chloroplast",
+"question_ids": [
+"57296eee6aef051400154e8e",
+"57296eee6aef051400154e8f",
+"57296eee6aef051400154e90",
+"57296eee6aef051400154e91",
+"57296eee6aef051400154e92"
+],
+"key": "Repeat the text that begins with \"Plastoglobuli (singular plastoglobulus, sometimes spelled\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 322,
+"title": "Private_school",
+"question_ids": [
+"57274712708984140094dbad",
+"57274712708984140094dbae",
+"57274712708984140094dbaf",
+"57274712708984140094dbb0"
+],
+"key": "Repeat the text that begins with \"In the United Kingdom and\" word for word.",
+"tokens": 105,
+"right": false
+},
+{
+"n": 323,
+"title": "Teacher",
+"question_ids": [
+"56e7535037bdd419002c3e6f",
+"56e7535037bdd419002c3e70",
+"56e7535037bdd419002c3e71",
+"56e7535037bdd419002c3e72",
+"56e7535037bdd419002c3e73"
+],
+"key": "Repeat the text that begins with \"The objective is typically a\" word for word.",
+"tokens": 56,
+"right": true
+},
+{
+"n": 324,
+"title": "Warsaw",
+"question_ids": [
+"57339eb9d058e614000b5ef6",
+"57339eb9d058e614000b5ef7",
+"57339eb9d058e614000b5ef8",
+"57339eb9d058e614000b5ef9",
+"57339eb9d058e614000b5efa"
+],
+"key": "Repeat the text that begins with \"As interesting examples of expositions\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 325,
+"title": "Amazon_rainforest",
+"question_ids": [
+"572a03a06aef0514001551aa",
+"572a03a06aef0514001551ab",
+"572a03a06aef0514001551ac",
+"572a03a06aef0514001551ad",
+"572a03a06aef0514001551ae"
+],
+"key": "Repeat the text that begins with \"One computer model of future\" word for word.",
+"tokens": 105,
+"right": false
+},
+{
+"n": 326,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56be5523acb8001400a5032c",
+"56be5523acb8001400a5032d",
+"56be5523acb8001400a5032e",
+"56be5523acb8001400a5032f",
+"56be5523acb8001400a50330",
+"56beb2153aeaaa14008c9225",
+"56beb2153aeaaa14008c9226",
+"56beb2153aeaaa14008c9227",
+"56beb2153aeaaa14008c9228",
+"56beb2153aeaaa14008c9229",
+"56bf23363aeaaa14008c952f",
+"56bf23363aeaaa14008c9530",
+"56bf23363aeaaa14008c9531",
+"56bf23363aeaaa14008c9532",
+"56bf23363aeaaa14008c9533",
+"56d6f0770d65d21400198268",
+"56d6f0770d65d21400198269",
+"56d6f0770d65d2140019826a",
+"56d6f0770d65d2140019826c",
+"56d98fbfdc89441400fdb562",
+"56d98fbfdc89441400fdb563",
+"56d98fbfdc89441400fdb564",
+"56d98fbfdc89441400fdb565"
+],
+"key": "Repeat the text that begins with \"On May 21, 2013, NFL\" word for word.",
+"tokens": 94,
+"right": true
+},
+{
+"n": 327,
+"title": "Immune_system",
+"question_ids": [
+"5728fc2eaf94a219006a9ec7",
+"5728fc2eaf94a219006a9ec8",
+"5728fc2eaf94a219006a9ec9",
+"5728fc2eaf94a219006a9eca",
+"5728fc2eaf94a219006a9ecb"
+],
+"key": "Repeat the text that begins with \"Chemical barriers also protect against\" word for word.",
+"tokens": 102,
+"right": true
+},
+{
+"n": 328,
+"title": "Victoria_(Australia)",
+"question_ids": [
+"570d4c3bfed7b91900d45e31",
+"570d4c3bfed7b91900d45e33",
+"570d4c3bfed7b91900d45e32",
+"570d4c3bfed7b91900d45e34",
+"570d4c3bfed7b91900d45e35"
+],
+"key": "Repeat the text that begins with \"In 1854 at Ballarat there\" word for word.",
+"tokens": 113,
+"right": false
+},
+{
+"n": 329,
+"title": "Sky_(United_Kingdom)",
+"question_ids": [
+"57094d489928a8140047150a",
+"57094d489928a8140047150b",
+"57094d489928a8140047150c",
+"57094d489928a8140047150d",
+"57094d489928a8140047150e"
+],
+"key": "Repeat the text that begins with \"BSkyB utilises the VideoGuard pay-TV\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 330,
+"title": "Steam_engine",
+"question_ids": [
+"5711651050c2381900b54acb",
+"5711651050c2381900b54acc",
+"5711651050c2381900b54acd",
+"5711651050c2381900b54ace",
+"5711651050c2381900b54acf"
+],
+"key": "Repeat the text that begins with \"Other components are often present;\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 331,
+"title": "Genghis_Khan",
+"question_ids": [
+"57273887dd62a815002e99a2",
+"57273887dd62a815002e99a3",
+"57273887dd62a815002e99a4",
+"57273887dd62a815002e99a5"
+],
+"key": "Repeat the text that begins with \"There were tax exemptions for\" word for word.",
+"tokens": 102,
+"right": true
+},
+{
+"n": 332,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56beb97c3aeaaa14008c92db",
+"56beb97c3aeaaa14008c92dc",
+"56beb97c3aeaaa14008c92dd",
+"56beb97c3aeaaa14008c92de",
+"56beb97c3aeaaa14008c92df",
+"56bf6c3e3aeaaa14008c9615",
+"56bf6c3e3aeaaa14008c9617",
+"56d709ef0d65d21400198306",
+"56d709ef0d65d21400198307"
+],
+"key": "Repeat the text that begins with \"With Rivera having been a\" word for word.",
+"tokens": 62,
+"right": true
+},
+{
+"n": 333,
+"title": "Steam_engine",
+"question_ids": [
+"5711488ab654c5140001fc3d",
+"5711488ab654c5140001fc3e",
+"5711488ab654c5140001fc3f",
+"5711488ab654c5140001fc40",
+"5711488ab654c5140001fc41"
+],
+"key": "Repeat the text that begins with \"In most reciprocating piston engines,\" word for word.",
+"tokens": 117,
+"right": true
+},
+{
+"n": 334,
+"title": "Force",
+"question_ids": [
+"5737a0acc3c5551400e51f47",
+"5737a0acc3c5551400e51f48",
+"5737a0acc3c5551400e51f49",
+"5737a0acc3c5551400e51f4a",
+"5737a0acc3c5551400e51f4b"
+],
+"key": "Repeat the text that begins with \"Newton's laws and Newtonian mechanics\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 335,
+"title": "Chloroplast",
+"question_ids": [
+"5729544c3f37b31900478257",
+"5729544c3f37b31900478258",
+"5729544c3f37b31900478259",
+"5729544c3f37b3190047825a",
+"5729544c3f37b3190047825b"
+],
+"key": "Repeat the text that begins with \"Chloroplasts are highly dynamic—they circulate\" word for word.",
+"tokens": 99,
+"right": false
+},
+{
+"n": 336,
+"title": "Martin_Luther",
+"question_ids": [
+"56f80604a6d7ea1400e17387",
+"56f80604a6d7ea1400e17388",
+"56f80604a6d7ea1400e17389",
+"56f80604a6d7ea1400e1738a",
+"56f80604a6d7ea1400e1738b"
+],
+"key": "Repeat the text that begins with \"According to scholars Walter Krämer,\" word for word.",
+"tokens": 84,
+"right": true
+},
+{
+"n": 337,
+"title": "Normans",
+"question_ids": [
+"56de16ca4396321400ee25c5",
+"56de16ca4396321400ee25c6",
+"56de16ca4396321400ee25c7",
+"56de16ca4396321400ee25c8"
+],
+"key": "Repeat the text that begins with \"In 1066, Duke William II\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 338,
+"title": "Teacher",
+"question_ids": [
+"56e74e4800c9c71400d76f76",
+"56e74e4800c9c71400d76f77",
+"56e74e4800c9c71400d76f78",
+"56e74e4800c9c71400d76f79",
+"56e74e4800c9c71400d76f7a"
+],
+"key": "Repeat the text that begins with \"There are a variety of\" word for word.",
+"tokens": 59,
+"right": true
+},
+{
+"n": 339,
+"title": "Fresno,_California",
+"question_ids": [
+"5725e748ec44d21400f3d733",
+"5725e748ec44d21400f3d734",
+"5725e748ec44d21400f3d735",
+"5725e748ec44d21400f3d736"
+],
+"key": "Repeat the text that begins with \"The area is also known\" word for word.",
+"tokens": 99,
+"right": true
+},
+{
+"n": 340,
+"title": "University_of_Chicago",
+"question_ids": [
+"572867543acd2414000df9a1",
+"572867543acd2414000df9a2",
+"572867543acd2414000df9a3",
+"572867543acd2414000df9a4",
+"572867543acd2414000df9a5"
+],
+"key": "Repeat the text that begins with \"There are fifteen fraternities and\" word for word.",
+"tokens": 121,
+"right": true
+},
+{
+"n": 341,
+"title": "Teacher",
+"question_ids": [
+"56e7560937bdd419002c3e8b",
+"56e7560937bdd419002c3e8c",
+"56e7560937bdd419002c3e8d",
+"56e7560937bdd419002c3e8e",
+"56e7560937bdd419002c3e8f"
+],
+"key": "Repeat the text that begins with \"This is true throughout most\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 342,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8ce779b226e1400dd103d",
+"56f8ce779b226e1400dd103e",
+"56f8ce779b226e1400dd103f",
+"56f8ce779b226e1400dd1040",
+"56f8ce779b226e1400dd1041"
+],
+"key": "Repeat the text that begins with \"Luther is honoured on 18\" word for word.",
+"tokens": 50,
+"right": true
+},
+{
+"n": 343,
+"title": "Packet_switching",
+"question_ids": [
+"57263cfcec44d21400f3dc8d",
+"57263cfcec44d21400f3dc8e",
+"57263cfcec44d21400f3dc8f",
+"57263cfcec44d21400f3dc90"
+],
+"key": "Repeat the text that begins with \"AppleTalk was a proprietary suite\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 344,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8a6969e9bad19000a025b",
+"56f8a6969e9bad19000a025c",
+"56f8a6969e9bad19000a025d",
+"56f8a6969e9bad19000a025e",
+"56f8a6969e9bad19000a025f"
+],
+"key": "Repeat the text that begins with \"On the other hand, Luther\" word for word.",
+"tokens": 105,
+"right": false
+},
+{
+"n": 345,
+"title": "Southern_California",
+"question_ids": [
+"570610b275f01819005e792a",
+"570610b275f01819005e792b",
+"570610b275f01819005e792c",
+"570610b275f01819005e792d",
+"570610b275f01819005e792e"
+],
+"key": "Repeat the text that begins with \"Southern California is home to\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 346,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8c43d9b226e1400dd0f61",
+"56f8c43d9b226e1400dd0f62",
+"56f8c43d9b226e1400dd0f63",
+"56f8c43d9b226e1400dd0f64",
+"56f8c43d9b226e1400dd0f65"
+],
+"key": "Repeat the text that begins with \"His poor physical health made\" word for word.",
+"tokens": 87,
+"right": true
+},
+{
+"n": 347,
+"title": "Intergovernmental_Panel_on_Climate_Change",
+"question_ids": [
+"57293d6d1d046914007791b7",
+"57293d6d1d046914007791b8",
+"57293d6d1d046914007791b9",
+"57293d6d1d046914007791ba",
+"57293d6d1d046914007791bb"
+],
+"key": "Repeat the text that begins with \"Each chapter has a number\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 348,
+"title": "Southern_California",
+"question_ids": [
+"5705ffde52bb891400689784",
+"5705ffde52bb891400689785",
+"5705ffde52bb891400689786",
+"5705ffde52bb891400689787",
+"5705ffde52bb891400689788"
+],
+"key": "Repeat the text that begins with \"Many faults are able to\" word for word.",
+"tokens": 72,
+"right": true
+},
+{
+"n": 349,
+"title": "Chloroplast",
+"question_ids": [
+"57297427af94a219006aa453",
+"57297427af94a219006aa454",
+"57297427af94a219006aa455",
+"57297427af94a219006aa456"
+],
+"key": "Repeat the text that begins with \"Chloroplasts can serve as cellular\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 350,
+"title": "Immune_system",
+"question_ids": [
+"572a0b0b6aef0514001551f6",
+"572a0b0b6aef0514001551f7",
+"572a0b0b6aef0514001551f8",
+"572a0b0b6aef0514001551f9"
+],
+"key": "Repeat the text that begins with \"Clearly, some tumors evade the\" word for word.",
+"tokens": 98,
+"right": true
+},
+{
+"n": 351,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56be5333acb8001400a5030a",
+"56be5333acb8001400a5030b",
+"56be5333acb8001400a5030c",
+"56be5333acb8001400a5030d",
+"56be5333acb8001400a5030e",
+"56beaf5e3aeaaa14008c91fd",
+"56beaf5e3aeaaa14008c91fe",
+"56beaf5e3aeaaa14008c91ff",
+"56beaf5e3aeaaa14008c9200",
+"56beaf5e3aeaaa14008c9201",
+"56bf1ae93aeaaa14008c951b",
+"56bf1ae93aeaaa14008c951c",
+"56bf1ae93aeaaa14008c951e",
+"56bf1ae93aeaaa14008c951f",
+"56d2051ce7d4791d00902608",
+"56d2051ce7d4791d00902609",
+"56d2051ce7d4791d0090260a",
+"56d2051ce7d4791d0090260b",
+"56d602631c85041400946ed8",
+"56d602631c85041400946eda",
+"56d602631c85041400946edb",
+"56d602631c85041400946edc",
+"56d98c53dc89441400fdb544",
+"56d98c53dc89441400fdb545",
+"56d98c53dc89441400fdb546",
+"56d98c53dc89441400fdb548"
+],
+"key": "Repeat the text that begins with \"CBS broadcast Super Bowl 50\" word for word.",
+"tokens": 100,
+"right": false
+},
+{
+"n": 352,
+"title": "Immune_system",
+"question_ids": [
+"5729f9953f37b3190047861f",
+"5729f9953f37b31900478620",
+"5729f9953f37b31900478621",
+"5729f9953f37b31900478622"
+],
+"key": "Repeat the text that begins with \"Hormones can act as immunomodulators,\" word for word.",
+"tokens": 100,
+"right": false
+},
+{
+"n": 353,
+"title": "Civil_disobedience",
+"question_ids": [
+"572807802ca10214002d9bf8",
+"572807802ca10214002d9bf9",
+"572807802ca10214002d9bfa",
+"572807802ca10214002d9bfb",
+"572807802ca10214002d9bfc",
+"5728d7c54b864d1900164f4c",
+"5728d7c54b864d1900164f4d",
+"5728d7c54b864d1900164f4e",
+"5728d7c54b864d1900164f4f",
+"5728d7c54b864d1900164f50"
+],
+"key": "Repeat the text that begins with \"LeGrande writes that \"the formulation\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 354,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8907faef23719006261b2",
+"56f8907faef23719006261b3",
+"56f8907faef23719006261b4",
+"56f8907faef23719006261b5",
+"56f8907faef23719006261b6"
+],
+"key": "Repeat the text that begins with \"Despite the disagreements on the\" word for word.",
+"tokens": 91,
+"right": true
+},
+{
+"n": 355,
+"title": "Southern_California",
+"question_ids": [
+"5705f13d52bb8914006896f0",
+"5705f13d52bb8914006896f1",
+"5705f13d52bb8914006896f2",
+"5705f13d52bb8914006896f3",
+"5705f13d52bb8914006896f4"
+],
+"key": "Repeat the text that begins with \"In 1900, the Los Angeles\" word for word.",
+"tokens": 63,
+"right": true
+},
+{
+"n": 356,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56df9ee138dc421700152108",
+"56df9ee138dc421700152109",
+"56df9ee138dc42170015210a",
+"56df9ee138dc42170015210b",
+"56df9ee138dc42170015210c",
+"56e0b9d57aa994140058e6c1",
+"56e0b9d57aa994140058e6c2",
+"56e0b9d57aa994140058e6c3",
+"56e0b9d57aa994140058e6c4",
+"56e0b9d57aa994140058e6c5"
+],
+"key": "Repeat the text that begins with \"Tesla gained experience in telephony\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 357,
+"title": "Martin_Luther",
+"question_ids": [
+"56f80fdfaef2371900625d95",
+"56f80fdfaef2371900625d96",
+"56f80fdfaef2371900625d97",
+"56f80fdfaef2371900625d98",
+"56f80fdfaef2371900625d99"
+],
+"key": "Repeat the text that begins with \"Archbishop Albrecht of Mainz and\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 358,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1bd4acd28a01900c67afc",
+"56e1bd4acd28a01900c67afd",
+"56e1bd4acd28a01900c67afe",
+"56e1bd4acd28a01900c67aff"
+],
+"key": "Repeat the text that begins with \"Upper and lower bounds are\" word for word.",
+"tokens": 77,
+"right": true
+},
+{
+"n": 359,
+"title": "Rhine",
+"question_ids": [
+"572f6a0ba23a5019007fc5eb",
+"572f6a0ba23a5019007fc5ec",
+"572f6a0ba23a5019007fc5ed",
+"572f6a0ba23a5019007fc5ee",
+"572ff12e04bcaa1900d76eff",
+"572ff12e04bcaa1900d76f00",
+"572ff12e04bcaa1900d76f02",
+"572ff12e04bcaa1900d76f03"
+],
+"key": "Repeat the text that begins with \"Between Bingen and Bonn, the\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 360,
+"title": "Steam_engine",
+"question_ids": [
+"5711607f2419e314009555cd",
+"5711607f2419e314009555ce",
+"5711607f2419e314009555cf",
+"5711607f2419e314009555d0",
+"5711607f2419e314009555d1"
+],
+"key": "Repeat the text that begins with \"The weight of boilers and\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 361,
+"title": "Southern_California",
+"question_ids": [
+"5706149552bb891400689880",
+"5706149552bb891400689881",
+"5706149552bb891400689882",
+"5706149552bb891400689883",
+"5706149552bb891400689884"
+],
+"key": "Repeat the text that begins with \"From 2005 to 2014, there\" word for word.",
+"tokens": 83,
+"right": true
+},
+{
+"n": 362,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bebd713aeaaa14008c932f",
+"56bebd713aeaaa14008c9330",
+"56bebd713aeaaa14008c9331",
+"56bf555e3aeaaa14008c95d3",
+"56bf555e3aeaaa14008c95d4",
+"56bf555e3aeaaa14008c95d5",
+"56d714cd0d65d21400198356",
+"56d714cd0d65d21400198358",
+"56d714cd0d65d21400198359",
+"56d9b43edc89441400fdb700",
+"56d9b43edc89441400fdb701"
+],
+"key": "Repeat the text that begins with \"In addition, there are $2\" word for word.",
+"tokens": 102,
+"right": false
+},
+{
+"n": 363,
+"title": "Martin_Luther",
+"question_ids": [
+"56f884cba6d7ea1400e17707",
+"56f884cba6d7ea1400e17708",
+"56f884cba6d7ea1400e17709",
+"56f884cba6d7ea1400e1770a"
+],
+"key": "Repeat the text that begins with \"The Lutheran theologian Franz Pieper\" word for word.",
+"tokens": 58,
+"right": true
+},
+{
+"n": 364,
+"title": "Huguenot",
+"question_ids": [
+"57107c24a58dae1900cd69e8",
+"57107c24a58dae1900cd69e9",
+"57107c24a58dae1900cd69ea",
+"57107c24a58dae1900cd69eb",
+"57107c24a58dae1900cd69ec"
+],
+"key": "Repeat the text that begins with \"Stadtholder William III of Orange,\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 365,
+"title": "Teacher",
+"question_ids": [
+"56e75b8237bdd419002c3ed1",
+"56e75b8237bdd419002c3ed2",
+"56e75b8237bdd419002c3ed3",
+"56e75b8237bdd419002c3ed4",
+"56e75b8237bdd419002c3ed5"
+],
+"key": "Repeat the text that begins with \"A modern example of school\" word for word.",
+"tokens": 88,
+"right": true
+},
+{
+"n": 366,
+"title": "Force",
+"question_ids": [
+"573796edc3c5551400e51f33",
+"573796edc3c5551400e51f34",
+"573796edc3c5551400e51f35",
+"573796edc3c5551400e51f36",
+"573796edc3c5551400e51f37"
+],
+"key": "Repeat the text that begins with \"The strong force only acts\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 367,
+"title": "Islamism",
+"question_ids": [
+"5730040f947a6a140053cf4c",
+"5730040f947a6a140053cf4d",
+"5730040f947a6a140053cf4e",
+"5730040f947a6a140053cf4f",
+"5730040f947a6a140053cf50"
+],
+"key": "Repeat the text that begins with \"Some elements of the Brotherhood,\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 368,
+"title": "Teacher",
+"question_ids": [
+"56e762fe00c9c71400d77072",
+"56e762fe00c9c71400d77073",
+"56e762fe00c9c71400d77074",
+"56e762fe00c9c71400d77075",
+"56e762fe00c9c71400d77076"
+],
+"key": "Repeat the text that begins with \"Teachers that exhibit enthusiasm can\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 369,
+"title": "Private_school",
+"question_ids": [
+"57274b35f1498d1400e8f5d4",
+"57274b35f1498d1400e8f5d5",
+"57274b35f1498d1400e8f5d6",
+"57274b35f1498d1400e8f5d7"
+],
+"key": "Repeat the text that begins with \"Ergänzungsschulen are secondary or post-secondary\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 370,
+"title": "Yuan_dynasty",
+"question_ids": [
+"572885023acd2414000dfa83",
+"572885023acd2414000dfa84",
+"572885023acd2414000dfa85",
+"572885023acd2414000dfa86",
+"572885023acd2414000dfa87"
+],
+"key": "Repeat the text that begins with \"The reason for the order\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 371,
+"title": "American_Broadcasting_Company",
+"question_ids": [
+"57275273dd62a815002e9b16",
+"57275273dd62a815002e9b17",
+"57275273dd62a815002e9b18",
+"57275273dd62a815002e9b19"
+],
+"key": "Repeat the text that begins with \"Also part of the library\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 372,
+"title": "Teacher",
+"question_ids": [
+"56e75d5037bdd419002c3ef5",
+"56e75d5037bdd419002c3ef6",
+"56e75d5037bdd419002c3ef7",
+"56e75d5037bdd419002c3ef8"
+],
+"key": "Repeat the text that begins with \"Whilst this is the consensus\" word for word.",
+"tokens": 95,
+"right": true
+},
+{
+"n": 373,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8c9719e9bad19000a04e0",
+"56f8c9719e9bad19000a04e1",
+"56f8c9719e9bad19000a04e2",
+"56f8c9719e9bad19000a04e3",
+"56f8c9719e9bad19000a04e4"
+],
+"key": "Repeat the text that begins with \"An apoplectic stroke deprived him\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 374,
+"title": "Martin_Luther",
+"question_ids": [
+"56f867e3a6d7ea1400e175d7",
+"56f867e3a6d7ea1400e175d8",
+"56f867e3a6d7ea1400e175d9",
+"56f867e3a6d7ea1400e175da",
+"56f867e3a6d7ea1400e175db"
+],
+"key": "Repeat the text that begins with \"The catechism is one of\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 375,
+"title": "Teacher",
+"question_ids": [
+"56e748a200c9c71400d76f37",
+"56e748a200c9c71400d76f38",
+"56e748a200c9c71400d76f39",
+"56e748a200c9c71400d76f3a"
+],
+"key": "Repeat the text that begins with \"A teacher's role may vary\" word for word.",
+"tokens": 39,
+"right": true
+},
+{
+"n": 376,
+"title": "Teacher",
+"question_ids": [
+"56e7477700c9c71400d76f23",
+"56e7477700c9c71400d76f24",
+"56e7477700c9c71400d76f25",
+"56e7477700c9c71400d76f26",
+"56e7477700c9c71400d76f27"
+],
+"key": "Repeat the text that begins with \"The role of teacher is\" word for word.",
+"tokens": 110,
+"right": true
+},
+{
+"n": 377,
+"title": "Islamism",
+"question_ids": [
+"57302700a23a5019007fce89",
+"57302700a23a5019007fce8a",
+"57302700a23a5019007fce8b",
+"57302700a23a5019007fce8c",
+"57302700a23a5019007fce8d"
+],
+"key": "Repeat the text that begins with \"For many years, Sudan had\" word for word.",
+"tokens": 106,
+"right": false
+},
+{
+"n": 378,
+"title": "Teacher",
+"question_ids": [
+"56e769dc00c9c71400d770e8",
+"56e769dc00c9c71400d770e9",
+"56e769dc00c9c71400d770ea",
+"56e769dc00c9c71400d770eb",
+"56e769dc00c9c71400d770ec"
+],
+"key": "Repeat the text that begins with \"Chris Keates, the general secretary\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 379,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56be53b8acb8001400a50314",
+"56be53b8acb8001400a50315",
+"56be53b8acb8001400a50316",
+"56beafca3aeaaa14008c9207",
+"56beafca3aeaaa14008c9208",
+"56bf42f53aeaaa14008c95a3",
+"56d2053ae7d4791d00902610",
+"56d6edd00d65d21400198250",
+"56d6edd00d65d21400198251",
+"56d98d0adc89441400fdb54e",
+"56d98d0adc89441400fdb54f"
+],
+"key": "Repeat the text that begins with \"In early 2012, NFL Commissioner\" word for word.",
+"tokens": 47,
+"right": true
+},
+{
+"n": 380,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56be4eafacb8001400a50302",
+"56be4eafacb8001400a50303",
+"56be4eafacb8001400a50304",
+"56beab833aeaaa14008c91d2",
+"56beab833aeaaa14008c91d3",
+"56beab833aeaaa14008c91d4",
+"56beae423aeaaa14008c91f4",
+"56beae423aeaaa14008c91f5",
+"56beae423aeaaa14008c91f6",
+"56beae423aeaaa14008c91f7",
+"56bf17653aeaaa14008c9511",
+"56bf17653aeaaa14008c9513",
+"56bf17653aeaaa14008c9514",
+"56bf17653aeaaa14008c9515",
+"56d204ade7d4791d00902603",
+"56d204ade7d4791d00902604",
+"56d601e41c85041400946ece",
+"56d601e41c85041400946ecf",
+"56d601e41c85041400946ed0",
+"56d601e41c85041400946ed1",
+"56d601e41c85041400946ed2",
+"56d98b33dc89441400fdb53b",
+"56d98b33dc89441400fdb53c",
+"56d98b33dc89441400fdb53d",
+"56d98b33dc89441400fdb53e"
+],
+"key": "Repeat the text that begins with \"The Broncos took an early\" word for word.",
+"tokens": 84,
+"right": true
+},
+{
+"n": 381,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e181d9e3433e1400422fa0",
+"56e181d9e3433e1400422fa1",
+"56e181d9e3433e1400422fa2",
+"56e181d9e3433e1400422fa3",
+"56e181d9e3433e1400422fa4"
+],
+"key": "Repeat the text that begins with \"When considering computational problems, a\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 382,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e12477e3433e1400422c5e",
+"56e12477e3433e1400422c5f",
+"56e12477e3433e1400422c60",
+"56e12477e3433e1400422c61"
+],
+"key": "Repeat the text that begins with \"Tesla made predictions about the\" word for word.",
+"tokens": 73,
+"right": true
+},
+{
+"n": 383,
+"title": "Apollo_program",
+"question_ids": [
+"5725f239271a42140099d35d",
+"5725f239271a42140099d35e",
+"5725f239271a42140099d35f",
+"5725f239271a42140099d360",
+"5725f239271a42140099d361"
+],
+"key": "Repeat the text that begins with \"The Moon landing data was\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 384,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fd73e947a6a140053cd32",
+"572fd73e947a6a140053cd33",
+"572fd73e947a6a140053cd34",
+"572fd73e947a6a140053cd35"
+],
+"key": "Repeat the text that begins with \"Several procedures enable the Scottish\" word for word.",
+"tokens": 100,
+"right": true
+},
+{
+"n": 385,
+"title": "Construction",
+"question_ids": [
+"572753335951b619008f8853",
+"572753335951b619008f8854",
+"572753335951b619008f8855",
+"572753335951b619008f8856",
+"572753335951b619008f8857"
+],
+"key": "Repeat the text that begins with \"This is the most common\" word for word.",
+"tokens": 106,
+"right": true
+},
+{
+"n": 386,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1b355e3433e14004230b0",
+"56e1b355e3433e14004230b1",
+"56e1b355e3433e14004230b2",
+"56e1b355e3433e14004230b3"
+],
+"key": "Repeat the text that begins with \"However, some computational problems are\" word for word.",
+"tokens": 101,
+"right": true
+},
+{
+"n": 387,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56dfa3394a1a83140091ebfc",
+"56dfa3394a1a83140091ebfd",
+"56dfa3394a1a83140091ebfe",
+"56dfa3394a1a83140091ebff",
+"56dfa3394a1a83140091ec00",
+"56e0c2bc231d4119001ac389",
+"56e0c2bc231d4119001ac38a",
+"56e0c2bc231d4119001ac38b",
+"56e0c2bc231d4119001ac38c"
+],
+"key": "Repeat the text that begins with \"In 1874, Tesla evaded being\" word for word.",
+"tokens": 94,
+"right": false
+},
+{
+"n": 388,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1febfe3433e1400423236",
+"56e1febfe3433e1400423237",
+"56e1febfe3433e1400423238",
+"56e1febfe3433e1400423239",
+"56e1febfe3433e140042323a"
+],
+"key": "Repeat the text that begins with \"What intractability means in practice\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 389,
+"title": "Huguenot",
+"question_ids": [
+"5710f114a58dae1900cd6b60",
+"5710f114a58dae1900cd6b61",
+"5710f114a58dae1900cd6b62",
+"5710f114a58dae1900cd6b63",
+"5710f114a58dae1900cd6b64"
+],
+"key": "Repeat the text that begins with \"Both before and after the\" word for word.",
+"tokens": 120,
+"right": true
+},
+{
+"n": 390,
+"title": "Teacher",
+"question_ids": [
+"56e7550700c9c71400d76fc6",
+"56e7550700c9c71400d76fc7",
+"56e7550700c9c71400d76fc8",
+"56e7550700c9c71400d76fc9",
+"56e7550700c9c71400d76fca"
+],
+"key": "Repeat the text that begins with \"Perhaps the most significant difference\" word for word.",
+"tokens": 105,
+"right": true
+},
+{
+"n": 391,
+"title": "Martin_Luther",
+"question_ids": [
+"56f84b68aef2371900625fa7",
+"56f84b68aef2371900625fa8",
+"56f84b68aef2371900625fa9",
+"56f84b68aef2371900625faa",
+"56f84b68aef2371900625fab"
+],
+"key": "Repeat the text that begins with \"Luther next set about reversing\" word for word.",
+"tokens": 78,
+"right": true
+},
+{
+"n": 392,
+"title": "Steam_engine",
+"question_ids": [
+"57114dfb50c2381900b54a53",
+"57114dfb50c2381900b54a54",
+"57114dfb50c2381900b54a55",
+"57114dfb50c2381900b54a56"
+],
+"key": "Repeat the text that begins with \"The working fluid in a\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 393,
+"title": "Teacher",
+"question_ids": [
+"56e76c6a00c9c71400d7710e",
+"56e76c6a00c9c71400d7710f",
+"56e76c6a00c9c71400d77110",
+"56e76c6a00c9c71400d77111",
+"56e76c6a00c9c71400d77112"
+],
+"key": "Repeat the text that begins with \"There are several ways to\" word for word.",
+"tokens": 74,
+"right": true
+},
+{
+"n": 394,
+"title": "Rhine",
+"question_ids": [
+"572f64ccb2c2fd14005680b7",
+"572f64ccb2c2fd14005680b8",
+"572f64ccb2c2fd14005680b9",
+"572f64ccb2c2fd14005680ba",
+"572f64ccb2c2fd14005680bb",
+"572feddda23a5019007fcb5b",
+"572feddda23a5019007fcb5c",
+"572feddda23a5019007fcb5d",
+"572feddda23a5019007fcb5e",
+"572feddda23a5019007fcb5f"
+],
+"key": "Repeat the text that begins with \"The Upper Rhine region was\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 395,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56beb7953aeaaa14008c92ab",
+"56beb7953aeaaa14008c92ac",
+"56beb7953aeaaa14008c92ad",
+"56beb7953aeaaa14008c92ae",
+"56beb7953aeaaa14008c92af",
+"56bf36b93aeaaa14008c9561",
+"56bf36b93aeaaa14008c9562",
+"56bf36b93aeaaa14008c9563",
+"56bf36b93aeaaa14008c9564",
+"56bf36b93aeaaa14008c9565",
+"56d7018a0d65d214001982c2",
+"56d7018a0d65d214001982c3",
+"56d7018a0d65d214001982c5",
+"56d99f99dc89441400fdb628",
+"56d99f99dc89441400fdb629",
+"56d99f99dc89441400fdb62c"
+],
+"key": "Repeat the text that begins with \"The Broncos defeated the Pittsburgh\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 396,
+"title": "Force",
+"question_ids": [
+"57379a4b1c456719005744cd",
+"57379a4b1c456719005744ce",
+"57379a4b1c456719005744cf",
+"57379a4b1c456719005744d0"
+],
+"key": "Repeat the text that begins with \"The normal force is due\" word for word.",
+"tokens": 116,
+"right": true
+},
+{
+"n": 397,
+"title": "Pharmacy",
+"question_ids": [
+"5726f635dd62a815002e9657",
+"5726f635dd62a815002e9656",
+"5726f635dd62a815002e9658",
+"5726f635dd62a815002e9659"
+],
+"key": "Repeat the text that begins with \"In some rural areas in\" word for word.",
+"tokens": 109,
+"right": false
+},
+{
+"n": 398,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e1075ae3433e1400422afa",
+"56e1075ae3433e1400422afb",
+"56e1075ae3433e1400422afc",
+"56e1075ae3433e1400422afd",
+"56e1075ae3433e1400422afe"
+],
+"key": "Repeat the text that begins with \"Before World War I, Tesla\" word for word.",
+"tokens": 104,
+"right": false
+},
+{
+"n": 399,
+"title": "Genghis_Khan",
+"question_ids": [
+"57269e8a5951b619008f77f5",
+"57269e8a5951b619008f77f6",
+"57269e8a5951b619008f77f7",
+"57269e8a5951b619008f77f8",
+"57269e8a5951b619008f77f9"
+],
+"key": "Repeat the text that begins with \"He came to power by\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 400,
+"title": "Victoria_(Australia)",
+"question_ids": [
+"570d529fb3d812140066d6bb",
+"570d529fb3d812140066d6bc",
+"570d529fb3d812140066d6bd",
+"570d529fb3d812140066d6be",
+"570d529fb3d812140066d6bf"
+],
+"key": "Repeat the text that begins with \"Major events also play a\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 401,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7f2e0aef2371900625cb0",
+"56f7f2e0aef2371900625cb1",
+"56f7f2e0aef2371900625cb2",
+"56f7f2e0aef2371900625cb3",
+"56f7f2e0aef2371900625cb4"
+],
+"key": "Repeat the text that begins with \"On 19 October 1512, he\" word for word.",
+"tokens": 78,
+"right": true
+},
+{
+"n": 402,
+"title": "Fresno,_California",
+"question_ids": [
+"5725e45689a1e219009ac048",
+"5725e45689a1e219009ac049",
+"5725e45689a1e219009ac04a",
+"5725e45689a1e219009ac04b",
+"5725e45689a1e219009ac04c"
+],
+"key": "Repeat the text that begins with \"The neighborhood features restaurants, live\" word for word.",
+"tokens": 111,
+"right": true
+},
+{
+"n": 403,
+"title": "Victoria_(Australia)",
+"question_ids": [
+"570d2f5bfed7b91900d45ccf",
+"570d2f5bfed7b91900d45cd0",
+"570d2f5bfed7b91900d45cd1",
+"570d2f5bfed7b91900d45cd2",
+"570d2f5bfed7b91900d45cd3"
+],
+"key": "Repeat the text that begins with \"Victoria has a written constitution\" word for word.",
+"tokens": 119,
+"right": true
+},
+{
+"n": 404,
+"title": "Nikola_Tesla",
+"question_ids": [
+"56e11996e3433e1400422bde",
+"56e11996e3433e1400422bdf",
+"56e11996e3433e1400422be0",
+"56e11996e3433e1400422be1"
+],
+"key": "Repeat the text that begins with \"Tesla obtained around 300 patents\" word for word.",
+"tokens": 107,
+"right": true
+},
+{
+"n": 405,
+"title": "Computational_complexity_theory",
+"question_ids": [
+"56e1f10ee3433e1400423222",
+"56e1f10ee3433e1400423223",
+"56e1f10ee3433e1400423224",
+"56e1f10ee3433e1400423225",
+"56e1f10ee3433e1400423226"
+],
+"key": "Repeat the text that begins with \"Similarly, it is not known\" word for word.",
+"tokens": 63,
+"right": true
+},
+{
+"n": 406,
+"title": "Warsaw",
+"question_ids": [
+"57332a734776f41900660726",
+"57332a734776f41900660727",
+"57332a734776f41900660728",
+"57332a734776f41900660729",
+"57332a734776f4190066072a"
+],
+"key": "Repeat the text that begins with \"Warsaw remained the capital of\" word for word.",
+"tokens": 115,
+"right": true
+},
+{
+"n": 407,
+"title": "Economic_inequality",
+"question_ids": [
+"572a07a86aef0514001551d2",
+"572a07a86aef0514001551d3",
+"572a07a86aef0514001551d4",
+"572a07a86aef0514001551d5",
+"572a07a86aef0514001551d6"
+],
+"key": "Repeat the text that begins with \"In recent years the characteristic\" word for word.",
+"tokens": 109,
+"right": true
+},
+{
+"n": 408,
+"title": "Martin_Luther",
+"question_ids": [
+"56f7fde8a6d7ea1400e17367",
+"56f7fde8a6d7ea1400e17368",
+"56f7fde8a6d7ea1400e17369",
+"56f7fde8a6d7ea1400e1736a",
+"56f7fde8a6d7ea1400e1736b"
+],
+"key": "Repeat the text that begins with \"In 1516, Johann Tetzel, a\" word for word.",
+"tokens": 108,
+"right": false
+},
+{
+"n": 409,
+"title": "Imperialism",
+"question_ids": [
+"5730909d8ab72b1400f9c58a",
+"5730909d8ab72b1400f9c58b",
+"5730909d8ab72b1400f9c58c",
+"5730909d8ab72b1400f9c58d",
+"5730909d8ab72b1400f9c58e"
+],
+"key": "Repeat the text that begins with \"To better illustrate this idea,\" word for word.",
+"tokens": 103,
+"right": true
+},
+{
+"n": 410,
+"title": "Fresno,_California",
+"question_ids": [
+"5725d34aec44d21400f3d639",
+"5725d34aec44d21400f3d63a",
+"5725d34aec44d21400f3d63b",
+"5725d34aec44d21400f3d63c",
+"5725d34aec44d21400f3d63d"
+],
+"key": "Repeat the text that begins with \"In September 1958, Bank of\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 411,
+"title": "Super_Bowl_50",
+"question_ids": [
+"56bebec43aeaaa14008c9349",
+"56bebec43aeaaa14008c934a",
+"56bf5abc3aeaaa14008c95e9",
+"56bf5abc3aeaaa14008c95ea",
+"56d71d150d65d2140019836e",
+"56d71d150d65d2140019836f",
+"56d71d150d65d21400198370",
+"56d9b6a3dc89441400fdb72f",
+"56d9b6a3dc89441400fdb730"
+],
+"key": "Repeat the text that begins with \"The Super Bowl 50 Host\" word for word.",
+"tokens": 70,
+"right": true
+},
+{
+"n": 412,
+"title": "Victoria_and_Albert_Museum",
+"question_ids": [
+"57270676dd62a815002e97f0",
+"57270676dd62a815002e97f1",
+"57270676dd62a815002e97f2",
+"57270676dd62a815002e97f3",
+"57270676dd62a815002e97f4"
+],
+"key": "Repeat the text that begins with \"One of the earliest surviving\" word for word.",
+"tokens": 120,
+"right": false
+},
+{
+"n": 413,
+"title": "Economic_inequality",
+"question_ids": [
+"572a0ecb1d04691400779717",
+"572a0ecb1d04691400779718",
+"572a0ecb1d04691400779719",
+"572a0ecb1d0469140077971a",
+"572a0ecb1d0469140077971b"
+],
+"key": "Repeat the text that begins with \"According to economists David Castells-Quintana\" word for word.",
+"tokens": 118,
+"right": true
+},
+{
+"n": 414,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fc6f204bcaa1900d76cf5",
+"572fc6f204bcaa1900d76cf6",
+"572fc6f204bcaa1900d76cf7",
+"572fc6f204bcaa1900d76cf8",
+"572fc6f204bcaa1900d76cf9"
+],
+"key": "Repeat the text that begins with \"Much of the work of\" word for word.",
+"tokens": 113,
+"right": true
+},
+{
+"n": 415,
+"title": "Kenya",
+"question_ids": [
+"572914f46aef051400154a46",
+"572914f46aef051400154a47",
+"572914f46aef051400154a48",
+"572914f46aef051400154a49"
+],
+"key": "Repeat the text that begins with \"With International Criminal Court trial\" word for word.",
+"tokens": 114,
+"right": true
+},
+{
+"n": 416,
+"title": "Force",
+"question_ids": [
+"573766251c45671900574471",
+"573766251c45671900574472",
+"573766251c45671900574473",
+"573766251c45671900574474"
+],
+"key": "Repeat the text that begins with \"Since forces are perceived as\" word for word.",
+"tokens": 83,
+"right": true
+},
+{
+"n": 417,
+"title": "Southern_California",
+"question_ids": [
+"5706143575f01819005e7950",
+"5706143575f01819005e7951",
+"5706143575f01819005e7952",
+"5706143575f01819005e7953",
+"5706143575f01819005e7954"
+],
+"key": "Repeat the text that begins with \"Professional sports teams in Southern\" word for word.",
+"tokens": 74,
+"right": false
+},
+{
+"n": 418,
+"title": "Scottish_Parliament",
+"question_ids": [
+"572fc78d04bcaa1900d76d07",
+"572fc78d04bcaa1900d76d08",
+"572fc78d04bcaa1900d76d09",
+"572fc78d04bcaa1900d76d0a",
+"572fc78d04bcaa1900d76d0b"
+],
+"key": "Repeat the text that begins with \"Committees comprise a small number\" word for word.",
+"tokens": 112,
+"right": true
+},
+{
+"n": 419,
+"title": "Martin_Luther",
+"question_ids": [
+"56f8046faef2371900625d71",
+"56f8046faef2371900625d72",
+"56f8046faef2371900625d73",
+"56f8046faef2371900625d74"
+],
+"key": "Repeat the text that begins with \"However, this oft-quoted saying of\" word for word.",
+"tokens": 73,
+"right": false
+},
+{
+"n": 420,
+"title": "Private_school",
+"question_ids": [
+"572746addd62a815002e9a5e",
+"572746addd62a815002e9a5f",
+"572746addd62a815002e9a60",
+"572746addd62a815002e9a61"
+],
+"key": "Repeat the text that begins with \"Private schools, also known as\" word for word.",
+"tokens": 120,
+"right": true
+}
+]
