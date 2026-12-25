@@ -1,0 +1,46 @@
+# Chapter IX of Don Quijote (1,978 words) in one memory of a Qwen3 model,
+# taught one block at a time. See paper/paper4_how_much_fits.md, Sections 7
+# and 9. From the root of the repository:
+#
+#   E=configs/experiments/sweep_quijote_ix
+#   T=data/quijote/capitulo_ix.txt
+#   python scripts/recite_text.py prepare --experiment $E.yaml --text $T
+#   python scripts/build_teacher_cache.py --experiment ${E}_m0.yaml
+#   python scripts/sweep_blocks.py --experiment ${E}_m0.yaml
+#   python scripts/recite_text.py recite --experiment $E.yaml --text $T \
+#       --adapters runs/quijote_ix_qwen3_m0_sweep/checkpoint
+#
+# Only the third step works with one block in memory. The others run the whole
+# model without gradients: 16 GB for Qwen3-4B in 32 bits. Any dense Qwen3 will
+# do as model.name; a small one is the quicker first try.
+#
+# The training values are those that worked on SmolLM2-135M. They have not been
+# tried on a larger model. If the error of a block stays above about 1%, raise
+# train.epochs first.
+run_name: quijote_ix_qwen3
+model:
+  name: Qwen/Qwen3-4B
+  dtype: float32              # 16 bits can break the chain of parts
+data:
+  examples_path: data/quijote/sweep_ix.jsonl
+mask:
+  mode: rag_system
+  compaction: remove
+cache:
+  store_full_teacher_inputs: false
+  generation_batch: 8
+  teacher_batch: 8
+train:
+  run_class: open
+  epochs: 200                 # how often each block sees each part
+  micro_batch: 8
+  lr: 0.001
+  hidden_loss: row_nmse
+  v4_teacher_source: online
+  v4_loop_order: item_major
+  v4_loss_positions: visible
+  v4_optimizer: adam
+  lora:
+    enabled: true
+    r: 64
+    alpha: 128
