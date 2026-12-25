@@ -75,6 +75,16 @@ WARMUP = 30             # steps until the full learning rate
 SLICE = 8192            # words, and states, compared at once for the scores
 
 
+def complete(folder: Path) -> bool:
+    """Whether a downloaded model has its weights. The tokenizer alone makes
+    the same folder."""
+    index = folder / "model.safetensors.index.json"
+    if not index.exists():
+        return (folder / "model.safetensors").exists()
+    files = json.loads(index.read_text())["weight_map"].values()
+    return all((folder / file).exists() for file in set(files))
+
+
 class BlockFile:
     """A model of which only the modules that were asked for are in memory."""
 
@@ -105,6 +115,8 @@ class BlockFile:
         try:
             folder = _snapshot_dir(name)
         except LocalEntryNotFoundError:
+            folder = None
+        if not Path(name).is_dir() and not (folder and complete(folder)):
             folder = Path(snapshot_download(
                 name, allow_patterns=["*.safetensors", "*.json"]))
         index = folder / "model.safetensors.index.json"
@@ -456,6 +468,7 @@ def sweep(file, items, windows, folder: Path, train, *, method="train",
         "items": n, "item_tokens": student.start[-1],
         "teacher_exact": exact[0], "exact_before": exact[1],
         "exact": exact[2],
+        "not_exact": [i for i, r in enumerate(right[2]) if not r.all()],
         "argmax_rate": torch.cat(right[2]).float().mean().item(),
         "last_block_miss": after,
         "ordinary_text_same_top_token": (base == ours).float().mean().item(),
@@ -514,7 +527,7 @@ def highest_memory(device) -> dict:
     return {where: round(value / 1e9, 2) for where, value in peak.items()}
 
 
-def load_items(cfg, tokenizer) -> list[tuple]:
+def load_items(cfg, tokenizer) -> tuple[list[tuple], list[str]]:
     from selfupdate.data.dataset import DistillDataset, is_open_answer_dataset
     from selfupdate.teacher.cache import TeacherCache, resolve_cache_dir
     from selfupdate.train.online_v4 import _visible_rows
@@ -526,7 +539,7 @@ def load_items(cfg, tokenizer) -> list[tuple]:
             raise SystemExit(f"no teacher's answers in {folder}: first run "
                              "scripts/build_teacher_cache.py with this YAML")
         cache = TeacherCache(folder, expect_hash=name)
-    items = []
+    items, names = [], []
     for pair in DistillDataset(
             cfg.data.examples_path, cache, tokenizer, need_layers=[],
             student_compaction="remove", cache_source_compaction=(
@@ -536,7 +549,8 @@ def load_items(cfg, tokenizer) -> list[tuple]:
             raise RuntimeError(f"{pair.example_id}: the deployed prompt is "
                                "not the ordinary prompt without the passage")
         items.append((pair.teacher_ids, seen, pair.s_answer.start))
-    return items
+        names.append(pair.example_id)
+    return items, names
 
 
 def main() -> None:
@@ -598,7 +612,7 @@ def main() -> None:
         "_teacher_inputs" if args.inputs == "teacher" else "")
 
     tokenizer = AutoTokenizer.from_pretrained(cfg.model.name)
-    items = load_items(cfg, tokenizer)
+    items, names = load_items(cfg, tokenizer)
     solving = args.method == "equation"
     solve_on, look_at = ordinary_text(
         tokenizer, args.protect, args.windows if solving else 1, 16)
@@ -642,12 +656,17 @@ def main() -> None:
     target = run_dir / "checkpoint"
     write_checkpoint(file, folder, target, cfg.model.name)
     tokenizer.save_pretrained(target)
+    result["not_exact"] = [names[i] for i in result["not_exact"]]
     summary = {"method": args.method, "inputs": args.inputs, **how, **result,
                "seconds": round(time.time() - started, 1)}
     log.log(kind="sweep_summary", **summary)
     log.close()
+    wrong = summary.pop("not_exact")
     print(json.dumps({k: float(f"{v:.4g}") if isinstance(v, float) else v
                       for k, v in summary.items()}, indent=1))
+    if wrong:
+        more = f" and {len(wrong) - 10} more" if len(wrong) > 10 else ""
+        print(f"not yet word for word: {', '.join(wrong[:10])}{more}")
     if result["teacher_exact"] < len(items):
         print(f"The teacher itself would not say {len(items)} but "
               f"{result['teacher_exact']} of these answers word for word.")
