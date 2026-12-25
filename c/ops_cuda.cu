@@ -169,6 +169,58 @@ void turn(float *x, long rows, long heads, long d, const float *pos, const float
     turn_k<<<PER_NUMBER(n)>>>(x, n, heads, d, pos, cs, back ? -1.f : 1.f);
 }
 
+/* rows that visit several places */
+__global__ void pick_k(float *y, const float *x, const float *from, const float *s, size_t n, long d)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    const size_t r = i / d;
+    y[i] = (s ? s[r] : 1) * x[(size_t)from[r] * d + (i - r * d)];
+}
+void pick(float *y, const float *x, const float *from, const float *s, long rows, long d)
+{
+    const size_t n = (size_t)rows * d;
+    pick_k<<<PER_NUMBER(n)>>>(y, x, from, s, n, d);
+}
+__global__ void gather_k(float *y, const float *x, const float *where, const float *s, size_t n, long k, long d, int more)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    const size_t r = i / d, j = i - r * d;
+    float q = more ? y[i] : 0;
+    for (size_t a = r * k; a < (r + 1) * k; a++) q += (s ? s[a] : 1) * x[(size_t)where[a] * d + j];
+    y[i] = q;
+}
+void gather(float *y, const float *x, const float *where, const float *s, long rows, long k, long d, int more)
+{
+    const size_t n = (size_t)rows * d;
+    gather_k<<<PER_NUMBER(n)>>>(y, x, where, s, n, k, d, more);
+}
+__global__ void deposit_k(float *K, long ld, const float *S, const float *r, const float *s, size_t all, long n)
+{
+    size_t i = HERE;
+    if (i < all) K[(size_t)r[i / n] * ld + (size_t)s[i % n]] += S[i];
+}
+void deposit(float *K, long ld, const float *S, const float *r, const float *s, long m, long n)
+{
+    const size_t all = (size_t)m * n;
+    deposit_k<<<PER_NUMBER(all)>>>(K, ld, S, r, s, all, n);
+}
+double inner(const float *a, const float *b, size_t n)
+{
+    double all = 0;
+    for (size_t i = 0; i < n; i += 1 << 26) {           /* in parts: a sum in 32 bits should not grow too long */
+        float s;
+        check(cublasSdot(blas(), n - i < 1 << 26 ? n - i : 1 << 26, a + i, 1, b + i, 1, &s), "inner product");
+        all += s;
+    }
+    return all;
+}
+__global__ void blend_k(float *y, float a, const float *x, float b, size_t n) { size_t i = HERE; if (i < n) y[i] = a * x[i] + (b == 0 ? 0 : b * y[i]); }
+void blend(float *y, float a, const float *x, float b, size_t n) { blend_k<<<PER_NUMBER(n)>>>(y, a, x, b, n); }
+__global__ void stretch_k(float *y, const float *x, float s, size_t n) { size_t i = HERE; if (i < n) y[i] = s * x[i]; }
+void stretch(float *y, const float *x, float s, size_t n) { stretch_k<<<PER_NUMBER(n)>>>(y, x, s, n); }
+
 /* ---------------------------------------------------------------- loops over rows: a crew of threads each */
 #define ALONG(j, n) for (long j = threadIdx.x; j < (n); j += CREW)
 
@@ -263,20 +315,54 @@ __global__ void apart_k(float *out, const float *a, const float *b, long d)
 }
 void apart(float *out, const float *a, const float *b, long rows, long d) { apart_k<<<rows, CREW>>>(out, a, b, d); }
 
-__global__ void top_k(float *best, float *place, const float *x, long n, long first)
+__global__ void agree_k(float *out, const float *x, const float *y, const float *where, long k, long d)
+{
+    __shared__ float pool[CREW];
+    const size_t i = blockIdx.x;
+    const float *a = x + (size_t)where[i] * d, *b = y + i / k * d;
+    float q = 0;
+    ALONG(j, d) q += a[j] * b[j];
+    q = total(q, pool);
+    if (!threadIdx.x) out[i] = q;
+}
+void agree(float *out, const float *x, const float *y, const float *where, long rows, long k, long d)
+{
+    agree_k<<<rows * k, CREW>>>(out, x, y, where, k, d);
+}
+
+__global__ void tally_k(float *high, float *place, float *sum, const float *x, long n, long first)
 {
     __shared__ float pool[CREW];
     const size_t r = blockIdx.x;
-    const float *a = x + r * n;
-    float high = -INFINITY, at = INFINITY;
-    ALONG(j, n) if (a[j] > high) { high = a[j]; at = j; }
-    const float all = highest(high, pool);
-    at = -highest(high == all ? -at : -INFINITY, pool);         /* the first of them, as argmax gives it */
-    if (!threadIdx.x && all > best[r]) { best[r] = all; place[r] = first + at; }
+    const float *a = x + r * n, old = high[r];
+    float best = -INFINITY, at = INFINITY, s = 0;
+    ALONG(j, n) if (a[j] > best) { best = a[j]; at = j; }
+    const float slice = highest(best, pool), top = fmaxf(slice, old);
+    at = -highest(best == slice ? -at : -INFINITY, pool);       /* the first of them, as argmax gives it */
+    ALONG(j, n) s += expf(a[j] - top);
+    s = total(s, pool);
+    if (threadIdx.x) return;
+    if (slice > old) place[r] = first + at;
+    sum[r] = sum[r] * expf(old - top) + s;
+    high[r] = top;
 }
-void top(float *best, float *place, const float *x, long rows, long n, long first)
+void tally(float *high, float *place, float *sum, const float *x, long rows, long n, long first)
 {
-    top_k<<<rows, CREW>>>(best, place, x, n, first);
+    tally_k<<<rows, CREW>>>(high, place, sum, x, n, first);
+}
+__global__ void diverge_k(float *out, const float *x, const float *xh, const float *xs, const float *y, const float *yh, const float *ys, long n)
+{
+    __shared__ float pool[CREW];
+    const size_t r = blockIdx.x;
+    const float *a = x + r * n, *b = y + r * n, za = xh[r] + logf(xs[r]), zb = yh[r] + logf(ys[r]);
+    float s = 0;
+    ALONG(j, n) s += expf(a[j] - za) * ((a[j] - za) - (b[j] - zb));
+    s = total(s, pool);
+    if (!threadIdx.x) out[r] += s;
+}
+void diverge(float *out, const float *x, const float *xh, const float *xs, const float *y, const float *yh, const float *ys, long rows, long n)
+{
+    diverge_k<<<rows, CREW>>>(out, x, xh, xs, y, yh, ys, n);
 }
 
 /* ---------------------------------------------------------------- attention
@@ -323,20 +409,20 @@ static long packs(long texts, const long *start, const long *len, long heads, lo
 }
 
 /* rows of texts to padded matrices; `share` heads read the same keys and values */
-__global__ void gather_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned heads, unsigned share, unsigned d)
+__global__ void spread_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned heads, unsigned share, unsigned d)
 {
     const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
     const unsigned v = i / d, j = i - v * d, u = v / T, r = v - u * T, x = u / heads, h = u - x * heads;
     to[i] = r < place[2 * x + 1] ? from[((size_t)(place[2 * x] + r) * (heads / share) + h / share) * d + j] : 0;
 }
-static void gather(float *to, const float *from, const Pack *k, long heads, long share, long d)
+static void spread(float *to, const float *from, const Pack *k, long heads, long share, long d)
 {
     const size_t n = k->texts * k->T * heads * d;
-    gather_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads, share, d);
+    spread_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads, share, d);
 }
 /* and back; what `share` heads give for the same number is added up */
-__global__ void scatter_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned groups, unsigned share, unsigned d)
+__global__ void unspread_k(float *to, const float *from, unsigned n, const unsigned *place, unsigned T, unsigned groups, unsigned share, unsigned d)
 {
     const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
@@ -346,10 +432,10 @@ __global__ void scatter_k(float *to, const float *from, unsigned n, const unsign
     for (unsigned s = 0; s < share; s++) q += from[(((size_t)(x * groups + g) * share + s) * T + r) * d + j];
     to[((size_t)(place[2 * x] + r) * groups + g) * d + j] = q;
 }
-static void scatter(float *to, const float *from, const Pack *k, long heads, long share, long d)
+static void unspread(float *to, const float *from, const Pack *k, long heads, long share, long d)
 {
     const size_t n = k->texts * k->T * (heads / share) * d;
-    scatter_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads / share, share, d);
+    unspread_k<<<PER_NUMBER(n)>>>(to, from, n, k->place, k->T, heads / share, share, d);
 }
 
 __global__ void choose_k(float *p, const unsigned *place, long T, long heads)     /* scores to weights: softmax over the row's own past */
@@ -375,41 +461,40 @@ __global__ void choose_back_k(float *dp, const float *p, long T)
 }
 
 void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
-               const long *start, const long *len, long heads, long groups, long d)
+               const long *start, const long *len, long heads, long groups, long d, float scale)
 {
     const long n = packs(texts, start, len, heads, d), share = heads / groups;
     for (const Pack *k = pack; k < pack + n; k++) {
         const long T = k->T, a = T * d, count = k->texts * heads;
         float *w = p + k->offset;
-        gather(room[0], Q, k, heads, 1, d), gather(room[1], K, k, heads, share, d);
-        gemms(0, 1, T, T, d, 1 / sqrtf(d), room[0], d, a, room[1], d, a, 0, w, T, T * T, count);
+        spread(room[0], Q, k, heads, 1, d), spread(room[1], K, k, heads, share, d);
+        gemms(0, 1, T, T, d, scale, room[0], d, a, room[1], d, a, 0, w, T, T * T, count);
         choose_k<<<count * T, CREW>>>(w, k->place, T, heads);
-        gather(room[1], V, k, heads, share, d);
+        spread(room[1], V, k, heads, share, d);
         gemms(0, 0, T, d, T, 1, w, T, T * T, room[1], d, a, 0, room[0], d, a, count);
-        scatter(z, room[0], k, heads, 1, d);
+        unspread(z, room[0], k, heads, 1, d);
     }
 }
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,
-                    long groups, long d)
+                    long groups, long d, float scale)
 {
     const long n = packs(texts, start, len, heads, d), share = heads / groups;
-    const float scale = 1 / sqrtf(d);
     for (const Pack *k = pack; k < pack + n; k++) {
         const long T = k->T, a = T * d, count = k->texts * heads;
         const float *w = p + k->offset;
         float *dw = dp + k->offset;
-        gather(room[0], dz, k, heads, 1, d), gather(room[1], V, k, heads, share, d);
+        spread(room[0], dz, k, heads, 1, d), spread(room[1], V, k, heads, share, d);
         gemms(0, 1, T, T, d, 1, room[0], d, a, room[1], d, a, 0, dw, T, T * T, count);
         gemms(1, 0, T, d, T, 1, w, T, T * T, room[0], d, a, 0, room[2], d, a, count);
-        scatter(dV, room[2], k, heads, share, d);
+        unspread(dV, room[2], k, heads, share, d);
         choose_back_k<<<count * T, CREW>>>(dw, w, T);
-        gather(room[1], K, k, heads, share, d);
+        spread(room[1], K, k, heads, share, d);
         gemms(0, 0, T, d, T, scale, dw, T, T * T, room[1], d, a, 0, room[2], d, a, count);
-        scatter(dQ, room[2], k, heads, 1, d);
-        gather(room[0], Q, k, heads, 1, d);
+        unspread(dQ, room[2], k, heads, 1, d);
+        spread(room[0], Q, k, heads, 1, d);
         gemms(1, 0, T, d, T, scale, dw, T, T * T, room[0], d, a, 0, room[2], d, a, count);
-        scatter(dK, room[2], k, heads, share, d);
+        unspread(dK, room[2], k, heads, share, d);
     }
 }
 
@@ -425,11 +510,11 @@ __global__ void choose_on_k(float *p, long rows, long before)
     ALONG(j, T) a[j] = j < n ? a[j] * sum : 0;
 }
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
-                  long heads, long groups, long d)
+                  long heads, long groups, long d, float scale)
 {
     const long hd = heads * d, gd = groups * d, share = heads / groups, T = before + rows, one = rows * T;
     for (long s = 0; s < share; s++)
-        gemms(0, 1, rows, T, d, 1 / sqrtf(d), Q + s * d, hd, share * d, K, gd, d, 0, p + s * one, T, share * one, groups);
+        gemms(0, 1, rows, T, d, scale, Q + s * d, hd, share * d, K, gd, d, 0, p + s * one, T, share * one, groups);
     choose_on_k<<<heads * rows, CREW>>>(p, rows, before);
     for (long s = 0; s < share; s++)
         gemms(0, 0, rows, d, T, 1, p + s * one, T, share * one, V, gd, d, 0, z + s * d, hd, share * d, groups);

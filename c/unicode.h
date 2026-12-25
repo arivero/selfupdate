@@ -1,5 +1,5 @@
 /* Letters and numbers of Unicode 16.0.0 as ranges, first and last. Made once from Python's unicodedata;
- * the tokenizers of SmolLM2 and Qwen3 cut text where these classes change. */
+ * the tokenizers of SmolLM2, Qwen3 and Granite cut text where these classes change. */
 #ifndef UNICODE_H
 #define UNICODE_H
 /* general category L */

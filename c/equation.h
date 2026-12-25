@@ -9,4 +9,16 @@
  * residual that is left in a column. */
 int equation(const float *q, const float *c, long rows, long M, long H, double strength, long rank, float *A, float *B,
              double *rest);
+
+/* The same for a block with experts, where a token visits k of E small MLPs. All experts of a token share its row, so
+ * they are solved together. The rows come in batches; inside a batch the visits are sorted by expert:
+ *     first[e]     the first visit of expert e, first[E] = rows k
+ *     from[v]      the row of visit v               (card() array)
+ *     where[r k+i] the i-th visit of row r          (card() array)
+ *     q[v U ..]    what enters the expert's last matrix, times the visit's share and the row's weight
+ *     c[r H ..]    what the row lacks, times its weight
+ * D is a card() array, E x U x H. */
+typedef struct { long rows; long *first; float *from, *where, *q, *c; } Visits;
+int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, float *D,
+                     double *rest);
 #endif

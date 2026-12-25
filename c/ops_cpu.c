@@ -275,11 +275,89 @@ void weigh(float *y, const float *a, const float *b, const float *s, long rows, 
         EACH for (long j = 0; j < d; j++) o[j] = k * (z ? x[j] - z[j] : x[j]);
     }
 }
-void top(float *best, float *place, const float *x, long rows, long n, long first)
+void tally(float *high, float *place, float *sum, const float *x, long rows, long n, long first)
 {
-    LOOP for (long r = 0; r < rows; r++)
-        for (long j = 0; j < n; j++)
-            if (x[r * n + j] > best[r]) best[r] = x[r * n + j], place[r] = first + j;
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + r * n, old = high[r];
+        float top = old, s = 0;
+#pragma omp simd reduction(max : top)
+        for (long j = 0; j < n; j++) top = a[j] > top ? a[j] : top;
+        if (top > old) for (long j = 0; j < n; j++) if (a[j] == top) { place[r] = first + j; break; }
+#pragma omp simd reduction(+ : s)
+        for (long j = 0; j < n; j++) s += expo(a[j] - top);
+        sum[r] = sum[r] * expo(old - top) + s, high[r] = top;
+    }
+}
+void diverge(float *out, const float *x, const float *xh, const float *xs, const float *y, const float *yh, const float *ys, long rows, long n)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + r * n, *b = y + r * n, za = xh[r] + logf(xs[r]), zb = yh[r] + logf(ys[r]);
+        float s = 0;
+#pragma omp simd reduction(+ : s)
+        for (long j = 0; j < n; j++) s += expo(a[j] - za) * ((a[j] - za) - (b[j] - zb));
+        out[r] += s;
+    }
+}
+void pick(float *y, const float *x, const float *from, const float *s, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + (long)from[r] * d, k = s ? s[r] : 1;
+        float *o = y + r * d;
+        EACH for (long j = 0; j < d; j++) o[j] = k * a[j];
+    }
+}
+void gather(float *y, const float *x, const float *where, const float *s, long rows, long k, long d, int more)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        float *o = y + r * d;
+        if (!more) memset(o, 0, d * sizeof *o);
+        for (long i = r * k; i < (r + 1) * k; i++) {
+            const float *a = x + (long)where[i] * d, w = s ? s[i] : 1;
+            EACH for (long j = 0; j < d; j++) o[j] += w * a[j];
+        }
+    }
+}
+void agree(float *out, const float *x, const float *y, const float *where, long rows, long k, long d)
+{
+    LOOP for (long i = 0; i < rows * k; i++) {
+        const float *a = x + (long)where[i] * d, *b = y + i / k * d;
+        float q = 0;
+#pragma omp simd reduction(+ : q)
+        for (long j = 0; j < d; j++) q += a[j] * b[j];
+        out[i] = q;
+    }
+}
+void deposit(float *K, long ld, const float *S, const float *r, const float *s, long m, long n)
+{
+    LOOP for (long i = 0; i < m; i++) {
+        float *k = K + (long)r[i] * ld;
+        for (long j = 0; j < n; j++) k[(long)s[j]] += S[i * n + j];
+    }
+}
+double inner(const float *a, const float *b, size_t n)
+{
+    enum { PART = 1 << 16 };            /* summed in fixed parts, so the result does not depend on the threads */
+    const long parts = (n + PART - 1) / PART;
+    double *s = calloc(parts, sizeof *s), all = 0;
+    LOOP for (long p = 0; p < parts; p++) {
+        const size_t end = (size_t)(p + 1) * PART < n ? (size_t)(p + 1) * PART : n;
+        double q = 0;
+#pragma omp simd reduction(+ : q)
+        for (size_t i = (size_t)p * PART; i < end; i++) q += (double)a[i] * b[i];
+        s[p] = q;
+    }
+    for (long p = 0; p < parts; p++) all += s[p];
+    free(s);
+    return all;
+}
+void blend(float *y, float a, const float *x, float b, size_t n)
+{
+    if (b == 0) { ALL for (size_t i = 0; i < n; i++) y[i] = a * x[i]; }          /* y may hold anything then */
+    else { ALL for (size_t i = 0; i < n; i++) y[i] = a * x[i] + b * y[i]; }
+}
+void stretch(float *y, const float *x, float s, size_t n)
+{
+    ALL for (size_t i = 0; i < n; i++) y[i] = s * x[i];
 }
 
 /* ---------------------------------------------------------------- attention: every text and head is a small job of its own */
@@ -318,7 +396,7 @@ static size_t *places(long texts, const long *len, long heads)
 }
 
 void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
-               const long *start, const long *len, long heads, long groups, long d)
+               const long *start, const long *len, long heads, long groups, long d, float scale)
 {
     const long hd = heads * d, gd = groups * d, share = heads / groups;
     size_t *at = places(texts, len, heads);
@@ -327,30 +405,29 @@ void attention(float *z, float *p, const float *Q, const float *K, const float *
         for (long h = 0; h < heads; h++) {
             const long T = len[i], g = h / share * d;
             float *w = p + at[i] + h * T * T;
-            gemm(0, 1, T, T, d, 1 / sqrtf(d), Q + start[i] * hd + h * d, hd, K + start[i] * gd + g, gd, 0, w, T);
+            gemm(0, 1, T, T, d, scale, Q + start[i] * hd + h * d, hd, K + start[i] * gd + g, gd, 0, w, T);
             choose(w, T, 0);
             gemm(0, 0, T, d, T, 1, w, T, V + start[i] * gd + g, gd, 0, z + start[i] * hd + h * d, hd);
         }
     free(at);
 }
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
-                  long heads, long groups, long d)
+                  long heads, long groups, long d, float scale)
 {
     const long hd = heads * d, gd = groups * d, share = heads / groups, T = before + rows;
 #pragma omp parallel for schedule(dynamic)
     for (long h = 0; h < heads; h++) {
         float *w = p + h * rows * T;
-        gemm(0, 1, rows, T, d, 1 / sqrtf(d), Q + h * d, hd, K + h / share * d, gd, 0, w, T);
+        gemm(0, 1, rows, T, d, scale, Q + h * d, hd, K + h / share * d, gd, 0, w, T);
         choose(w, rows, before);
         gemm(0, 0, rows, d, T, 1, w, T, V + h / share * d, gd, 0, z + h * d, hd);
     }
 }
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,
-                    long groups, long d)
+                    long groups, long d, float scale)
 {
     const long hd = heads * d, gd = groups * d, share = heads / groups;
-    const float scale = 1 / sqrtf(d);
     size_t *at = places(texts, len, heads);
 #pragma omp parallel for collapse(2) schedule(dynamic)
     for (long i = 0; i < texts; i++)

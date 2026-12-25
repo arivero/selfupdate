@@ -1,4 +1,4 @@
-/* The byte-level tokenizers of SmolLM2 and Qwen3, read from tokenizer.json.
+/* The byte-level tokenizers of SmolLM2, Qwen3 and Granite, read from tokenizer.json.
  *
  * A text is cut in three steps. Special words such as <|im_end|> come out
  * first. The rest is cut into words, numbers, marks and blanks by the rules
@@ -19,7 +19,8 @@ struct Tokenizer {
     Word *word, *byid, *special;        /* word: a hash table of all pieces as plain bytes */
     Join *join;
     size_t words, joins;                /* sizes of the two tables, powers of two */
-    int ids, specials, single[256], qwen;
+    int ids, specials, single[256];
+    int qwen, digits;                   /* Qwen's rules or GPT-2's; every digit alone (SmolLM2) */
 };
 
 /* ---------------------------------------------------------------- tables */
@@ -77,12 +78,12 @@ Tokenizer *tokenizer_open(const char *folder)
     char path[4096];
     snprintf(path, sizeof path, "%s/tokenizer.json", folder);
     const Json *file = json_file(path), *model = json_get(file, "model"), *vocab = json_get(model, "vocab");
-    const Json *added = json_get(file, "added_tokens"), *cut = json_get(json_get(file, "pre_tokenizer"), "pretokenizers");
+    const Json *added = json_get(file, "added_tokens"), *cut = json_get(file, "pre_tokenizer"), *list = json_get(cut, "pretokenizers");
     if (!vocab || !cut) { fprintf(stderr, "no tokenizer that this program knows in %s\n", folder); exit(1); }
     Tokenizer *t = calloc(1, sizeof *t);
-    const Json *kind = json_get(cut->first, "type");
-    t->qwen = kind && !strcmp(kind->text, "Split");
-    if (!t->qwen && (!kind || strcmp(kind->text, "Digits"))) {
+    const Json *kind = json_get(list ? list->first : cut, "type");
+    t->qwen = kind && !strcmp(kind->text, "Split"), t->digits = kind && !strcmp(kind->text, "Digits");
+    if (!t->qwen && !t->digits && (!kind || strcmp(kind->text, "ByteLevel"))) {
         fprintf(stderr, "%s cuts words in a way that this program does not know\n", path);
         exit(1);
     }
@@ -250,7 +251,7 @@ static void ordinary(const Tokenizer *t, const char *s, size_t bytes, List *out)
     x.at[x.n] = bytes;
     for (long i = 0, end; i < x.n;) {
         end = x.n;
-        if (!t->qwen) {                         /* SmolLM2 takes every digit out before it looks at the words */
+        if (t->digits) {                        /* SmolLM2 takes every digit out before it looks at the words */
             if (x.kind[i] == NUMBER) end = i + 1;
             else for (end = i; end < x.n && x.kind[end] != NUMBER;) end++;
         }

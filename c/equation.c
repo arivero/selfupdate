@@ -38,13 +38,17 @@ static void through(const Rows *w, int with_c, const float *D, float keep, float
 /* ---------------------------------------------------------------- Cholesky factor */
 static int small_factor(double *a, double *inverse, long n)     /* a = L L'; gives L^-1 */
 {
-    for (long j = 0; j < n; j++) {
-        for (long k = 0; k < j; k++)
-            for (long i = j; i < n; i++) a[i * n + j] -= a[i * n + k] * a[j * n + k];
-        if (!(a[j * n + j] > 0)) return 0;
-        const double d = 1 / sqrt(a[j * n + j]);
-        for (long i = j; i < n; i++) a[i * n + j] *= d;
-    }
+    for (long i = 0; i < n; i++)                        /* row by row: only inner products of neighbouring numbers */
+        for (long j = 0; j <= i; j++) {
+            double s = a[i * n + j];
+            const double *x = a + i * n, *y = a + j * n;
+#pragma omp simd reduction(- : s)
+            for (long k = 0; k < j; k++) s -= x[k] * y[k];
+            if (i > j) a[i * n + j] = s * a[j * n + j];         /* the diagonal holds 1 / L_jj meanwhile */
+            else if (!(s > 0)) return 0;
+            else a[i * n + i] = 1 / sqrt(s);
+        }
+    for (long i = 0; i < n; i++) a[i * n + i] = 1 / a[i * n + i];
     memset(inverse, 0, n * n * sizeof *inverse);
     for (long i = 0; i < n; i++) {
         inverse[i * n + i] = 1;
@@ -54,13 +58,14 @@ static int small_factor(double *a, double *inverse, long n)     /* a = L L'; giv
     }
     return 1;
 }
-/* L gets the factor of G + ridge below its diagonal blocks; `inverse` gets those blocks' inverses, n x n at row j */
+/* L gets the factor of G + ridge below its diagonal blocks (without G, of what is in L); `inverse` gets those blocks'
+ * inverses, n x n at row j */
 static int factor(const float *G, float *L, float *inverse, float *t, const float *eye, long M, double ridge)
 {
     static double a[NB * NB], v[NB * NB];
     float *h = ram(NB * NB);
     int fine = 1;
-    move(L, G, M * M);
+    if (G) move(L, G, M * M);
     for (long j = 0, n; j < M && fine; j += n) {
         n = M - j < NB ? M - j : NB;
         float *column = L + j * M + j;
@@ -115,9 +120,9 @@ static void upright(double *Q, long n, long k)          /* the columns of Q beco
     double *g = malloc(k * k * sizeof *g), *v = malloc(k * k * sizeof *v), *t = malloc(n * k * sizeof *t);
     for (int turn = 0; turn < 2; turn++) {
         memset(g, 0, k * k * sizeof *g);
-#pragma omp parallel for schedule(static) reduction(+ : g[:k * k])
-        for (long r = 0; r < n; r++)
-            for (long i = 0; i < k; i++) {
+#pragma omp parallel for schedule(dynamic)
+        for (long i = 0; i < k; i++)
+            for (long r = 0; r < n; r++) {
                 const double a = Q[r * k + i], *q = Q + r * k;
 #pragma omp simd
                 for (long j = 0; j <= i; j++) g[i * k + j] += a * q[j];
@@ -216,11 +221,14 @@ static void leading(const double *S, long H, long r, double *V)         /* H x r
 /* ---------------------------------------------------------------- */
 static void columns(const float *a, const float *b, long M, long H, double *out)        /* a'b, column by column */
 {
+    enum { SHARE = 64 };                /* every thread takes whole columns, so the sums do not depend on their number */
     memset(out, 0, H * sizeof *out);
-#pragma omp parallel for schedule(static) reduction(+ : out[:H])
-    for (long i = 0; i < M; i++)
+    ACROSS for (long c = 0; c < H; c += SHARE) {
+        const long end = c + SHARE < H ? c + SHARE : H;
+        for (long i = 0; i < M; i++)
 #pragma omp simd
-        for (long j = 0; j < H; j++) out[j] += (double)a[i * H + j] * b[i * H + j];
+            for (long j = c; j < end; j++) out[j] += (double)a[i * H + j] * b[i * H + j];
+    }
 }
 
 int equation(const float *q, const float *c, long rows, long M, long H, double strength, long rank, float *A, float *B,
@@ -308,5 +316,199 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
     free(size), free(rz), free(a), free(s);
     float *all[] = {w.hq, w.hy, G, L, inverse, t, eye, Y, Z, hd, hr, hz, hp, hy};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) drop(all[i]);
+    return steps;
+}
+
+/* ---------------------------------------------------------------- experts
+ * With E U unknowns per column the normal equations would not fit anywhere. There are two ways around them:
+ *
+ * few rows     D = q' X, and (q q' + ridge) X = c has only as many unknowns as there are rows. Its factor in 32 bits
+ *              guides conjugate gradients, which need q itself only.
+ * many rows    conjugate gradients on (q'q + ridge) D = q' c. Each expert's own U x U part, inverted, is the guide. */
+typedef struct { const Visits *v; long batches, E, k, U, H; float *hq, *hc, *y, *yx; } Mixture;
+
+/* D = sum over all visits of q' X, where X has a row for every row of every batch (on the card) */
+static void collect(const Mixture *w, const float *X, float *D)
+{
+    zero(D, (size_t)w->E * w->U * w->H);
+    long row = 0;
+    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
+        move(w->hq, v->q, v->rows * w->k * w->U);
+        pick(w->yx, X + row * w->H, v->from, NULL, v->rows * w->k, w->H);
+        for (long e = 0; e < w->E; e++) {
+            const long at = v->first[e], n = v->first[e + 1] - at;
+            if (n) gemm(1, 0, w->U, w->H, n, 1, w->hq + at * w->U, w->U, w->yx + at * w->H, w->H, 1, D + e * w->U * w->H, w->H);
+        }
+    }
+}
+/* Y = q D, a row for every row of every batch */
+static void apply(const Mixture *w, const float *D, float *Y)
+{
+    long row = 0;
+    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
+        move(w->hq, v->q, v->rows * w->k * w->U);
+        for (long e = 0; e < w->E; e++) {
+            const long at = v->first[e], n = v->first[e + 1] - at;
+            if (n) gemm(0, 0, n, w->H, w->U, 1, w->hq + at * w->U, w->U, D + e * w->U * w->H, w->H, 0, w->yx + at * w->H, w->H);
+        }
+        gather(Y + row * w->H, w->yx, v->where, NULL, v->rows, w->k, w->H, 0);
+    }
+}
+/* K = q q', below the diagonal: rows that visit the same expert have something in common */
+static void overlaps(const Mixture *w, float *K, long N, float *S, float *hq2)
+{
+    zero(K, (size_t)N * N);
+    long r = 0;
+    for (const Visits *a = w->v; a < w->v + w->batches; r += a->rows, a++) {
+        long s = 0;
+        move(w->hq, a->q, a->rows * w->k * w->U);
+        for (const Visits *b = w->v; b <= a; s += b->rows, b++) {
+            const float *q = w->hq;
+            if (b < a) move(hq2, b->q, b->rows * w->k * w->U), q = hq2;
+            for (long e = 0; e < w->E; e++) {
+                const long i = a->first[e], m = a->first[e + 1] - i, j = b->first[e], n = b->first[e + 1] - j;
+                if (!m || !n) continue;
+                gemm(0, 1, m, n, w->U, 1, w->hq + i * w->U, w->U, q + j * w->U, w->U, 0, S, n);
+                deposit(K + r * N + s, N, S, a->from + i, b->from + j, m, n);
+            }
+        }
+    }
+}
+
+static int few_rows(const Mixture *w, long N, double ridge, double limit, int most, float *D, double *rest)
+{
+    const size_t all = (size_t)N * w->H;
+    long rows = 0, crowd = 0;
+    for (long b = 0; b < w->batches; b++) {
+        if (w->v[b].rows > rows) rows = w->v[b].rows;
+        for (long e = 0; e < w->E; e++) if (w->v[b].first[e + 1] - w->v[b].first[e] > crowd) crowd = w->v[b].first[e + 1] - w->v[b].first[e];
+    }
+    float *K = card((size_t)N * N), *S = card(crowd * crowd), *hq2 = card(rows * w->k * w->U), *inverse = card((N / NB + 1) * NB * NB), *t = card((N > w->H ? N : w->H) * NB), *eye = card(NB * NB), *he = ram(NB * NB);
+    for (long i = 0; i < NB * NB; i++) he[i] = i % (NB + 1) == 0;
+    move(eye, he, NB * NB), drop(he);
+    double lift = ridge;
+    for (;;) {
+        overlaps(w, K, N, S, hq2);
+        if (factor(NULL, K, inverse, t, eye, N, lift)) break;
+        lift = fmax(4 * lift, limit * 1e-7);            /* 32 bits cannot tell the smallest directions from none */
+        if (lift > limit) { fprintf(stderr, "the equation of the experts cannot be factorized\n"); exit(1); }
+    }
+    drop(S), drop(hq2);
+    /* X is large where the equation is nearly blind, and D = q' X then loses digits. So D is kept itself, and each round
+     * solves for the correction that its true error asks for. */
+    const size_t whole = (size_t)w->E * w->U * w->H;
+    float *X = card(all), *x = card(all), *R = card(all), *Z = card(all), *P = card(all), *Q = card(all), *T = card(whole);
+    zero(X, all), zero(D, whole);
+    double size = 0, before = INFINITY;
+    int steps = 0;
+    for (int round = 0; round < 6; round++) {
+        long row = 0;
+        apply(w, D, R);
+        for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {      /* R = c - q D - ridge X */
+            move(Z, v->c, v->rows * w->H);
+            blend(R + row * w->H, 1, Z, -1, v->rows * w->H);
+        }
+        blend(R, -ridge, X, 1, all);
+        const double start = inner(R, R, all);
+        if (!round) size = start;
+        *rest = size > 0 ? sqrt(start / size) : 0;
+        if (*rest < 1e-6 || *rest > 0.5 * before || steps >= most) break;
+        before = *rest;
+        double rz = 0;
+        zero(x, all);
+        for (int inside = 0; inside < 40; inside++, steps++) {
+            if (inner(R, R, all) < 1e-8 * start) break;
+            move(Z, R, all);
+            backsolve(K, inverse, Z, t, N, w->H);
+            const double now = inner(R, Z, all);
+            blend(P, 1, Z, inside ? now / rz : 0, all);
+            rz = now;
+            collect(w, P, T), apply(w, T, Q);
+            blend(Q, ridge, P, 1, all);
+            const double a = rz / inner(P, Q, all);
+            blend(x, a, P, 1, all), blend(R, -a, Q, 1, all);
+        }
+        collect(w, x, T);
+        blend(D, 1, T, 1, whole), blend(X, 1, x, 1, all);
+    }
+    float *gone[] = {K, inverse, t, eye, X, x, R, Z, P, Q, T};
+    for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
+    return steps;
+}
+
+static int many_rows(const Mixture *w, long N, double ridge, double mean, float *G, float *hG, int most, float *D, double *rest)
+{
+    const long E = w->E, U = w->U, H = w->H;
+    const size_t all = (size_t)E * U * H, rows = (size_t)N * H;
+    float *R = card(all), *Z = card(all), *P = card(all), *Q = card(all), *Y = card(rows);
+    int bad = 0;
+#pragma omp parallel for schedule(dynamic) reduction(+ : bad)
+    for (long e = 0; e < E; e++) {                      /* (G + ridge)^-1 of each expert */
+        float *g = hG + e * U * U;
+        double *a = malloc(U * U * sizeof *a), *l = malloc(U * U * sizeof *l), lift = ridge;
+        do {
+            for (long i = 0; i < U * U; i++) a[i] = g[i];
+            for (long i = 0; i < U; i++) a[i * U + i] += lift;
+            lift *= 4;
+        } while (!small_factor(a, l, U) && lift < 4 * mean);
+        bad += lift >= 16 * mean;
+        for (long i = 0; i < U * U; i++) a[i] = 0;
+        for (long r = 0; r < U; r++)
+            for (long i = 0; i <= r; i++) {
+                const double x = l[r * U + i];
+                for (long j = 0; j <= i; j++) a[i * U + j] += x * l[r * U + j];
+            }
+        for (long i = 0; i < U; i++) for (long j = 0; j <= i; j++) g[i * U + j] = g[j * U + i] = a[i * U + j];
+        free(a), free(l);
+    }
+    if (bad) { fprintf(stderr, "the equation of an expert cannot be factorized\n"); exit(1); }
+    move(G, hG, E * U * U);
+    long row = 0;
+    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) move(Y + row * H, v->c, v->rows * H);
+    collect(w, Y, R);
+    zero(D, all);
+    const double size = inner(R, R, all);
+    double rz = 0;
+    int steps = 0;
+    for (;; steps++) {                                  /* one step length for all columns: they are one large system */
+        *rest = size > 0 ? sqrt(inner(R, R, all) / size) : 0;
+        if (*rest < 1e-6 || steps == most) break;
+        for (long e = 0; e < E; e++) gemm(0, 0, U, H, U, 1, G + e * U * U, U, R + e * U * H, H, 0, Z + e * U * H, H);
+        const double now = inner(R, Z, all);
+        blend(P, 1, Z, steps ? now / rz : 0, all);
+        rz = now;
+        apply(w, P, Y), collect(w, Y, Q);
+        blend(Q, ridge, P, 1, all);
+        const double a = rz / inner(P, Q, all);
+        blend(D, a, P, 1, all), blend(R, -a, Q, 1, all);
+    }
+    float *gone[] = {R, Z, P, Q, Y};
+    for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
+    return steps;
+}
+
+int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, float *D, double *rest)
+{
+    long rows = 0, N = 0;
+    for (long b = 0; b < batches; b++) { if (v[b].rows > rows) rows = v[b].rows; N += v[b].rows; }
+    Mixture w = {v, batches, E, k, U, H, card(rows * k * U), NULL, NULL, card(rows * k * H)};
+    float *G = card(E * U * U), *hG = ram(E * U * U);
+    zero(G, E * U * U);
+    for (long b = 0; b < batches; b++) {
+        move(w.hq, v[b].q, v[b].rows * k * U);
+        for (long e = 0; e < E; e++) {
+            const long at = v[b].first[e], n = v[b].first[e + 1] - at;
+            if (n) gemm(1, 0, U, U, n, 1, w.hq + at * U, U, w.hq + at * U, U, 1, G + e * U * U, U);
+        }
+    }
+    move(hG, G, E * U * U);
+    double total = 0;                                   /* the diagonal of q'q; that of q q' has the same sum */
+    for (long e = 0; e < E; e++) for (long i = 0; i < U; i++) total += (double)hG[(e * U + i) * U + i];
+    const double ridge = strength * total / (E * U), need = ((double)N * N + 6.0 * N * H + (double)E * U * H + rows * k * U) * 4e-9;
+    drop(G), G = NULL;
+    int steps;
+    if (N < E * U && need < 0.8 * card_free()) steps = few_rows(&w, N, ridge, total / N, most, D, rest);
+    else G = card(E * U * U), steps = many_rows(&w, N, ridge, total / (E * U), G, hG, most, D, rest);
+    drop(w.hq), drop(w.yx), drop(G), drop(hG);
     return steps;
 }

@@ -1,4 +1,7 @@
-/* One transformer block of a Llama or Qwen3 model, with adapters that can learn. */
+/* One transformer block with adapters that can learn: Llama, Qwen3, and their relatives with experts.
+ *
+ * A model with experts has many small MLPs in each block instead of one large one. A router picks a few
+ * of them for every token and mixes what they give. */
 #ifndef BLOCK_H
 #define BLOCK_H
 #include <stddef.h>
@@ -12,11 +15,14 @@ typedef struct {
 } Matrix;
 
 typedef struct {
-    long width, units, heads, groups, d;        /* numbers per state, MLP units, heads, key-value heads, numbers per head */
-    long rank;
+    long width, units, heads, groups, d;        /* numbers per state, units per MLP, heads, key-value heads, numbers per head */
+    long experts, active;               /* MLPs in the block, and how many of them each token visits; 0 for one common MLP */
+    long rank, rank_experts;
     float eps, scale;                   /* scale: what the adapter's product is multiplied by */
+    float focus, branch;                /* what attention scores and the outputs of both halves are multiplied by */
     float *norm1, *norm2, *normq, *normk;       /* normq and normk are NULL in Llama */
-    Matrix m[SEVEN];
+    float *router;                      /* experts x width */
+    Matrix m[SEVEN];                    /* with experts, GATE, UP and DOWN hold those of all of them, one after the other */
     float *par, *grad, *mean, *square;  /* all adapters in one piece, their gradients, and Adam's two averages */
     size_t pars;
 } Block;
@@ -31,6 +37,9 @@ typedef struct {
     float *x, *y, *a, *q, *k, *Qn, *Kn, *sq, *sk, *v, *z, *p, *mid, *b, *sb, *g, *u, *m, *low[SEVEN];
     float *t, *dy, *db, *dm, *dz, *dQ, *dK, *dV, *dq, *dk, *dp, *target, *c, *err;
     float *pos, *cs;
+    /* for experts: every token has `active` places among the visits, which are sorted by expert */
+    float *s, *hs, *from, *share, *where, *mix, *dmix, *hv, *bx, *yx, *dbx;
+    long *first;                        /* the first visit of each expert */
     int learns;
 } Tape;
 
@@ -45,7 +54,9 @@ void forward(const Block *b, Tape *t, const Batch *n);
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before);
 /* the gradients of all adapters from t->dy, right after forward() */
 void backward(Block *b, Tape *t, const Batch *n);
-/* adapters for the matrices whose bit is set in `which` */
-void adapters_new(Block *b, long rank, float scale, unsigned which);
+/* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own */
+void adapters_new(Block *b, long rank, long rank_experts, float scale, unsigned which);
+/* the matrix of one expert */
+Matrix expert(const Block *b, int i, long e);
 void adapters_drop(Block *b);
 #endif

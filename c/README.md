@@ -2,8 +2,8 @@
 
 Two programs that need no Python:
 
-- **`sweep`** teaches a Llama or Qwen3 model texts by heart, one transformer block at a time, with the
-  model as its own teacher. It does what [`train_sweep.py`](../paper/paper5_programs/train_sweep.py)
+- **`sweep`** teaches a model texts by heart, one transformer block at a time, with the model as its own
+  teacher. It works for Llama and Qwen3 and for their relatives with experts, Qwen3-MoE and Granite-MoE. It does what [`train_sweep.py`](../paper/paper5_programs/train_sweep.py)
   and the equation of [`capacity.py`](../paper/paper5_programs/capacity.py) do for
   [paper 5](../paper/paper5_room_after_all.md). It reads the published model folder and its tokenizer
   itself and writes a LoRA adapter in the format of the PEFT library.
@@ -38,6 +38,12 @@ M=models/SmolLM2-135M-Instruct
   left out.
 - `--method equation` solves one ridge equation per block instead of training. It is faster, and beside ordinary text
   it holds less and harms more (paper 5, Sections 4 and 5).
+- `--tests ../data/eval/memory_tests_v1.jsonl` measures what the memory does to the rest of the model: reading, facts,
+  copying, a multiple-choice benchmark and ordinary prose. The test texts climb through the model beside the others,
+  untouched and taught, so this works for models that never fit on the card as a whole.
+- Models with experts have many small MLPs per block, of which a router picks a few for every token. Each expert gets
+  adapters of its own (`--rank-experts`). The equation solves all experts of a block together. It is not saved there, it
+  only shows how much fits.
 - `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model in 32 bits.
@@ -50,48 +56,57 @@ Both programs list all their options when they are called without arguments.
 |---|---|
 | `sweep.c` | the method: prompts, states, training loop, scores, adapter files |
 | `say.c` | greedy answers with a cache for the tokens so far |
-| `block.c` | one transformer block, there and back |
-| `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank |
-| `model.c`, `tokenizer.c`, `unicode.h` | JSON, safetensors, and the tokenizers of SmolLM2 and Qwen3 |
-| `ops.h` | the arithmetic that all this needs, about twenty functions |
+| `block.c` | one transformer block, there and back, with one MLP or with experts |
+| `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
+| `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
+| `model.c`, `load.c`, `tokenizer.c`, `unicode.h` | JSON, safetensors, chat forms, and the tokenizers of SmolLM2, Qwen3 and Granite |
+| `ops.h` | the arithmetic that all this needs, about thirty small functions |
 | `ops_cpu.c` | ... in plain C with OpenMP |
 | `ops_cuda.cu` | ... on an NVIDIA card |
+| `make_tests.py` | wrote the file for `--tests` |
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first three checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first four checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
   the card. After 40 steps of Adam on the same data the losses still agree to 5 parts in 10,000.
+- **Blocks with experts** in the shapes of Qwen3-MoE and Granite-MoE, small and random, against the transformers library:
+  the output agrees to 1 part in 5 million, all gradients to 1 part in a million, also those through the router.
 - **The equation** against numpy in 64 bits: the fitted values agree to 1 part in 10,000, and the cost is at most
-  1 part in a million above the best possible.
-- **The tokenizers** against the published ones: identical on 4.8 million tokens of Spanish and English text and on
-  40,000 random strings with odd characters.
-- **Answers** of the untouched Qwen3-0.6B: 38 of 38 are identical to those of the Python programs.
+  1 part in a million above the best possible. The same holds for the equation with experts, against the full system.
+- **The tokenizers** against the published ones: identical on millions of tokens of Spanish and English text and on
+  20,000 random strings with odd characters for each of the three.
+- **Answers** of the untouched models: 38 of 38 of Qwen3-0.6B are identical to those of the Python programs, and two of two
+  of Granite.
 - **Adapters** load in the PEFT library and recite there too.
 - **A run that was stopped** and started again gave the same adapter as one without a break, byte for byte.
 
-Whole runs beside the Python programs, with SmolLM2-135M, the 32 passages of paper 5 (2,910 tokens) and ordinary text:
+Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 tokens) and ordinary text of weight 1:
 
 | | Python | C on the card |
 |---|---|---|
-| **Training**, 400 steps per block, weight 1: recited, one number per seed | 22, 21 | 19, 18, 18 |
-| tokens right | 99.5%, 99.3% | 99.3%, 99.2%, 99.3% |
-| error left in the last block | 0.0371, 0.0371 | 0.0370, 0.0369, 0.0370 |
-| ordinary text moved | 0.0160, 0.0160 | 0.0159, 0.0158, 0.0158 |
+| **Qwen3-0.6B**, blocks 15 to 28, 1,000 steps, similar requests protected: recited | 24 | 24 |
+| tokens right | 99.73% | 99.73% |
+| memory on the card | 4.1 GB | 1.2 GB |
+| **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 19, 18, 18 |
+| tokens right | 99.5%, 99.3%, 99.4% | 99.3%, 99.2%, 99.3% |
+| error left in the last block | 0.0371, 0.0371, 0.0370 | 0.0370, 0.0369, 0.0370 |
+| ordinary text moved | 0.0160, 0.0160, 0.0162 | 0.0159, 0.0158, 0.0158 |
 | kept of reading, facts and copying (first seed) | 59%, 85%, 72% | 66%, 83%, 72% |
 | benchmark, 40.7 untouched (first seed) | 39.0 | 41.0 |
 | memory on the card | 2.6 GB | 0.6 GB |
-| **Equation**, rank 256, no ordinary text: recited | 32 | 32 |
+| **SmolLM2-135M**, equation of rank 256, no ordinary text: recited | 32 | 32 |
 | rank 256, weight 0.1: recited | 26 | 26 |
 
-At 400 steps the C program recites about three passages fewer, although the errors agree. The one known difference is
-that the Python program rounds its training steps to 16 bits. Whether that is the reason has not been tested.
+With SmolLM2 at 400 steps the C program recites about three passages fewer, although all errors agree. The one known
+difference is that the Python program rounds its training steps to 16 bits. Whether that is the reason has not been tested.
 
 ## Limits
 
-- Llama and Qwen3 models with one block after the other, without biases and with plain rotary positions.
+- Llama, Qwen3, Qwen3-MoE and Granite-MoE models, one block after the other, without biases and with plain rotary
+  positions.
 - Qwen3's tokenizer first brings text into Unicode's composed form (NFC). These programs expect text that is already in
   that form, as almost all text is.
 - The damage tests, prompts with retrieved passages and the v4.6 trainer exist in Python only.

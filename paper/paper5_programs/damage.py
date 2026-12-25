@@ -33,7 +33,9 @@ class Battery:
         for name, f in (("chat", "data/squad/chats_smollm2.txt"), ("prose", "data/eval/wikitext2_val_v1.txt")):
             ids = n.ids(ordinary_text(n, f)); B = [ids[i:i + 128] for i in range(0, len(ids) - 127, 128)]; B = B[int(.85 * len(B)):]; s.T[name] = torch.tensor([B[i * len(B) // 24] for i in range(24)], device=DEV)
         ids = n.ids(" ".join((ROOT / "data/quijote/pg2000.txt").read_text(encoding="utf-8")[1500000:1560000].split())); s.T["Spanish"] = torch.tensor([ids[i * 256:i * 256 + 128] for i in range(24)], device=DEV)
-        s.F, s.K, s.C = F, KNOW, sent; a = s.answers(); s.all = dict(reading=[sum(a["reading"][1]), len(F)], known=[sum(a["known"][1]), len(KNOW)], copy=[sum(a["copy"][1]), len(sent)])
+        s.F, s.K, s.C = F, KNOW, sent; a = s.answers()
+        (WORK / f"answers_{n.name}.json").write_text(json.dumps(dict(reading=[dict(passage=p["n"], question=f["question"], answer=t, right=o) for (p, f), t, o in zip(F, *a["reading"])], facts=[dict(question=q, answer=t, right=o) for (q, _), t, o in zip(KNOW, *a["known"])]), ensure_ascii=False), encoding="utf-8")
+        s.all = dict(reading=[sum(a["reading"][1]), len(F)], known=[sum(a["known"][1]), len(KNOW)], copy=[sum(a["copy"][1]), len(sent)])
         keep = lambda X, ok, m: [x for x, o in zip(X, ok) if o][:m]
         s.F, s.K, s.C = keep(s.F, a["reading"][1], READING), keep(s.K, a["known"][1], KNOWN), keep(s.C, a["copy"][1], COPY)
         s.off = {k: s.logp(t, k == "prose") for k, t in s.T.items()}; s.std = standard(n)

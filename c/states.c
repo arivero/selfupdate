@@ -1,0 +1,135 @@
+/* States of whole texts, and what the model reads out of the last ones. */
+#include "states.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ops.h"
+
+/* ---------------------------------------------------------------- states: one row of numbers for every token of every text */
+States states_new(long texts, const long *len, long width, int on_card)
+{
+    States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long))};
+    for (long i = 0; i < texts; i++) s.start[i] = s.rows, s.len[i] = len[i], s.rows += len[i];
+    s.h = (on_card ? card : ram)((size_t)s.rows * width);
+    return s;
+}
+void embed(const Model *m, States *s, long text, const int *ids, const long *rows)
+{
+    const Tensor *e = model_tensor(m, "model.embed_tokens.weight");
+    const long n = s->len[text], H = m->width;
+    float *x = malloc(n * H * sizeof *x);
+    for (long r = 0; r < n; r++) tensor_read(e, ids[rows ? rows[r] : r] * H, H, x + r * H);
+    if (m->lift != 1) for (long i = 0; i < n * H; i++) x[i] *= m->lift;
+    move(s->h + s->start[text] * H, x, n * H);
+    free(x);
+}
+long next_batch(const Block *b, const Tape *t, const States *s, long i, long *start, Batch *n)
+{
+    double squares = 0;
+    long k = i;
+    n->rows = 0;
+    for (; k < s->texts; k++) {
+        const double q = (double)s->len[k] * s->len[k];
+        if (n->rows + s->len[k] > t->rows || attention_room(b->heads, squares + q) > t->weights) break;
+        start[k - i] = n->rows, n->rows += s->len[k], squares += q;
+    }
+    if (k == i) { fprintf(stderr, "a text of %ld tokens is longer than its room\n", s->len[i]); exit(1); }
+    n->texts = k - i, n->start = start, n->len = s->len + i;
+    return n->texts;
+}
+void climb(const Block *b, Tape *t, States *s)
+{
+    const long H = b->width;
+    long *start = malloc((s->texts + 1) * sizeof *start);
+    Batch n;
+    for (long i = 0; i < s->texts; i += n.texts) {
+        next_batch(b, t, s, i, start, &n);
+        move(t->x, s->h + s->start[i] * H, n.rows * H);
+        forward(b, t, &n);
+        move(s->h + s->start[i] * H, t->y, n.rows * H);
+    }
+    free(start);
+}
+void sizes(Tape *t, const States *a, const States *b, long H, float *out)       /* per row: mean square of a, or of a - b */
+{
+    for (long r = 0, n; r < a->rows; r += n) {
+        n = a->rows - r < t->rows ? a->rows - r : t->rows;
+        move(t->x, a->h + r * H, n * H);
+        if (b) move(t->y, b->h + r * H, n * H);
+        apart(t->sb, t->x, b ? t->y : NULL, n, H);
+        move(out + r, t->sb, n);
+    }
+}
+static int up(const void *a, const void *b) { const float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
+float *importance(Tape *t, const States *y, long H)      /* every token counts by its error relative to its own size */
+{
+    float *w = malloc((y->rows + 1) * sizeof *w), *s = malloc((y->rows + 1) * sizeof *s);
+    sizes(t, y, NULL, H, w);
+    memcpy(s, w, y->rows * sizeof *s);
+    qsort(s, y->rows, sizeof *s, up);
+    const float low = y->rows ? fmaxf(1e-3f * s[(y->rows - 1) / 2], 1e-12f) : 1;
+    for (long r = 0; r < y->rows; r++) w[r] = 1 / fmaxf(w[r], low);
+    free(s);
+    return w;
+}
+
+
+/* ---------------------------------------------------------------- reading out
+ * The scores of all tokens of the vocabulary are computed for a piece of the rows and a slice of the vocabulary at
+ * a time, so neither the scores nor the matrix are ever whole on the card. */
+void read_out(const Model *m, float *h, long rows, const int *next, int *choice, float *logp, float *other, float *apart)
+{
+    enum { PIECE = 1024, SLICE = 16384 };
+    const long H = m->width, V = m->tokens;
+    const Tensor *head = m->tied ? NULL : model_find(m, "lm_head.weight");
+    if (!head) head = model_tensor(m, "model.embed_tokens.weight");
+    if (!rows) return;
+    float *w = ram(SLICE * H), *W = card(SLICE * H), *score = card(PIECE * (size_t)SLICE), *score2 = other ? card(PIECE * (size_t)SLICE) : NULL;
+    float *stat[2][3], *b = ram(rows), *states[2] = {h, other};         /* highest score, its place, and the sum of exp(score - highest) */
+    tensor_read(model_tensor(m, "model.norm.weight"), 0, H, w), move(W, w, H);
+    for (int s = 0; s < (other ? 2 : 1); s++) {
+        rms_norm(states[s], NULL, states[s], W, rows, H, m->eps);
+        for (int i = 0; i < 3; i++) stat[s][i] = card(rows);
+        for (long r = 0; r < rows; r++) b[r] = -1e30f;
+        move(stat[s][0], b, rows), zero(stat[s][1], rows), zero(stat[s][2], rows);
+    }
+    finish();
+    float *kl = apart ? card(rows) : NULL;
+    if (kl) zero(kl, rows);
+    for (int pass = 0; pass < (kl ? 2 : 1); pass++)
+        for (long v = 0; v < V; v += SLICE) {
+            const long k = V - v < SLICE ? V - v : SLICE;
+            tensor_read(head, v * H, k * H, w), move(W, w, k * H);
+            for (long r = 0; r < rows; r += PIECE) {
+                const long n = rows - r < PIECE ? rows - r : PIECE;
+                for (int s = 0; s < (other ? 2 : 1); s++) {
+                    float *to = s ? score2 : score;
+                    gemm(0, 1, n, k, H, 1 / m->cool, states[s] + r * H, H, W, H, 0, to, k);
+                    if (!pass) tally(stat[s][0] + r, stat[s][1] + r, stat[s][2] + r, to, n, k, v);
+                }
+                if (pass) diverge(kl + r, score, stat[0][0] + r, stat[0][2] + r, score2, stat[1][0] + r, stat[1][2] + r, n, k);
+            }
+        }
+    move(b, stat[0][1], rows);
+    for (long r = 0; r < rows && choice; r++) choice[r] = b[r];
+    if (next) {
+        float *t = ram(PIECE * H), *place = card(PIECE), *hp = ram(PIECE), *high = ram(rows), *sum = ram(rows);
+        for (long r = 0; r < PIECE; r++) hp[r] = r;
+        move(place, hp, PIECE), move(high, stat[0][0], rows), move(sum, stat[0][2], rows);
+        for (long r = 0; r < rows; r += PIECE) {
+            const long n = rows - r < PIECE ? rows - r : PIECE;
+            for (long i = 0; i < n; i++) tensor_read(head, next[r + i] * H, H, t + i * H);
+            move(W, t, n * H);
+            agree(score, W, h + r * H, place, n, 1, H);
+            move(b + r, score, n);
+            for (long i = r; i < r + n; i++) logp[i] = b[i] / m->cool - high[i] - logf(sum[i]);
+        }
+        drop(t), drop(place), drop(hp), drop(high), drop(sum);
+    }
+    if (kl) move(apart, kl, rows);
+    for (int s = 0; s < (other ? 2 : 1); s++) for (int i = 0; i < 3; i++) drop(stat[s][i]);
+    drop(w), drop(W), drop(score), drop(score2), drop(b), drop(kl);
+}

@@ -8,12 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "block.h"
-#include "model.h"
+#include "load.h"
 #include "ops.h"
 
-static const char *const PLACE[SEVEN] = {"self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
-                                         "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"};
 static const char USAGE[] =
     "usage: say MODEL_FOLDER [options] [REQUEST...]\n"
     "\n"
@@ -30,7 +27,7 @@ typedef struct {
     const Tokenizer *t;
     Block *b;
     Tape *tape;
-    float **K, **V, *head, *normed, *score, *best, *place, *norm, *in;
+    float **K, **V, *head, *normed, *score, *best, *place, *sum, *norm, *in;
     long room;
 } Speaker;
 
@@ -58,28 +55,29 @@ static Speaker speaker_new(const char *folder, const char *memory, long room)
     }
     s.b = calloc(m->blocks, sizeof *s.b), s.K = calloc(m->blocks, sizeof *s.K), s.V = calloc(m->blocks, sizeof *s.V);
     long used = 0;
+    float *buffer = NULL;
     for (long L = 0; L < m->blocks; L++) {
         Block *b = &s.b[L];
-        *b = (Block){.width = m->width, .units = m->units, .heads = m->heads, .groups = m->groups, .d = m->d, .eps = m->eps};
-        for (int i = 0; i < SEVEN + 4; i++) {
-            const char *name[] = {"input_layernorm", "post_attention_layernorm", "self_attn.q_norm", "self_attn.k_norm"};
-            if (i >= SEVEN + 2 && !model_find(m, "model.layers.0.self_attn.q_norm.weight")) continue;
-            const Tensor *w = model_tensor(m, "model.layers.%ld.%s.weight", L, i < SEVEN ? PLACE[i] : name[i - SEVEN]);
-            float *h = ram(w->count), *c = card(w->count);
-            tensor_read(w, 0, w->count, h), move(c, h, w->count), drop(h);
-            if (i >= SEVEN) { *(float **[]){&b->norm1, &b->norm2, &b->normq, &b->normk}[i - SEVEN] = c; continue; }
-            b->m[i].W = c, b->m[i].out = w->shape[0], b->m[i].in = w->shape[1];
-            char lora[2][256];
-            for (int k = 0; k < 2; k++) snprintf(lora[k], sizeof lora[k], "base_model.model.model.layers.%ld.%s.lora_%c.weight", L, PLACE[i], "AB"[k]);
-            const Tensor *A = a ? model_find(a, lora[0]) : NULL, *B = a ? model_find(a, lora[1]) : NULL;
-            if (!A || !B) continue;             /* the memory is added to the matrix itself */
-            float *ha = ram(A->count), *hb = ram(B->count), *ca = card(A->count), *cb = card(B->count);
-            tensor_read(A, 0, A->count, ha), tensor_read(B, 0, B->count, hb), move(ca, ha, A->count), move(cb, hb, B->count);
-            gemm(0, 0, b->m[i].out, b->m[i].in, A->shape[0], scale, cb, A->shape[0], ca, b->m[i].in, 1, c, b->m[i].in);
-            finish(), drop(ha), drop(hb), drop(ca), drop(cb), used++;
-        }
+        *b = block_new(m);
+        if (!buffer) buffer = ram(block_buffer(b));
+        block_read(b, m, L, buffer);
+        for (int i = 0; a && i < SEVEN; i++)            /* the memory is added to the matrices themselves */
+            for (long e = 0; e < (m->experts && i >= GATE ? m->experts : 1); e++) {
+                char name[256];
+                adapter_name(name, sizeof name, m, L, i, e, 'A');
+                const Tensor *A = model_find(a, name);
+                adapter_name(name, sizeof name, m, L, i, e, 'B');
+                const Tensor *B = model_find(a, name);
+                if (!A || !B) continue;
+                const long in = b->m[i].in, out = b->m[i].out, r = A->shape[0];
+                float *ca = card(A->count), *cb = card(B->count);
+                tensor_read(A, 0, A->count, buffer), move(ca, buffer, A->count), tensor_read(B, 0, B->count, buffer), move(cb, buffer, B->count);
+                gemm(0, 0, out, in, r, scale, cb, r, ca, in, 1, b->m[i].W + e * in * out, in);
+                finish(), drop(ca), drop(cb), used++;
+            }
         s.K[L] = card(room * m->groups * m->d), s.V[L] = card(room * m->groups * m->d);
     }
+    drop(buffer);
     if (memory && !used) fail("nothing in %s fits this model", memory);
     s.tape = tape_new(s.b, room, attention_room(m->heads, (double)room * room), room, m->theta, 0);
     const Tensor *e = m->tied ? NULL : model_find(m, "lm_head.weight");
@@ -87,7 +85,7 @@ static Speaker speaker_new(const char *folder, const char *memory, long room)
     float *h = ram(e->count);
     tensor_read(e, 0, e->count, h), s.head = card(e->count), move(s.head, h, e->count), drop(h);
     h = ram(m->width), tensor_read(model_tensor(m, "model.norm.weight"), 0, m->width, h), s.norm = card(m->width), move(s.norm, h, m->width), drop(h);
-    s.normed = card(m->width), s.score = card(m->tokens), s.best = card(1), s.place = card(1), s.in = ram(room * m->width);
+    s.normed = card(m->width), s.score = card(m->tokens), s.best = card(1), s.place = card(1), s.sum = card(1), s.in = ram(room * m->width);
     return s;
 }
 
@@ -95,12 +93,13 @@ static long answer(const Speaker *s, const int *ids, long n, long limit, int *ou
 {
     const long H = s->m->width;
     const Tensor *e = model_tensor(s->m, "model.embed_tokens.weight");
-    const int end = tokenizer_id(s->t, "<|im_end|>");
+    const int end = tokenizer_id(s->t, s->m->end);
     long said = 0;
     int last = 0;
     for (long before = 0, rows = n; said < limit; before += rows, rows = 1) {
         if (before + rows > s->room) break;
         for (long r = 0; r < rows; r++) tensor_read(e, (before ? last : ids[r]) * H, H, s->in + r * H);
+        if (s->m->lift != 1) for (long i = 0; i < rows * H; i++) s->in[i] *= s->m->lift;
         move(s->tape->x, s->in, rows * H);
         for (long L = 0; L < s->m->blocks; L++) {
             forward_on(&s->b[L], s->tape, s->K[L], s->V[L], rows, before);
@@ -110,7 +109,7 @@ static long answer(const Speaker *s, const int *ids, long n, long limit, int *ou
         rms_norm(s->normed, NULL, s->tape->x + (rows - 1) * H, s->norm, 1, H, s->m->eps);
         gemm(0, 1, 1, s->m->tokens, H, 1, s->normed, H, s->head, H, 0, s->score, s->m->tokens);
         move(s->best, &best, 1);
-        top(s->best, s->place, s->score, 1, s->m->tokens, 0);
+        zero(s->sum, 1), tally(s->best, s->place, s->sum, s->score, 1, s->m->tokens, 0);
         move(&place, s->place, 1);
         last = place;
         if (last == end) break;
@@ -120,15 +119,11 @@ static long answer(const Speaker *s, const int *ids, long n, long limit, int *ou
 }
 static char *ask(const Speaker *s, const char *system, const char *request, long limit, int **ids, long *n)
 {
-    const char *form = "<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s";
-    char *prompt = malloc(strlen(form) + strlen(system) + strlen(request) + 32);
-    int *in, *out = malloc((limit + 1) * sizeof *out);
+    char *prompt = malloc(strlen(system) + strlen(request) + 256);
+    int *in, *out = malloc((limit + 1) * sizeof *out), *a, *b;
     /* in two pieces, as in sweep: the request may not join with the system's text */
-    const int head = sprintf(prompt, "<|im_start|>system\n%s", system);
-    int *a, *b;
-    const long na = tokenizer_ids(s->t, prompt, head, &a);
-    const int tail = sprintf(prompt, "<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s", request, s->m->thinks ? "<think>\n\n</think>\n\n" : "");
-    const long nb = tokenizer_ids(s->t, prompt, tail, &b);
+    const long na = tokenizer_ids(s->t, prompt, sprintf(prompt, "%s%s", s->m->system, system), &a);
+    const long nb = tokenizer_ids(s->t, prompt, sprintf(prompt, "%s%s%s", s->m->user, request, s->m->answer), &b);
     in = malloc((na + nb) * sizeof *in), memcpy(in, a, na * sizeof *in), memcpy(in + na, b, nb * sizeof *in);
     if (na + nb >= s->room) fail("a request is too long");
     const long k = answer(s, in, na + nb, limit, out);

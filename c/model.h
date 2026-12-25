@@ -23,10 +23,12 @@ typedef struct { char *name, kind[8]; const unsigned char *data; long shape[4], 
 typedef struct {
     char *folder, *type;
     long blocks, width, units, heads, groups, d, tokens;
+    long experts, active;               /* small MLPs per block and how many each token visits; 0 for one common MLP */
     float eps;
+    float focus, branch, lift, cool;    /* multipliers: attention scores, outputs of both halves of a block, first states; cool divides the scores of the next token */
     double theta;
     int tied;                           /* the tokens' own vectors also score the next token */
-    int thinks;                         /* Qwen3 opens an answer without thinking with an empty thinking block */
+    const char *system, *user, *answer, *end;           /* a conversation: system S user Q answer A end */
     Tensor *tensor;
     long tensors;
 } Model;
@@ -35,6 +37,9 @@ Model *model_tensors(const char *pattern);              /* only the tensors of t
 const Tensor *model_find(const Model *m, const char *name);             /* NULL if absent */
 const Tensor *model_tensor(const Model *m, const char *name, ...);      /* stops the program if absent */
 void tensor_read(const Tensor *t, long first, long count, float *out);  /* 16 or 32 bits in the file, 32 here */
+void tensor_soon(const Tensor *t);      /* it will be needed soon: the system may read it from the disk now */
+/* a text with conversations in the form of ChatML (<|im_start|>user ...), in the model's own form; new */
+char *model_chat(const Model *m, const char *text);
 
 /* ---- tokens */
 typedef struct Tokenizer Tokenizer;

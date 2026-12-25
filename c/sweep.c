@@ -24,13 +24,12 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#include "block.h"
 #include "equation.h"
-#include "model.h"
+#include "load.h"
 #include "ops.h"
+#include "states.h"
+#include "tests.h"
 
-static const char *const PLACE[SEVEN] = {"self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
-                                         "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"};
 static const char USAGE[] =
     "usage: sweep MODEL_FOLDER TEXTS.jsonl OUTPUT_FOLDER [options]\n"
     "\n"
@@ -45,9 +44,12 @@ static const char USAGE[] =
     "  --batch 16       texts per step\n"
     "  --rank 64        size of the adapters (256 for the equation)\n"
     "  --strength 1e-5  of the ridge in the equation\n"
+    "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
+    "                   rank and is not saved: it only shows how much fits\n"
+    "  --rank-experts 8 size of the adapters on each expert, in models that have them\n"
     "  --rate 1e-3      learning rate; it rises for 30 steps and then falls to 5%\n"
     "  --blocks A-B     teach only these blocks, counted from 1\n"
-    "  --only down      adapters on the MLP's last matrix only\n"
+    "  --only PART      adapters in one part of the block only: attention, mlp, or down (the MLP's last matrix)\n"
     "  --inputs own     a block learns on what the taught blocks below it really produce;\n"
     "           teacher ... on the teacher's states (the rule of v4.6: errors add up)\n"
     "  --ordinary F...  text files that the model shall go on treating as it does now\n"
@@ -55,6 +57,7 @@ static const char USAGE[] =
     "  --similar F      requests that resemble the taught ones, with the model's own answers:\n"
     "                   lines {\"request\": \"...\", \"answer\": \"...\"} or a list of {\"ids\": [...]}\n"
     "  --weight 1       weight of the ordinary text, and of the similar requests, against the taught texts\n"
+    "  --tests F        measures what the memory does to the rest of the model (file format: tests.h)\n"
     "  --states ram     where all states wait: ram, card, or auto\n"
     "  --exact          no reduced precision in the training steps (cards only)\n"
     "  --seed 1\n"
@@ -62,10 +65,11 @@ static const char USAGE[] =
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states;
-    long files, most, steps, batch, rank, first, last, windows, seed;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests;
+    long files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
-    int teacher, only_down, exact, equation;
+    unsigned which;                     /* one bit for every matrix that gets adapters */
+    int teacher, exact, equation;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -125,26 +129,23 @@ typedef struct { long texts, *len; int **ids; } Tokens; /* ordinary text */
 
 static long ids_of(const Tokenizer *t, const char *s, int **ids) { return tokenizer_ids(t, s, strlen(s), ids); }
 
-static const char HEAD[] = "<|im_start|>system\nYou are a helpful assistant.";
-static char *ask(const Model *m, const char *request)
-{
-    return say("<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s", request, m->thinks ? "<think>\n\n</think>\n\n" : "");
-}
+static const char SYSTEM[] = "You are a helpful assistant.";
+static char *ask(const Model *m, const char *request) { return say("%s%s%s", m->user, request, m->answer); }
 static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text)
 {
     int *part[4];
-    char *request = ask(m, key), *shown = say("\n\nText:\n%s", text);
-    const long a = ids_of(t, HEAD, &part[0]), s = ids_of(t, shown, &part[1]), q = ids_of(t, request, &part[2]), x = ids_of(t, text, &part[3]);
+    char *request = ask(m, key), *shown = say("\n\nText:\n%s", text), *head = say("%s%s", m->system, SYSTEM);
+    const long a = ids_of(t, head, &part[0]), s = ids_of(t, shown, &part[1]), q = ids_of(t, request, &part[2]), x = ids_of(t, text, &part[3]);
     Item i = {.n = a + s + 4 * (q + x) + 1, .k = a + q + x + 1, .answer = a + q};
     i.teacher = malloc(i.n * sizeof *i.teacher), i.seen = malloc(i.k * sizeof *i.seen);
     int *p = i.teacher;
     memcpy(p, part[0], a * sizeof *p), p += a;
     memcpy(p, part[1], s * sizeof *p), p += s;
     for (int r = 0; r < 4; r++) memcpy(p, part[2], q * sizeof *p), p += q, memcpy(p, part[3], x * sizeof *p), p += x;
-    *p = tokenizer_id(t, "<|im_end|>");
+    *p = tokenizer_id(t, m->end);
     for (long r = 0; r < i.k; r++) i.seen[r] = r < a ? r : i.n - i.k + r;
     for (int r = 0; r < 4; r++) free(part[r]);
-    free(request), free(shown);
+    free(request), free(shown), free(head);
     return i;
 }
 static char *key_of(const char *text, int words)        /* the first words of the text name it */
@@ -195,14 +196,7 @@ static Tokens read_ordinary(const Options *o, const Model *m, const Tokenizer *t
         if (!s) fail("cannot read %s", o->ordinary[f]);
         from = s + bytes;
         for (long c = 0; from > s && c < 250000; c += (*from & 0xc0) != 0x80) from--;     /* the last 250,000 characters */
-        const char *turn = "<|im_start|>assistant\n", *think = "<think>\n\n</think>\n\n";
-        char *text = malloc(3 * strlen(from) + 1), *p = text;
-        for (const char *q; (q = strstr(from, turn)) && m->thinks; from = (char *)q + strlen(turn)) {
-            const long k = q - from + strlen(turn);
-            memcpy(p, from, k), p += k;
-            if (strncmp(q + strlen(turn), think, strlen(think))) p = stpcpy(p, think);   /* the model's own form of an answer */
-        }
-        strcpy(p, from);
+        char *text = model_chat(m, from);
         int *ids;
         const long all = 0.85 * (ids_of(t, text, &ids) / WINDOW);                         /* the rest is left for tests */
         if (all < each) fail("%s is too short for %ld windows", o->ordinary[f], each);
@@ -235,7 +229,8 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
             w.ids[w.texts] = malloc(n * sizeof(int)), w.len[w.texts] = n, n = 0;
             for (const Json *i = ids->first; i; i = i->next) w.ids[w.texts][n++] = i->number;
         } else if (q && a) {
-            char *r = ask(m, q->text), *all = say("%s%s%s<|im_end|>", HEAD, r, a->text);
+            const Json *own = json_get(row, "system");
+            char *r = ask(m, q->text), *all = say("%s%s%s%s%s", m->system, own ? own->text : SYSTEM, r, a->text, m->end);
             w.len[w.texts] = ids_of(t, all, &w.ids[w.texts]);
             free(r), free(all);
         } else fail("%s: a line without \"request\" and \"answer\"", o->similar);
@@ -249,68 +244,6 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
     sorted = (Tokens){w.texts, malloc(w.texts * sizeof(long)), malloc(w.texts * sizeof(int *))};
     for (long i = 0; i < w.texts; i++) sorted.len[i] = w.len[order[i]], sorted.ids[i] = w.ids[order[i]];
     return sorted;
-}
-
-/* ---------------------------------------------------------------- states: one row of numbers for every token of every text */
-typedef struct { long texts, rows, *start, *len; float *h; } States;
-
-static States states_new(long texts, const long *len, long width, int on_card)
-{
-    States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long))};
-    for (long i = 0; i < texts; i++) s.start[i] = s.rows, s.len[i] = len[i], s.rows += len[i];
-    s.h = (on_card ? card : ram)((size_t)s.rows * width);
-    return s;
-}
-static void embed(const Model *m, States *s, long text, const int *ids, const long *rows)
-{
-    const Tensor *e = model_tensor(m, "model.embed_tokens.weight");
-    const long n = s->len[text], H = m->width;
-    float *x = malloc(n * H * sizeof *x);
-    for (long r = 0; r < n; r++) tensor_read(e, ids[rows ? rows[r] : r] * H, H, x + r * H);
-    move(s->h + s->start[text] * H, x, n * H);
-    free(x);
-}
-static void climb(const Block *b, Tape *t, States *s)   /* all states through the block */
-{
-    const long H = b->width;
-    long *start = malloc((s->texts + 1) * sizeof *start);
-    for (long i = 0, k; i < s->texts; i = k) {
-        long rows = 0;
-        double squares = 0;
-        for (k = i; k < s->texts; k++) {
-            const double q = (double)s->len[k] * s->len[k];
-            if (rows + s->len[k] > t->rows || attention_room(b->heads, squares + q) > t->weights) break;
-            start[k - i] = rows, rows += s->len[k], squares += q;
-        }
-        if (k == i) fail("a text of %ld tokens is longer than its room", s->len[i]);
-        const Batch n = {k - i, rows, start, s->len + i};
-        move(t->x, s->h + s->start[i] * H, rows * H);
-        forward(b, t, &n);
-        move(s->h + s->start[i] * H, t->y, rows * H);
-    }
-    free(start);
-}
-static void sizes(Tape *t, const States *a, const States *b, long H, float *out)       /* per row: mean square of a, or of a - b */
-{
-    for (long r = 0, n; r < a->rows; r += n) {
-        n = a->rows - r < t->rows ? a->rows - r : t->rows;
-        move(t->x, a->h + r * H, n * H);
-        if (b) move(t->y, b->h + r * H, n * H);
-        apart(t->sb, t->x, b ? t->y : NULL, n, H);
-        move(out + r, t->sb, n);
-    }
-}
-static int up(const void *a, const void *b) { const float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
-static float *importance(Tape *t, const States *y, long H)      /* every token counts by its error relative to its own size */
-{
-    float *w = malloc((y->rows + 1) * sizeof *w), *s = malloc((y->rows + 1) * sizeof *s);
-    sizes(t, y, NULL, H, w);
-    memcpy(s, w, y->rows * sizeof *s);
-    qsort(s, y->rows, sizeof *s, up);
-    const float low = y->rows ? fmaxf(1e-3f * s[(y->rows - 1) / 2], 1e-12f) : 1;
-    for (long r = 0; r < y->rows; r++) w[r] = 1 / fmaxf(w[r], low);
-    free(s);
-    return w;
 }
 
 /* ---------------------------------------------------------------- one block learns */
@@ -364,31 +297,25 @@ static void teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gr
  * output still lacks, both divided by the size of the state that it shall become. */
 static long rows_of(const Block *b, Tape *t, const Lesson *l, double share, float *q, float *c, long at)
 {
-    const long H = b->width, M = b->units, n = l->x->rows;
-    States s = *l->x;                                   /* the same texts, in pieces as in climb() */
+    const long H = b->width, M = b->units;
+    const States *s = l->x;
     float *root = ram(t->rows);
-    long *start = malloc((s.texts + 1) * sizeof *start);
-    for (long i = 0, k; i < s.texts; i = k) {
-        long rows = 0;
-        double squares = 0;
-        for (k = i; k < s.texts; k++) {
-            const double more = (double)s.len[k] * s.len[k];
-            if (rows + s.len[k] > t->rows || attention_room(b->heads, squares + more) > t->weights) break;
-            start[k - i] = rows, rows += s.len[k], squares += more;
-        }
-        const Batch part = {k - i, rows, start, s.len + i};
-        const long from = s.start[i];
-        move(t->x, s.h + from * H, rows * H);
-        forward(b, t, &part);
-        for (long r = 0; r < rows; r++) root[r] = sqrt(share * l->w[from + r]);
-        move(t->sb, root, rows);
-        move(t->x, l->y->h + from * H, rows * H);
-        weigh(t->m, t->m, NULL, t->sb, rows, M), weigh(t->y, t->x, t->y, t->sb, rows, H);
-        move(q + (at + from) * M, t->m, rows * M), move(c + (at + from) * H, t->y, rows * H);
+    long *start = malloc((s->texts + 1) * sizeof *start);
+    Batch n;
+    for (long i = 0; i < s->texts; i += n.texts) {
+        next_batch(b, t, s, i, start, &n);
+        const long from = s->start[i];
+        move(t->x, s->h + from * H, n.rows * H);
+        forward(b, t, &n);
+        for (long r = 0; r < n.rows; r++) root[r] = sqrt(share * l->w[from + r]);
+        move(t->sb, root, n.rows);
+        move(t->x, l->y->h + from * H, n.rows * H);
+        weigh(t->m, t->m, NULL, t->sb, n.rows, M), weigh(t->y, t->x, t->y, t->sb, n.rows, H);
+        move(q + (at + from) * M, t->m, n.rows * M), move(c + (at + from) * H, t->y, n.rows * H);
     }
     finish();
     drop(root), free(start);
-    return at + n;
+    return at + s->rows;
 }
 static int solve(const Block *b, Tape *t, const Options *o, const Lesson *l, float *par, double *rest)
 {
@@ -403,104 +330,117 @@ static int solve(const Block *b, Tape *t, const Options *o, const Lesson *l, flo
     return steps;
 }
 
+/* With experts: one row per token again, but it consists of what enters the last matrices of the experts that it visits */
+static long visits_of(const Block *b, Tape *t, const Lesson *l, double share, int on_card, Visits **v, long batches)
+{
+    const long H = b->width, U = b->units, k = b->active, E = b->experts;
+    const States *s = l->x;
+    float *root = ram(t->rows), *from = ram(t->rows * k), *part = ram(t->rows * k);
+    long *start = malloc((s->texts + 1) * sizeof *start);
+    Batch n;
+    for (long i = 0; i < s->texts; i += n.texts) {
+        next_batch(b, t, s, i, start, &n);
+        const long first = s->start[i], rows = n.rows, visits = rows * k;
+        move(t->x, s->h + first * H, rows * H);
+        forward(b, t, &n);
+        for (long r = 0; r < rows; r++) root[r] = sqrt(share * l->w[first + r]);
+        move(from, t->from, visits), move(part, t->share, visits);
+        for (long j = 0; j < visits; j++) part[j] *= root[(long)from[j]] * b->branch;
+        *v = realloc(*v, (batches + 1) * sizeof **v);
+        Visits *o = &(*v)[batches++];
+        *o = (Visits){rows, malloc((E + 1) * sizeof(long)), card(visits), card(visits), (on_card ? card : ram)(visits * U), (on_card ? card : ram)(rows * H)};
+        memcpy(o->first, t->first, (E + 1) * sizeof(long));
+        move(o->from, t->from, visits), move(o->where, t->where, visits);
+        move(t->share, part, visits), weigh(t->m, t->m, NULL, t->share, visits, U), move(o->q, t->m, visits * U);
+        move(t->sb, root, rows), move(t->x, l->y->h + first * H, rows * H), weigh(t->y, t->x, t->y, t->sb, rows, H), move(o->c, t->y, rows * H);
+    }
+    finish();
+    drop(root), drop(from), drop(part), free(start);
+    return batches;
+}
+/* changes the experts' last matrices in place */
+static int solve_experts(Block *b, Tape *t, const Options *o, const Lesson *l, double *rest)
+{
+    const long H = b->width, U = b->units, E = b->experts, all = l[0].x->rows + l[1].x->rows + l[2].x->rows;
+    const int on_card = all * (b->active * U + H) * 4e-9 + (6.0 * U * H + U * U) * E * 4e-9 < 0.7 * card_free();
+    Visits *v = NULL;
+    long n = 0;
+    for (int part = 0; part < 3; part++)
+        if (l[part].x->texts) n = visits_of(b, t, &l[part], part ? o->weight * l[0].x->rows / l[part].x->rows : 1, on_card, &v, n);
+    float *D = card(E * U * H), *eye = card(U * U), *h = ram(U * U);
+    const int steps = equation_experts(v, n, E, b->active, U, H, o->strength, o->refine, D, rest);
+    for (long i = 0; i < U * U; i++) h[i] = i % (U + 1) == 0;
+    move(eye, h, U * U);
+    for (long e = 0; e < E; e++) gemm(1, 0, H, U, U, 1, D + e * U * H, H, eye, U, 1, b->m[DOWN].W + e * U * H, U);
+    finish();
+    drop(D), drop(eye), drop(h);
+    for (long i = 0; i < n; i++) free(v[i].first), drop(v[i].from), drop(v[i].where), drop(v[i].q), drop(v[i].c);
+    free(v);
+    return steps;
+}
+
 /* ---------------------------------------------------------------- which tokens come out */
 static long judge(const Model *m, const Item *item, const States *s, long *right, long *tokens)
 {
-    enum { PIECE = 1024, SLICE = 16384 };
-    const long H = m->width, V = m->tokens;
-    const Tensor *head = m->tied ? NULL : model_find(m, "lm_head.weight");
-    if (!head) head = model_tensor(m, "model.embed_tokens.weight");
+    const long H = m->width;
     long R = 0, exact = 0;
     for (long i = 0; i < s->texts; i++) R += item[i].k - item[i].answer;
-    float *w = ram(SLICE * H), *W = card(SLICE * H), *h = card(R * H), *score = card(PIECE * (size_t)SLICE), *best = card(R), *place = card(R);
-    float *b = ram(R), *p = ram(R);
+    float *h = card(R * H);
+    int *said = malloc(R * sizeof *said);
     for (long i = 0, r = 0; i < s->texts; i++) {
         const long n = item[i].k - item[i].answer;      /* the state of the token before names the next one */
         move(h + r * H, s->h + (s->start[i] + item[i].answer - 1) * H, n * H), r += n;
     }
-    tensor_read(model_tensor(m, "model.norm.weight"), 0, H, w);
-    move(W, w, H);
-    rms_norm(h, NULL, h, W, R, H, m->eps);
-    finish();
-    for (long r = 0; r < R; r++) b[r] = -INFINITY;
-    move(best, b, R);
-    for (long v = 0; v < V; v += SLICE) {
-        const long k = V - v < SLICE ? V - v : SLICE;
-        tensor_read(head, v * H, k * H, w);
-        move(W, w, k * H);
-        for (long r = 0; r < R; r += PIECE) {
-            const long n = R - r < PIECE ? R - r : PIECE;
-            gemm(0, 1, n, k, H, 1, h + r * H, H, W, H, 0, score, k);
-            top(best + r, place + r, score, n, k, v);
-        }
-    }
-    move(p, place, R);
+    read_out(m, h, R, NULL, said, NULL, NULL, NULL);
     *right = 0, *tokens = R;
     for (long i = 0, r = 0; i < s->texts; i++) {
         const long n = item[i].k - item[i].answer;
         long good = 0;
-        for (long j = 0; j < n; j++, r++) good += (int)p[r] == item[i].teacher[item[i].n - n + j];
+        for (long j = 0; j < n; j++, r++) good += said[r] == item[i].teacher[item[i].n - n + j];
         *right += good, exact += good == n;
     }
-    drop(w), drop(W), drop(h), drop(score), drop(best), drop(place), drop(b), drop(p);
+    drop(h), free(said);
     return exact;
 }
 
-/* ---------------------------------------------------------------- the block in the model's files, the adapters in ours */
-static Block block_new(const Model *m)
-{
-    Block b = {.width = m->width, .units = m->units, .heads = m->heads, .groups = m->groups, .d = m->d, .eps = m->eps};
-    for (int i = 0; i < SEVEN; i++) {
-        const Tensor *w = model_tensor(m, "model.layers.0.%s.weight", PLACE[i]);
-        b.m[i].out = w->shape[0], b.m[i].in = w->shape[1], b.m[i].W = card(w->count);
-    }
-    b.norm1 = card(m->width), b.norm2 = card(m->width);
-    if (model_find(m, "model.layers.0.self_attn.q_norm.weight")) b.normq = card(m->d), b.normk = card(m->d);
-    return b;
-}
-static void block_read(Block *b, const Model *m, long L, float *room)
-{
-    const char *name[] = {"input_layernorm", "post_attention_layernorm", "self_attn.q_norm", "self_attn.k_norm"};
-    float *to[] = {b->norm1, b->norm2, b->normq, b->normk};
-    for (int i = 0; i < SEVEN + 4; i++) {
-        if (i >= SEVEN && !to[i - SEVEN]) continue;
-        const Tensor *w = model_tensor(m, "model.layers.%ld.%s.weight", L, i < SEVEN ? PLACE[i] : name[i - SEVEN]);
-        tensor_read(w, 0, w->count, room);
-        move(i < SEVEN ? b->m[i].W : to[i - SEVEN], room, w->count);
-    }
-}
-static void write_adapters(const Options *o, const Model *m, const Block *b, float **par, unsigned which)
+/* ---------------------------------------------------------------- the adapters in the files of the PEFT library */
+static long experts_of(const Block *b, int i) { return b->experts && i >= GATE ? b->experts : 1; }
+static long rank_of(const Block *b, int i) { return b->experts && i >= GATE ? b->rank_experts : b->rank; }
+static void write_adapters(const Options *o, const Model *m, const Block *b, float **par)
 {
     /* PEFT stores the transposed factors: lora_A is rank x in, lora_B is out x rank */
-    size_t at = 0;
-    char *head = say("{\"__metadata__\":{\"format\":\"pt\"}"), *list = say("");
+    size_t at = 0, room = 1 << 16, used;
+    char *head = malloc(room), *list = say("");
+    used = sprintf(head, "{\"__metadata__\":{\"format\":\"pt\"}");
     for (int pass = 0; pass < 2; pass++) {
         FILE *f = NULL;
         if (pass) {
-            uint64_t n = strlen(head) + 1;
+            const uint64_t n = used + 1, full = (n + 7) / 8 * 8;
             char *path = say("%s/adapter_model.safetensors", o->out);
             if (!(f = fopen(path, "wb"))) fail("cannot write %s", path);
-            const uint64_t full = (n + 7) / 8 * 8;
             fwrite(&full, 8, 1, f), fprintf(f, "%s}%*s", head, (int)(full - n), "");
         }
         for (long L = 0; L < m->blocks; L++) {
             const float *p = par[L];
             if (!p) continue;
             for (int i = 0; i < SEVEN; i++) {
-                if (!(which >> i & 1)) continue;
-                for (int side = 0; side < 2; side++) {
-                    const long r = o->rank, n = side ? b->m[i].out : b->m[i].in, count = r * n;
-                    if (!pass) {
-                        char *more = say("%s,\"base_model.model.model.layers.%ld.%s.lora_%c.weight\":{\"dtype\":\"F32\",\"shape\":[%ld,%ld],"
-                                         "\"data_offsets\":[%zu,%zu]}", head, L, PLACE[i], "AB"[side], side ? n : r, side ? r : n, at, at + 4 * count);
-                        free(head), head = more, at += 4 * count;
-                    } else {
-                        float *q = malloc(count * sizeof *q);
-                        for (long a = 0; a < n; a++) for (long c = 0; c < r; c++) *(side ? q + a * r + c : q + c * n + a) = side ? p[c * n + a] : p[a * r + c];
-                        fwrite(q, 4, count, f), free(q);
+                if (!(o->which >> i & 1)) continue;
+                for (int side = 0; side < 2; side++)
+                    for (long e = 0; e < experts_of(b, i); e++) {
+                        const long r = rank_of(b, i), n = side ? b->m[i].out : b->m[i].in, count = r * n;
+                        if (!pass) {
+                            char name[256];
+                            adapter_name(name, sizeof name, m, L, i, e, "AB"[side]);
+                            if (room - used < 512) head = realloc(head, room *= 2);
+                            used += sprintf(head + used, ",\"%s\":{\"dtype\":\"F32\",\"shape\":[%ld,%ld],\"data_offsets\":[%zu,%zu]}", name, side ? n : r, side ? r : n, at, at + 4 * count);
+                            at += 4 * count;
+                        } else {
+                            float *q = malloc(count * sizeof *q);
+                            for (long a = 0; a < n; a++) for (long c = 0; c < r; c++) *(side ? q + a * r + c : q + c * n + a) = side ? p[c * n + a] : p[a * r + c];
+                            fwrite(q, 4, count, f), free(q);
+                        }
+                        p += count;
                     }
-                    p += count;
-                }
             }
             if (!pass) { char *more = say("%s%s%ld", list, *list ? ", " : "", L); free(list), list = more; }
         }
@@ -510,10 +450,16 @@ static void write_adapters(const Options *o, const Model *m, const Block *b, flo
     FILE *f = fopen(path, "w");
     if (!f) fail("cannot write %s", path);
     fprintf(f, "{\n  \"peft_type\": \"LORA\",\n  \"task_type\": \"CAUSAL_LM\",\n  \"base_model_name_or_path\": \"%s\",\n  \"r\": %ld,\n  \"lora_alpha\": %ld,\n"
-               "  \"lora_dropout\": 0.0,\n  \"bias\": \"none\",\n  \"inference_mode\": true,\n  \"layers_to_transform\": [%s],\n  \"target_modules\": [", o->model, o->rank, (long)(b->scale * o->rank), list);
-    for (int i = 0, first = 1; i < SEVEN; i++) if (which >> i & 1) fprintf(f, "%s\"%s\"", first ? "" : ", ", strrchr(PLACE[i], '.') + 1), first = 0;
+               "  \"lora_dropout\": 0.0,\n  \"bias\": \"none\",\n  \"inference_mode\": true,\n  \"layers_to_transform\": [%s],\n", o->model, o->rank, (long)(b->scale * o->rank), list);
+    if (b->experts) {
+        const long r = o->rank_experts, a = b->scale * r;
+        fprintf(f, "  \"rank_pattern\": {\"gate_proj\": %ld, \"up_proj\": %ld, \"down_proj\": %ld},\n  \"alpha_pattern\": {\"gate_proj\": %ld, \"up_proj\": %ld, \"down_proj\": %ld},\n", r, r, r, a, a, a);
+    }
+    fprintf(f, "  \"target_modules\": [");
+    for (int i = 0, first = 1; i < SEVEN; i++) if (o->which >> i & 1) fprintf(f, "%s\"%s\"", first ? "" : ", ", strrchr(PLACE[i], '.') + 1), first = 0;
     fprintf(f, "]\n}\n");
     fclose(f);
+    free(head), free(list);
 }
 
 /* ---------------------------------------------------------------- finished blocks, for a run that was stopped */
@@ -546,7 +492,7 @@ static double number(const char *option, const char *s)
 }
 static Options options(int n, char **a)
 {
-    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .states = "auto", .first = 1};
+    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .refine = 300, .which = 127, .states = "auto", .first = 1};
     if (n < 4 || a[1][0] == '-') fputs(USAGE, stderr), exit(2);
     o.model = a[1], o.texts = a[2], o.out = a[3];
     for (int i = 4; i < n; i++) {
@@ -558,21 +504,26 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--steps")) o.steps = number(s, v);
         else if (!strcmp(s, "--batch")) o.batch = number(s, v);
         else if (!strcmp(s, "--rank")) o.rank = number(s, v);
+        else if (!strcmp(s, "--rank-experts")) o.rank_experts = number(s, v);
         else if (!strcmp(s, "--rate")) o.rate = number(s, v);
         else if (!strcmp(s, "--strength")) o.strength = number(s, v);
+        else if (!strcmp(s, "--refine")) o.refine = number(s, v);
         else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation"))) o.equation = *v == 'e';
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
         else if (!strcmp(s, "--seed")) o.seed = number(s, v);
         else if (!strcmp(s, "--similar") && v) o.similar = v;
         else if (!strcmp(s, "--states") && v) o.states = v;
-        else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.only_down = 1;
+        else if (!strcmp(s, "--tests") && v) o.tests = v;
+        else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.which = 1u << DOWN;
+        else if (!strcmp(s, "--only") && v && !strcmp(v, "mlp")) o.which = 1u << GATE | 1u << UP | 1u << DOWN;
+        else if (!strcmp(s, "--only") && v && !strcmp(v, "attention")) o.which = 15;
         else if (!strcmp(s, "--inputs") && v && (!strcmp(v, "own") || !strcmp(v, "teacher"))) o.teacher = *v == 't';
         else if (!strcmp(s, "--blocks") && v && sscanf(v, "%ld-%ld", &o.first, &o.last) == 2 && o.first >= 1) ;
         else fail("do not understand %s %s\n\n%s", s, v ? v : "", USAGE);
     }
     if (!o.rank) o.rank = o.equation ? 256 : 64;
-    if (o.equation) o.only_down = 1;
+    if (o.equation) o.which = 1u << DOWN;
     return o;
 }
 
@@ -588,7 +539,8 @@ int main(int argc, char **argv)
     const Tokenizer *tok = tokenizer_open(o.model);
     if (mkdir(o.out, 0777) && errno != EEXIST) fail("cannot make the folder %s", o.out);
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
-    const unsigned which = o.only_down ? 1u << DOWN : 127;
+    const int in_place = o.equation && m->experts;      /* the matrices themselves are changed, there are no adapters */
+    const unsigned which = in_place ? 0 : o.which;
 
     /* ---- tokens */
     long N, longest = WINDOW, text_tokens = 0;
@@ -625,15 +577,15 @@ int main(int argc, char **argv)
         if (s > more) more = s;
     }
     rows += most, squares += more;
+    Tests *tests = tests_read(o.tests, m, tok);
+    if (tests_longest(tests) > longest) longest = tests_longest(tests);
     if (rows < longest) rows = longest;
     if (squares < (size_t)longest * longest) squares = longest * longest;
 
     Block b = block_new(m);
-    size_t biggest = H;
-    for (int i = 0; i < SEVEN; i++) if ((size_t)(b.m[i].in * b.m[i].out) > biggest) biggest = b.m[i].in * b.m[i].out;
-    float *buffer = ram(biggest);
+    float *buffer = ram(block_buffer(&b));
     if (o.rank > H) fail("--rank can be %ld at most in this model", H);
-    adapters_new(&b, o.rank, o.equation ? 1 : 2, which);
+    adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation);
 
     /* ---- the first states: the vectors of the tokens */
@@ -641,6 +593,7 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) all += tl[i] + 2 * sl[i];
     for (long i = 0; i < plain.texts; i++) all += 2 * plain.len[i];
     for (long i = 0; i < similar.texts; i++) all += 2 * similar.len[i];
+    all += 2 * tests_rows(tests);
     const int on_card = !strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free());
     States teacher = states_new(N, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
     States keep = states_new(plain.texts, plain.len, H, on_card), kept = states_new(plain.texts, plain.len, H, on_card);
@@ -648,9 +601,11 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) embed(m, &teacher, i, item[i].teacher, NULL), embed(m, &student, i, item[i].teacher, item[i].seen);
     for (long i = 0; i < plain.texts; i++) embed(m, &keep, i, plain.ids[i], NULL);
     for (long i = 0; i < similar.texts; i++) embed(m, &near, i, similar.ids[i], NULL);
+    tests_start(tests, m, on_card);
     States input = {0}, input_plain = {0}, input_near = {0};
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
+    if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
     printf("%s on %s\n%ld texts of %ld tokens; ordinary text: %ld windows and %ld similar requests of %ld tokens; %ld blocks, %zu numbers to learn in each\n", m->folder, ops_name(), N,
            text_tokens, plain.texts, similar.texts, near.rows, last - o.first + 1, b.pars);
     fflush(stdout);
@@ -659,8 +614,8 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) for (long r = 0; r < item[i].n; r++) mark = (mark ^ (uint64_t)item[i].teacher[r]) * 1099511628211u;
     for (long i = 0; i < plain.texts; i++) for (long r = 0; r < plain.len[i]; r++) mark = (mark ^ (uint64_t)plain.ids[i][r]) * 1099511628211u;
     for (long i = 0; i < similar.texts; i++) for (long r = 0; r < similar.len[i]; r++) mark = (mark ^ (uint64_t)similar.ids[i][r]) * 1099511628211u;
-    char *settings = say("%s %016llx %ld %ld %ld %g %g %g %ld %ld %d %d %d %ld", m->folder, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rate, o.weight, o.strength, o.first, last,
-                         o.teacher, o.only_down, o.equation, o.seed);
+    char *settings = say("%s %016llx %ld %ld %ld %ld %g %g %g %ld %ld %d %u %d %ld", m->folder, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
+                         o.teacher, which, o.equation, o.seed);
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
     for (long L = 0; L < m->blocks; L++) {
@@ -668,6 +623,7 @@ int main(int argc, char **argv)
         const int learns = L + 1 >= o.first && L < last;
         const char *how = learns ? "" : " (not taught)";
         block_read(&b, m, L, buffer);
+        block_soon(m, L + 1);
         Block bare = b;                                 /* the same block without its adapters */
         for (int i = 0; i < SEVEN; i++) bare.m[i].A = NULL;
         if (o.teacher && learns) {
@@ -675,8 +631,8 @@ int main(int argc, char **argv)
             move(input_plain.h, keep.h, keep.rows * H), move(input_near.h, near.h, near.rows * H);
         }
         if (L + 1 == o.first)                           /* up to here the student has treated ordinary text like the model itself */
-            move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H);
-        climb(&bare, t, &teacher), climb(&bare, t, &keep), climb(&bare, t, &near);
+            move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H), tests_part(tests, m);
+        climb(&bare, t, &teacher), climb(&bare, t, &keep), climb(&bare, t, &near), tests_climb(tests, &bare, t, 0);
         for (long i = 0; i < N; i++) {                  /* the student sees the first rows and the last ones, two pieces */
             const long a = item[i].answer, n = item[i].n, k = item[i].k;
             long head = 0;
@@ -687,10 +643,13 @@ int main(int argc, char **argv)
         float *w = importance(t, &target, H), *wk = importance(t, &keep, H), *wn = importance(t, &near, H);
         if (learns) {
             const Lesson lesson[3] = {{o.teacher ? &input : &student, &target, w}, {o.teacher ? &input_plain : &kept, &keep, wk}, {o.teacher ? &input_near : &neared, &near, wn}};
-            par[L] = malloc(b.pars * sizeof **par);
-            if (block_load(&o, L, settings, par[L], b.pars)) how = ", from an earlier run";
+            double rest;
+            if (!in_place) par[L] = malloc(b.pars * sizeof **par);
+            if (in_place) {
+                const int steps = solve_experts(&b, t, &o, lesson, &rest);
+                how = say(", %d refinements to %.0e", steps, rest);
+            } else if (block_load(&o, L, settings, par[L], b.pars)) how = ", from an earlier run";
             else if (o.equation) {
-                double rest;
                 const int steps = solve(&bare, t, &o, lesson, par[L], &rest);
                 how = say(", %d refinements to %.0e", steps, rest);
             } else {
@@ -698,17 +657,19 @@ int main(int argc, char **argv)
                 float *p = par[L];
                 for (int i = 0; i < SEVEN; i++) {       /* A starts at random, B at zero: at first the adapter does nothing */
                     if (!(which >> i & 1)) continue;
-                    for (long j = 0; j < b.m[i].in * o.rank; j++) *p++ = normal() / sqrt(3.0 * o.rank);
-                    for (long j = 0; j < b.m[i].out * o.rank; j++) *p++ = 0;
+                    const long r = rank_of(&b, i), n = r * experts_of(&b, i);
+                    for (long j = 0; j < b.m[i].in * n; j++) *p++ = normal() / sqrt(3.0 * r);
+                    for (long j = 0; j < b.m[i].out * n; j++) *p++ = 0;
                 }
                 move(b.par, par[L], b.pars), zero(b.mean, b.pars), zero(b.square, b.pars);
                 teach(&b, t, &o, lesson, &g);
                 move(par[L], b.par, b.pars);
             }
-            move(b.par, par[L], b.pars);
+            if (!in_place) move(b.par, par[L], b.pars);
         }
         const Block *now_it_is = learns ? &b : &bare;
         climb(now_it_is, t, &student);
+        tests_climb(tests, now_it_is, t, 1);
         if (L + 1 >= o.first) climb(now_it_is, t, &kept), climb(now_it_is, t, &neared);
         sizes(t, &student, &target, H, err);
         left = moved = 0;
@@ -719,23 +680,26 @@ int main(int argc, char **argv)
         printf("block %2ld of %ld: error left %.5f, ordinary text moved %.5f%s, %.1f s\n", L + 1, m->blocks, left, moved, how, now() - since);
         fflush(stdout);
         if (!isfinite(left)) fail("the states are not finite: lower --rate");
-        if (learns && !strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);
+        if (learns && !in_place && !strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);
     }
 
     const double peak = card_peak();
     tape_drop(t);
     long right, tokens, told, said;
     const long knew = judge(m, item, &target, &told, &said), exact = judge(m, item, &student, &right, &tokens);
-    write_adapters(&o, m, &b, par, which);
+    if (!in_place) write_adapters(&o, m, &b, par);
     for (long L = 0; L < m->blocks; L++) { char *path = block_file(&o, L); if (par[L]) remove(path); free(path); }     /* they are in the adapter now */
+    printf("the student recites %ld of %ld texts word for word (%.2f%% of the tokens); the teacher %ld\n", exact, N, 100.0 * right / tokens, knew);
+    if (tests) printf("and besides, with the memory on:\n");
+    char *damage = tests_report(tests, m);
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
-                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"inputs\": \"%s\", \"seed\": %ld, \"teacher_exact\": %ld, \"exact\": %ld, \"tokens_right\": %.5f, \"left_last\": %.6f, "
-                       "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f}",
-                       m->folder, o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, o.only_down ? 1 : 7, o.teacher ? "teacher" : "own", o.seed, knew,
-                       exact, (double)right / tokens, left, moved, now() - began, peak);
+                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"teacher_exact\": %ld, \"exact\": %ld, \"tokens_right\": %.5f, \"left_last\": %.6f, "
+                       "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"tests\": %s}",
+                       m->folder, o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, knew,
+                       exact, (double)right / tokens, left, moved, now() - began, peak, damage);
     char *path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");
     if (f) fprintf(f, "%s\n", result), fclose(f);
-    printf("the student recites %ld of %ld texts word for word (%.2f%% of the tokens); the teacher %ld\nadapters: %s\n%s\n", exact, N, 100.0 * right / tokens, knew, o.out, result);
+    printf("%s %s\n%s\n", in_place ? "only the result is in" : "adapters:", o.out, result);
     return 0;
 }

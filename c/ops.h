@@ -45,16 +45,30 @@ void turn(float *x, long rows, long heads, long d, const float *pos, const float
  * p keeps the attention weights, at most attention_room(heads, sum of len[i]^2) numbers. */
 size_t attention_room(long heads, double squares);
 void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
-               const long *start, const long *len, long heads, long groups, long d);
+               const long *start, const long *len, long heads, long groups, long d, float scale);
 /* dQ, dK, dV from dz; dp is room of the size of p */
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,
-                    long groups, long d);
+                    long groups, long d, float scale);
 
 /* One text goes on: `rows` new rows look at the `before` rows ahead of them and at each other's past.
  * K and V hold all before + rows rows, p is room for heads * rows * (before + rows) numbers. */
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
-                  long heads, long groups, long d);
+                  long heads, long groups, long d, float scale);
+
+/* Rows that visit several places, for models with experts. `from` and `where` hold row numbers.
+ * pick: y[j] = s[j] x[from[j]]; without s, x[from[j]] */
+void pick(float *y, const float *x, const float *from, const float *s, long rows, long d);
+/* gather: y[r] = sum over i < k of s[r k + i] x[where[r k + i]], added to y[r] if `more`; without s, the plain sum */
+void gather(float *y, const float *x, const float *where, const float *s, long rows, long k, long d, int more);
+/* agree: out[r k + i] = x[where[r k + i]] . y[r] */
+void agree(float *out, const float *x, const float *y, const float *where, long rows, long k, long d);
+/* K[r[i]][s[j]] += S[i][j]; the rows of K are ld numbers long, and no place is met twice */
+void deposit(float *K, long ld, const float *S, const float *r, const float *s, long m, long n);
+double inner(const float *a, const float *b, size_t n);         /* sum of a b */
+void blend(float *y, float a, const float *x, float b, size_t n);       /* y = a x + b y */
+/* y = s x */
+void stretch(float *y, const float *x, float s, size_t n);
 
 /* err[r] = mean over the row of (y - target)^2, and dy = the gradient of sum over r of c[r] err[r] */
 void miss(float *dy, float *err, const float *y, const float *target, const float *c, long rows, long d);
@@ -63,8 +77,11 @@ void apart(float *out, const float *a, const float *b, long rows, long d);
 /* y = s[r] (a - b) row by row; without b, s[r] a. y may be a or b */
 void weigh(float *y, const float *a, const float *b, const float *s, long rows, long d);
 void adam(float *p, float *m, float *v, const float *g, size_t n, float rate, int step);
-/* where x beats best[row], best[row] and its place first + j are replaced */
-void top(float *best, float *place, const float *x, long rows, long n, long first);
+/* the scores x of tokens first, first + 1, ... join those seen before: highest score of the row, its place, and the sum of
+ * exp(score - highest) */
+void tally(float *high, float *place, float *sum, const float *x, long rows, long n, long first);
+/* out += sum over j of p (log p - log q), where p and q belong to the scores x and y with the totals that tally() gave */
+void diverge(float *out, const float *x, const float *xh, const float *xs, const float *y, const float *yh, const float *ys, long rows, long n);
 
 #ifdef __cplusplus
 }

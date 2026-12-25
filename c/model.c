@@ -196,12 +196,28 @@ Model *model_open(const char *folder)
     m->groups = json_number(c, "num_key_value_heads", m->heads), m->tokens = json_number(c, "vocab_size", 0);
     m->d = json_number(c, "head_dim", m->width / (m->heads ? m->heads : 1)), m->eps = json_number(c, "rms_norm_eps", 1e-6);
     m->theta = json_number(json_get(c, "rope_parameters"), "rope_theta", json_number(c, "rope_theta", 10000));
-    m->thinks = !strcmp(m->type, "qwen3");
+    const int granite = !strcmp(m->type, "granitemoe"), experts = granite || !strcmp(m->type, "qwen3_moe"), qwen = !strncmp(m->type, "qwen3", 5);
+    if (experts) {
+        m->experts = json_number(c, "num_experts", json_number(c, "num_local_experts", 0)), m->active = json_number(c, "num_experts_per_tok", 0);
+        m->units = json_number(c, "moe_intermediate_size", m->units);
+        const Json *share = json_get(c, "norm_topk_prob"), *some = json_get(c, "mlp_only_layers");
+        if (!m->experts || !m->active || (share && share->kind != 't') || (some && some->first) || json_number(c, "decoder_sparse_step", 1) != 1) {
+            fprintf(stderr, "%s: experts of a kind that is not supported\n", folder);
+            exit(1);
+        }
+    }
+    m->focus = json_number(c, "attention_multiplier", 1 / sqrt(m->d)), m->branch = json_number(c, "residual_multiplier", 1);
+    m->lift = json_number(c, "embedding_multiplier", 1), m->cool = json_number(c, "logits_scaling", 1);
+    m->system = granite ? "<|start_of_role|>system<|end_of_role|>" : "<|im_start|>system\n";
+    m->user = granite ? "<|end_of_text|>\n<|start_of_role|>user<|end_of_role|>" : "<|im_end|>\n<|im_start|>user\n";
+    m->answer = granite ? "<|end_of_text|>\n<|start_of_role|>assistant<|end_of_role|>"      /* Qwen3 opens an answer without thinking with an empty thinking block */
+              : qwen ? "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n" : "<|im_end|>\n<|im_start|>assistant\n";
+    m->end = granite ? "<|end_of_text|>" : "<|im_end|>";
     const Json *tied = json_get(c, "tie_word_embeddings");
     m->tied = !tied || tied->kind == 't';
     const Json *turn = json_get(c, "rope_scaling");
-    if ((strcmp(m->type, "llama") && strcmp(m->type, "qwen3")) || (turn && turn->kind == '{')) {
-        fprintf(stderr, "%s: only Llama and Qwen3 models with plain rotary positions are supported\n", folder);
+    if ((strcmp(m->type, "llama") && !qwen && !granite) || (turn && turn->kind == '{')) {
+        fprintf(stderr, "%s: only Llama, Qwen3, Qwen3-MoE and Granite-MoE models with plain rotary positions are supported\n", folder);
         exit(1);
     }
     snprintf(path, sizeof path, "%s/model*.safetensors", folder);
@@ -223,6 +239,27 @@ const Tensor *model_tensor(const Model *m, const char *name, ...)
     const Tensor *t = model_find(m, full);
     if (!t) { fprintf(stderr, "the model has no %s\n", full); exit(1); }
     return t;
+}
+char *model_chat(const Model *m, const char *s)
+{
+    static const char *const form[] = {"<|im_end|>\n<|im_start|>user\n", "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+                                       "<|im_end|>\n<|im_start|>assistant\n", "<|im_start|>system\n", "<|im_end|>"};
+    const char *const own[] = {m->user, m->answer, m->answer, m->system, m->end};
+    char *out = malloc(3 * strlen(s) + 1), *p = out;
+    while (*s) {
+        int i = 0;
+        while (i < 5 && strncmp(s, form[i], strlen(form[i]))) i++;
+        if (i == 5) *p++ = *s++;
+        else p = stpcpy(p, own[i]), s += strlen(form[i]);
+    }
+    *p = 0;
+    return out;
+}
+void tensor_soon(const Tensor *t)
+{
+    const long size = sysconf(_SC_PAGESIZE);
+    const uintptr_t at = (uintptr_t)t->data / size * size;
+    madvise((void *)at, (uintptr_t)t->data + t->count * (strcmp(t->kind, "F32") ? 2 : 4) - at, MADV_WILLNEED);
 }
 void tensor_read(const Tensor *t, long first, long count, float *out)
 {

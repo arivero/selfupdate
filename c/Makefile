@@ -7,20 +7,21 @@ CFLAGS  = -std=c11 -D_GNU_SOURCE -O3 -march=native -ffp-contract=fast -fno-math-
           -fopenmp -fPIC -Wall -Wextra
 PYTHON  = python3
 MODEL   = models/SmolLM2-135M-Instruct
-MODELS  = block.o model.o tokenizer.o
+MODELS  = block.o load.o model.o tokenizer.o
+SWEEP   = sweep.o equation.o states.o tests.o $(MODELS)
 CUDALIB = -lcublas -lcudart -lstdc++
 
 cpu: sweep say
 cuda: sweep-cuda say-cuda
-sweep: sweep.o equation.o $(MODELS) ops_cpu.o
+sweep: $(SWEEP) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
 say: say.o $(MODELS) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
-sweep-cuda: sweep.o equation.o $(MODELS) ops_cuda.o
+sweep-cuda: $(SWEEP) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 say-cuda: say.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-%.o: %.c ops.h block.h equation.h model.h
+%.o: %.c block.h equation.h load.h model.h ops.h states.h tests.h
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
 ops_cuda.o: ops_cuda.cu ops.h
@@ -38,10 +39,12 @@ libtokenizer.so: tokenizer.o model.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
 test: libblock_cpu.so libequation_cpu.so libtokenizer.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cpu.so $(MODEL)
+	$(PYTHON) test/experts_against_torch.py ./libblock_cpu.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cpu.so
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
 test-cuda: libblock_cuda.so libequation_cuda.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cuda.so $(MODEL)
+	$(PYTHON) test/experts_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cuda.so
 clean:
 	rm -f *.o *.so sweep say sweep-cuda say-cuda
