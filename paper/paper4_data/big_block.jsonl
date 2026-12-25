@@ -1,0 +1,2 @@
+{"shape": "Qwen3-8B", "numbers_in_block": 192946432, "blocks": 36, "numbers_in_model": 8190731264, "model_GB_16bit": 16.4, "block_GB_16bit": 0.39, "block_GB_32bit": 0.77, "measured_peak_GB_32bit": 1.69, "seconds": 23}
+{"shape": "Qwen3-32B", "numbers_in_block": 487598336, "blocks": 64, "numbers_in_model": 32762118144, "model_GB_16bit": 65.5, "block_GB_16bit": 0.98, "block_GB_32bit": 1.95, "measured_peak_GB_32bit": 3.15, "seconds": 56}

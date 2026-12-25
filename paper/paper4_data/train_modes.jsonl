@@ -1,0 +1,18 @@
+{"layers": 4, "facts": 384, "rule": "seq", "updates": 2000, "seed": 1, "exact": 213, "tokens_right": 0.9211, "after_each_round": [], "seconds": 199}
+{"layers": 8, "facts": 384, "rule": "seq", "updates": 2000, "seed": 1, "exact": 384, "tokens_right": 1.0, "after_each_round": [], "seconds": 399}
+{"layers": 4, "facts": 384, "rule": "rounds:1", "updates": 2000, "seed": 1, "exact": 54, "tokens_right": 0.7556, "after_each_round": [54], "seconds": 272}
+{"layers": 8, "facts": 384, "rule": "rounds:1", "updates": 2000, "seed": 1, "exact": 155, "tokens_right": 0.8724, "after_each_round": [155], "seconds": 457}
+{"layers": 4, "facts": 384, "rule": "rounds:4", "updates": 2000, "seed": 1, "exact": 139, "tokens_right": 0.8661, "after_each_round": [1, 62, 108, 139], "seconds": 213}
+{"layers": 8, "facts": 384, "rule": "rounds:4", "updates": 2000, "seed": 1, "exact": 0, "tokens_right": 0.3538, "after_each_round": [17, 14, 0, 0], "seconds": 390}
+{"layers": 4, "facts": 384, "rule": "rounds:16", "updates": 2000, "seed": 1, "exact": 196, "tokens_right": 0.9055, "after_each_round": [0, 0, 0, 3, 15, 37, 57, 81, 99, 118, 139, 151, 168, 185, 190, 196], "seconds": 196}
+{"layers": 8, "facts": 384, "rule": "rounds:16", "updates": 2000, "seed": 1, "exact": 384, "tokens_right": 1.0, "after_each_round": [0, 0, 0, 28, 225, 362, 381, 383, 384, 384, 384, 384, 384, 384, 384, 384], "seconds": 386}
+{"layers": 4, "facts": 384, "rule": "noise:0.1", "updates": 2000, "seed": 1, "exact": 76, "tokens_right": 0.7984, "after_each_round": [], "seconds": 199}
+{"layers": 8, "facts": 384, "rule": "noise:0.1", "updates": 2000, "seed": 1, "exact": 217, "tokens_right": 0.9252, "after_each_round": [], "seconds": 416}
+{"layers": 4, "facts": 384, "rule": "noise:0.3", "updates": 2000, "seed": 1, "exact": 42, "tokens_right": 0.7206, "after_each_round": [], "seconds": 200}
+{"layers": 8, "facts": 384, "rule": "noise:0.3", "updates": 2000, "seed": 1, "exact": 141, "tokens_right": 0.8702, "after_each_round": [], "seconds": 414}
+{"layers": 4, "facts": 384, "rule": "seq", "updates": 2000, "seed": 2, "exact": 200, "tokens_right": 0.9141, "after_each_round": [], "seconds": 258}
+{"layers": 4, "facts": 384, "rule": "noise:0.1", "updates": 2000, "seed": 2, "exact": 92, "tokens_right": 0.8188, "after_each_round": [], "seconds": 209}
+{"layers": 4, "facts": 384, "rule": "rounds:16", "updates": 2000, "seed": 2, "exact": 207, "tokens_right": 0.9122, "after_each_round": [0, 0, 0, 0, 5, 35, 63, 91, 111, 135, 155, 174, 185, 189, 201, 207], "seconds": 191}
+{"layers": 4, "facts": 384, "rule": "rounds:1", "updates": 2000, "seed": 2, "exact": 53, "tokens_right": 0.7719, "after_each_round": [53], "seconds": 203}
+{"layers": 8, "facts": 384, "rule": "rounds:8", "updates": 2000, "seed": 1, "exact": 383, "tokens_right": 0.9996, "after_each_round": [0, 0, 0, 0, 346, 358, 379, 383], "seconds": 493}
+{"layers": 4, "facts": 384, "rule": "rounds:8", "updates": 2000, "seed": 1, "exact": 163, "tokens_right": 0.8884, "after_each_round": [0, 2, 20, 62, 112, 133, 152, 163], "seconds": 210}

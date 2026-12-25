@@ -1,0 +1,9 @@
+{"mode": "whole + checkpointing", "passages": 32, "steps": 3, "rank": 32, "peak_MB": 1838, "seconds": 51}
+{"mode": "whole", "passages": 32, "steps": 2, "rank": 32, "peak_MB": 3520, "seconds": 26}
+{"mode": "equation", "passages": 32, "steps": 0, "rank": 32, "lr": 0.001, "peak_MB": 162, "states_MB": 53, "read_MB": 428, "file_MB": 538, "left_last": 0.00926, "left_mid": 0.00462, "seconds": 97}
+{"mode": "equation", "passages": 16, "steps": 0, "rank": 32, "lr": 0.001, "peak_MB": 141, "states_MB": 26, "read_MB": 426, "file_MB": 538, "left_last": 0.00428, "left_mid": 0.00181, "seconds": 52}
+{"mode": "equation", "passages": 16, "steps": 0, "rank": 32, "lr": 0.001, "peak_MB": 129, "states_MB": 26, "read_MB": 426, "file_MB": 538, "left_last": 0.00428, "left_mid": 0.00181, "seconds": 63}
+{"mode": "sweep", "passages": 16, "steps": 400, "rank": 64, "lr": 0.001, "peak_MB": 189, "states_MB": 26, "read_MB": 426, "file_MB": 538, "left_last": 0.00657, "left_mid": 0.00326, "seconds": 2791}
+{"mode": "sweep", "rule": "teacher", "passages": 16, "steps": 400, "rank": 64, "lr": 0.001, "peak_MB": 189, "states_MB": 26, "read_MB": 426, "file_MB": 538, "left_last": 0.00017, "left_mid": 0.00154, "seconds": 2797}
+{"mode": "sweep", "rule": "noise:0.1", "passages": 16, "steps": 400, "rank": 64, "lr": 0.001, "peak_MB": 195, "states_MB": 26, "read_MB": 426, "file_MB": 538, "left_last": 0.00092, "left_mid": 0.00237, "seconds": 2819}
+{"mode": "apart", "rounds": 40, "passages": 16, "steps": 400, "rank": 64, "lr": 0.001, "far": [0.00022, 0.00032, 0.00079, 0.00104, 0.00149, 0.00188, 0.00221, 0.00263, 0.00275, 0.00277, 0.00294, 0.00334, 0.00423, 0.0051, 0.00917, 0.00887, 0.00979, 0.02247, 0.05406, 0.05484, 0.08361, 0.08533, 0.10396, 0.16855, 0.12095, 0.11641, 0.11722, 0.11088, 0.10782, 0.19366], "seconds": 3058}
