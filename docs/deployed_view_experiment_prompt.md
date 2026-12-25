@@ -22,6 +22,11 @@ Earlier v4.6 campaigns recited nothing. Three suspected causes:
 2. Training kept the passage's slots and positions. Deployment removes them.
 3. SGD at 3e-6 to 3e-5 left roughly 65-95% of the local loss in place.
 
+> **Changed on 25 December 2026.** The task was carried out on that day (paper 5,
+> Section 7). By the owner's standing order in `AGENTS.md`, training through the
+> whole model is never a result. Step 5 is withdrawn, the row "end-to-end control"
+> below no longer counts, and neither does the verdict of section 6 that uses it.
+
 Hypothesis: with every token except the passage in the loss, the deployed
 prompt as the student's sequence, and Adam at a normal LoRA rate, v4.6 recites
 without the passage about as well as end-to-end distillation of the same LoRA.
@@ -203,7 +208,8 @@ $PY /tmp/score_recitation.py --experiment $CFG \
 The score must agree with the last `student_exact_seq_rate` to within one item.
 If it does not, stop and find out why.
 
-Step 5. End-to-end control on the sibling branch: same model, same 5 items and
+Step 5. (Withdrawn on 25 December 2026, see the note in section 1.)
+End-to-end control on the sibling branch: same model, same 5 items and
 answers, same LoRA size, ordinary backpropagation through the whole student.
 
 ```bash

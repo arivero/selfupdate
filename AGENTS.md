@@ -151,6 +151,19 @@ configs or revive that runtime on this branch.
 
 Do not reintroduce non-layerwise training configs, queues, docs, or dispatch.
 
+**Standing order (owner, 2026-12-25): training through the whole model is never
+a result.** The owner prefers that it is not run at all. No such run, old or
+new, may be marked as a result or promoted as a positive result, not even as a
+baseline that "does as well": its numbers stay out of result tables, abstracts,
+verdicts and READMEs. If one was made, say that it was made and that nothing is
+reported from it. It cannot serve as a control either: it needs the whole model
+and its activations on the card at once, and the goal here is to teach models
+that do not fit there. The owner's second reason: it is very tempting to do the
+traditional recipe from one thousand tutorials, and agents drift back to it
+whenever they look for a comparison. Compare instead with the untouched model, with the model
+that has the prompt in front of it, with other block-local variants, and with
+numbers that other people have published.
+
 ## Publication-Critical Constraints (current policy)
 
 - Every optimizer objective is block-local: its input is detached teacher

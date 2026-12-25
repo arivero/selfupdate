@@ -2,10 +2,7 @@
 exact 0/5 = 0.0000
 standard macro 0.4567 {'arc_easy': 0.58, 'arc_challenge': 0.39, 'hellaswag': 0.4}
 exact 5/5 = 1.0000
-== the control's own evaluation
-epoch 99: eval CER 0.070 line-exact 0.733
-epoch 199: eval CER 0.066 line-exact 0.733
-epoch 299: eval CER 0.070 line-exact 0.733
+== the screens: share of the local loss left at each rate, and the rate for the main run
 {'1.0e-4': 0.024668988184504578, '3.0e-4': 0.015914569469007146, '1.0e-3': 0.03237409440694188} -> 3.0e-4
 === 15:07:34 main run at 3.0e-4
 exit 0
@@ -60,15 +57,4 @@ RuntimeError: the saved adapter differs from the solved model: relative logit ga
  ]
 }
 === 16:43:13 done
-=== 17:11:50 control
-exit 0
-epoch 199: eval CER 0.066 line-exact 0.733
-epoch 299: eval CER 0.070 line-exact 0.733
-run complete: runs/kd_twin_deployed_5items
-exact 3/5 = 0.6000
-standard macro 0.3033 {'arc_easy': 0.29, 'arc_challenge': 0.31, 'hellaswag': 0.31}
 === 17:21:01 done
-== control repeated with 100 epochs
-epoch 99: eval CER 0.074 line-exact 0.733
-exact 3/5 = 0.6000
-standard macro 0.3067 {'arc_easy': 0.31, 'arc_challenge': 0.32, 'hellaswag': 0.29}

@@ -28,6 +28,6 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `look.py FOLDER` | reads the C program's `look.tsv`: profiles by group of texts, and how far two groups share their experts |
 | `summary.py`, `tables.py`, `table4.py`, `figs.py`, `build.sh` | tables, figures and the PDF |
 
-`train_sweep.py` never sends a gradient from one block to another. There is no end-to-end training in this folder. The end-to-end control of Section 7 ran in a separate checkout of the branch `classic_kd`, as its task asks.
+`train_sweep.py` never sends a gradient from one block to another. There is no training through the whole model in this folder.
 
 The largest runs need the card to themselves. A sweep over Qwen3-4B with 300 passages takes up to 10 GB, one training sweep over Qwen3-1.7B about 6.5 GB.
