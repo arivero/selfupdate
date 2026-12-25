@@ -239,18 +239,20 @@ class Student:
         self.windows, self.mem, self.left, self.ordinary, self.S, self.P = windows, [], [], [], None, None
 
     def start(self, net, items, E, off):
-        self.S, self.mask, self.at = [], [], []
+        self.S, self.mask, self.at = [], [], []; self.wait = "cpu" if net.H * net.M > 1e7 else DEV      # large models: states wait in main memory while others are worked on
         for b in self.B:
             seen = [[items[i][0][j] for j in items[i][1]] for i in b]
-            self.S.append(F.embedding(pad(seen, net.end), E).float())
+            self.S.append(F.embedding(pad(seen, net.end), E).float().to(self.wait))
             n = self.S[-1].shape[1]
             self.mask.append(torch.tensor([[True] * len(s) + [False] * (n - len(s)) for s in seen], device=DEV))
             self.at.append(torch.cat([torch.arange(off[i], off[i] + len(s), device=DEV) for i, s in zip(b, seen)]))
-        self.wait = "cpu" if net.H * net.M > 1e7 else DEV                       # large models: a student's ordinary text waits in main memory
         if self.mu > 0:
             self.P = [F.embedding(w, E).float().to(self.wait) for w in self.windows.to(DEV).split(32)]
 
     def solve(self, net, L, l, want, before, free, keep=True):
+        self.S = [h.to(DEV) for h in self.S]; out = self._solve(net, L, l, want, before, free, keep); self.S = [h.to(self.wait) for h in self.S]; return out
+
+    def _solve(self, net, L, l, want, before, free, keep):
         """The equation of this block. ``want``: teacher's rows after the block, ``before``: before it (v4.6's rule), ``free``: ordinary text in the untouched model."""
         if self.active is not None and L not in self.active:                   # this block stays as it is
             self.S = [net.step(l, h) for h in self.S]; self.P = [net.step(l, h.to(DEV)).to(self.wait) for h in self.P] if self.P is not None else None
@@ -267,6 +269,8 @@ class Student:
         for h, m, at, r in zip(self.S, self.mask, self.at, w):
             k, o = net.step(l, h, True); q = r.sqrt()[:, None]
             rows.append((k[m] * q, (want[at] - o[m]) * q)); outs.append(o); roots.append(q)
+        if real is None:
+            self.S = [None] * len(self.S); h = None
         for h, f in zip(self.P or [], free or []):
             k, o = net.step(l, h.to(DEV), True); q = (self.mu * self.rows / n / size(f)).sqrt()[..., None]
             rows.append(((k * q).flatten(0, 1), ((f - o) * q).flatten(0, 1))); outs.append(o); roots.append(q)
@@ -303,6 +307,7 @@ def climb(net, items, students, budget=16384, log=print, keep=True, every=7, tea
     for i in used:
         off[i] = n; n += len(items[i][1])
     T = [F.embedding(pad([items[i][0] for i in b], net.end), E).float() for b in TB]
+    park = "cpu" if net.H * net.M > 1e7 else DEV; T = [h.to(park) for h in T]
     seen = [torch.cat([torch.tensor(items[i][1], device=DEV) + r * h.shape[1] for r, i in enumerate(b)]) for b, h in zip(TB, T)]
     where = [torch.cat([torch.arange(off[i], off[i] + len(items[i][1]), device=DEV) for i in b]) for b in TB]
     windows = next((s.windows for s in students if s.mu > 0), None)
@@ -315,7 +320,8 @@ def climb(net, items, students, budget=16384, log=print, keep=True, every=7, tea
         l = net.block(L); before = want if any(s.inputs == "teacher" for s in students) else None; want = None
         want = torch.empty(n, net.H, device=DEV)
         for b, (h, sn, wh) in enumerate(zip(T, seen, where)):
-            T[b] = net.step(l, h); want[wh] = T[b].flatten(0, 1)[sn]
+            h = net.step(l, h.to(DEV)); want[wh] = h.flatten(0, 1)[sn]; T[b] = h.to(park)
+        h = None
         if free is not None:
             free = [net.step(l, h) for h in free]
         note = [s.solve(net, L, l, want, before, free, keep) for s in students]
@@ -336,7 +342,7 @@ def climb(net, items, students, budget=16384, log=print, keep=True, every=7, tea
         for b, h in zip(st.B, st.S):
             for r, i in enumerate(b):
                 t, v, s = items[i]; k = len(v) - s
-                ok[i] = judge(h[r, s - 1: len(v) - 1], torch.tensor(t[-k:], device=DEV))
+                ok[i] = judge(h[r, s - 1: len(v) - 1].to(DEV), torch.tensor(t[-k:], device=DEV))
         out[st.name] = ok
     peak = torch.cuda.max_memory_allocated() / 1e9
     del T, want, W, free
