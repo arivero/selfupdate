@@ -366,15 +366,21 @@ def check_sweep(folder: Path) -> None:
             write_checkpoint(file, run, run / "adapter", str(source))
             taught = PeftModel.from_pretrained(
                 copy.deepcopy(model), run / "adapter").eval()
-            whole = 0.0
-            for ids, rows, _ in items:
+            whole, right = 0.0, []
+            for ids, rows, start in items:
+                prompt = [ids[i] for i in rows]
                 want = last_state(model, ids)[rows]
-                got = last_state(taught.get_base_model(),
-                                 [ids[i] for i in rows])
+                got = last_state(taught.get_base_model(), prompt)
                 whole += float(((got - want).square().mean(-1)
                                 / size(want)).mean()) / len(items)
+                with torch.no_grad():
+                    said = taught(input_ids=torch.tensor([prompt])).logits
+                right += (said[0, start - 1:-1].argmax(-1)
+                          == torch.tensor(prompt[start:])).tolist()
             told = result["last_block_miss"]
             assert abs(whole - told) < 1e-3 * whole + 1e-7, (name, whole, told)
+            rate = sum(right) / len(right)
+            assert abs(rate - result["argmax_rate"]) < 1e-6, (name, rate)
             for late in ("003", "004"):             # stopped after block 2
                 (run / f"{late}.safetensors").unlink()
             with contextlib.redirect_stdout(io.StringIO()):

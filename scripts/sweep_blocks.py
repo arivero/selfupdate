@@ -39,7 +39,7 @@ configs/experiments/sweep_quijote_ix.yaml.
 
 The adapter goes to runs/<run_name>_sweep/checkpoint. Its scores need no
 second look at the model: the states that leave the last block are already the
-deployed model's, and only the vocabulary matrix is read for them. Finished
+deployed model's, and the vocabulary matrix is read a slice at a time. Finished
 blocks are kept in runs/<run_name>_sweep/blocks, so the same command goes on
 where a stopped run was; delete them when the run is done. The states of all
 texts wait in RAM, or in files with ``--states DIR``.
@@ -72,6 +72,7 @@ from safetensors.torch import load_file, save_file
 from solve_block_memory import PROTECT, ordinary_text, ridge, size, supported
 
 WARMUP = 30             # steps until the full learning rate
+SLICE = 8192            # words, and states, compared at once for the scores
 
 
 class BlockFile:
@@ -94,6 +95,8 @@ class BlockFile:
         self.model.eval().requires_grad_(False)
         self.stack = BlockStack(self.model)
         supported(self.stack)
+        if self.stack.lm_head.bias is not None:
+            raise NotImplementedError("the vocabulary matrix has a bias")
         if self.stack.rotary_emb is not None:
             self.stack.rotary_emb.to(self.device)
         self.path = {id(m): n for n, m in self.model.named_modules()}
@@ -120,10 +123,11 @@ class BlockFile:
                 if own in wanted:
                     self.where[own] = (folder / file, key)
                     break
-        head = self.path[id(self.stack.lm_head)] + ".weight"
+        self.embedding, self.head = (
+            self.path[id(module)] + ".weight"
+            for module in (self.stack.embed_tokens, self.stack.lm_head))
         if self.model.config.get_text_config().tie_word_embeddings:
-            embed = self.path[id(self.stack.embed_tokens)] + ".weight"
-            self.where[head] = self.where[embed]
+            self.where[self.head] = self.where[self.embedding]
         lost = sorted(wanted - set(self.where))
         if lost:
             raise SystemExit(f"{folder} lacks {len(lost)} weights, such as "
@@ -154,10 +158,19 @@ class BlockFile:
     def embed(self, ids: torch.Tensor) -> torch.Tensor:
         """First states, reading only the rows of the words that occur."""
         words, back = ids.unique(return_inverse=True)
-        rows = self.tensor(
-            self.path[id(self.stack.embed_tokens)] + ".weight")[words]
+        rows = self.tensor(self.embedding)[words]
         self.bytes_read += rows.nbytes
         return rows.to(self.dtype)[back]
+
+    def vocabulary(self):
+        """The vocabulary matrix, some rows at a time."""
+        file, name = self.where[self.head]
+        with safe_open(file, "pt") as handle:
+            matrix = handle.get_slice(name)
+            for start in range(0, matrix.get_shape()[0], SLICE):
+                part = matrix[start:start + SLICE]
+                self.bytes_read += part.nbytes
+                yield start, part.to(self.device, self.dtype)
 
     def run(self, L: int, hidden: torch.Tensor) -> torch.Tensor:
         """Block L on right-padded texts; no state sees the padding."""
@@ -327,41 +340,23 @@ def solve_block(file, L, inputs, target, plain, plain_target, tokens, *,
     return Adapters({name: linear}, {name: (down.T, up.T)}, 1.0)
 
 
-def logits(file, rows: torch.Tensor):
-    """Final norm and vocabulary matrix, 256 rows at a time."""
-    for part in rows.split(256):
-        yield file.stack.lm_head(file.stack.final_norm(part.to(file.device)))
-
-
 @torch.no_grad()
-def answers(file, states, pairs) -> dict:
-    """What the model says after each true word of the answer. All first
-    choices right is greedy recitation."""
-    exact = right = count = 0
-    for i, (ids, start) in enumerate(pairs):
-        first = torch.cat([part.argmax(-1).cpu() for part in logits(
-            file, states[i][start - 1:-1])])
-        hit = first == torch.tensor(ids[start:])
-        exact += int(hit.all())
-        right += int(hit.sum())
-        count += len(hit)
-    return {"exact": exact, "argmax_rate": right / count}
-
-
-@torch.no_grad()
-def ordinary(file, plain, plain_student, chosen) -> dict:
-    """What ordinary text loses while the memory is on."""
-    same = divergence = rows = 0.0
-    for i in chosen:
-        for base, ours in zip(logits(file, plain[i]),
-                              logits(file, plain_student[i])):
-            base = base.float().log_softmax(-1)
-            ours = ours.float().log_softmax(-1)
-            same += float((ours.argmax(-1) == base.argmax(-1)).sum())
-            divergence += float((base.exp() * (base - ours)).sum())
-            rows += len(base)
-    return {"ordinary_text_same_top_token": same / rows,
-            "ordinary_text_kl": divergence / rows}
+def first_choices(file, rows: torch.Tensor) -> torch.Tensor:
+    """The model's next word after every state that left the last block."""
+    norm = file.read(file.stack.final_norm)
+    rows = torch.cat([norm(part.to(file.device)).cpu()
+                      for part in rows.split(SLICE)])
+    file.drop(norm)
+    best = torch.full((len(rows),), -math.inf)
+    choice = torch.zeros(len(rows), dtype=torch.long)
+    for start, words in file.vocabulary():
+        found = [F.linear(part.to(file.device), words).float().max(-1)
+                 for part in rows.split(SLICE)]
+        value = torch.cat([part.values.cpu() for part in found])
+        index = torch.cat([part.indices.cpu() for part in found])
+        choice = torch.where(value > best, index + start, choice)
+        best = torch.maximum(value, best)
+    return choice
 
 
 def sweep(file, items, windows, folder: Path, train, *, method="train",
@@ -442,25 +437,30 @@ def sweep(file, items, windows, folder: Path, train, *, method="train",
               "memory: " + ", ".join(f"{gb} GB {where}" for where, gb in
                                      highest_memory(file.device).items()),
               flush=True)
-    teaching = highest_memory(file.device)
-    file.read(file.stack.final_norm)
-    file.read(file.stack.lm_head)
-    asked = [(prompt, start) for prompt, (_, _, start) in zip(prompts, items)]
-    whole = [(ids, len(ids) - len(prompt) + start)
-             for (ids, _, start), prompt in zip(items, prompts)]
-    result = {
-        "items": len(items), "item_tokens": student.start[-1],
-        "teacher_exact": answers(file, teacher, whole)["exact"],
-        "exact_before": answers(file, untouched, asked)["exact"],
-        **answers(file, student, asked), "last_block_miss": after,
-        **ordinary(file, plain, plain_student,
-                   range(solve_on, len(windows))),
-        "resumed_blocks": resumed,
-        "read_mb": round(file.bytes_read / 1e6),
-        "highest_memory_gb": teaching}
-    file.drop(file.stack.final_norm)
-    file.drop(file.stack.lm_head)
-    return result
+    # What the teacher, the untouched model and the taught one say after each
+    # true word of the answers, and after ordinary text without and with the
+    # memory. All first choices right is greedy recitation.
+    words = [torch.tensor(prompt[start:])
+             for prompt, (_, _, start) in zip(prompts, items)]
+    looked_at = range(solve_on, len(windows))
+    ends = [part[i][-len(word) - 1:-1]
+            for part in (teacher, untouched, student)
+            for i, word in enumerate(words)]
+    ends += [part[i] for part in (plain, plain_student) for i in looked_at]
+    said = first_choices(file, torch.cat(ends)).split([len(e) for e in ends])
+    n, m = len(words), len(looked_at)
+    right = [[a == b for a, b in zip(said[k * n:], words)] for k in range(3)]
+    exact = [sum(bool(r.all()) for r in group) for group in right]
+    base, ours = (torch.cat(said[3 * n + k * m:][:m]) for k in range(2))
+    return {
+        "items": n, "item_tokens": student.start[-1],
+        "teacher_exact": exact[0], "exact_before": exact[1],
+        "exact": exact[2],
+        "argmax_rate": torch.cat(right[2]).float().mean().item(),
+        "last_block_miss": after,
+        "ordinary_text_same_top_token": (base == ours).float().mean().item(),
+        "resumed_blocks": resumed, "read_mb": round(file.bytes_read / 1e6),
+        "highest_memory_gb": highest_memory(file.device)}
 
 
 def save_adapters(adapters, target: Path, row: dict) -> None:
@@ -643,7 +643,6 @@ def main() -> None:
     write_checkpoint(file, folder, target, cfg.model.name)
     tokenizer.save_pretrained(target)
     summary = {"method": args.method, "inputs": args.inputs, **how, **result,
-               "with_vocabulary_gb": highest_memory(file.device),
                "seconds": round(time.time() - started, 1)}
     log.log(kind="sweep_summary", **summary)
     log.close()
