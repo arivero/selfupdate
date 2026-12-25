@@ -14,9 +14,9 @@
 # model without gradients: 16 GB for Qwen3-4B in 32 bits. Any dense Qwen3 will
 # do as model.name; a small one is the quicker first try.
 #
-# The training values are those that worked on SmolLM2-135M. They have not been
-# tried on a larger model. If the error of a block stays above about 1%, raise
-# train.epochs first.
+# With these training values SmolLM2-135M recited the first half of the chapter
+# without an error; no block's error stayed above 2.5%. They have not been
+# tried on a larger model. If it does not recite, raise train.epochs first.
 run_name: quijote_ix_qwen3
 model:
   name: Qwen/Qwen3-4B
