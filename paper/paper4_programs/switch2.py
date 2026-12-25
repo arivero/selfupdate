@@ -1,0 +1,12 @@
+"""From switch.pt: is one absolute limit enough? A taught request is expected word by word, so its whole log-probability under its memory is near zero."""
+import torch, json, re, random; from places import WORK, ROOT
+d = torch.load(WORK + "switch.pt", weights_only=False); Q, S = d["Q"], d["S"]; best, g = S[:, 1:].max(1); sets = list(dict.fromkeys(n for n, _ in Q))
+for n in sets:
+    ix = torch.tensor([i for i, q in enumerate(Q) if q[0] == n]); b = best[ix]; print(f"{n:42s} best memory: min {b.min():7.1f}  5% {b.quantile(.05):7.1f}  median {b.median():7.1f}  95% {b.quantile(.95):7.1f}  max {b.max():7.1f} | untouched median {S[ix, 0].median():7.1f}")
+T = torch.tensor([q[0] == "taught requests" for q in Q])
+for lim in (-6, -8, -10, -12, -15, -20): on = (best > S[:, 0]) & (best > lim); print("limit", lim, "taught on", int((on & T).sum()), "of", int(T.sum()), "| wrongly on:", {n: int(on[torch.tensor([i for i, q in enumerate(Q) if q[0] == n])].sum()) for n in sets[1:]})
+P = [p for p in json.load(open(WORK + "squad_passages.json")) if p["right"]]; r = random.Random(3)
+chat = open(str(ROOT / "data/squad/chats_smollm2.txt"), encoding="utf-8").read(); own = [x.strip() for x in re.findall(r"<\|im_start\|>user\n(.*?)<\|im_end\|>", chat, re.S)]; own = [x for x in dict.fromkeys(own) if 3 < len(x.split()) < 40 and not x.startswith("Here is the text")]; r.shuffle(own); F = [f["question"] for p in P for f in p["facts"] if f["right"]]; r.shuffle(F); s = [x for p in P for x in re.split(r"(?<=[.])\s+", p["text"]) if 8 <= len(x.split()) <= 18]; r.shuffle(s); s = s[:100]
+heads = {" ".join(p["text"].split()[:4]) for p in P}; ix = [i for i, q in enumerate(Q) if q[0] == "copy this sentence"]; first = [" ".join(x.split()[:4]) in heads for x in s]; on = [bool(best[i] > S[i, 0]) for i in ix]; print("copy requests whose sentence begins a taught passage:", sum(first), "of them wrongly on:", sum(a and b for a, b in zip(first, on)), "| others:", 100-sum(first), "wrongly on:", sum(b and not a for a, b in zip(first, on)))
+i = torch.arange(len(Q))[T]; cal, test = i[:192], i[192:]; lim = best[cal].min().item() - 1.0; on = (best > S[:, 0]) & (best > lim)      # the limit comes from the first six memories, the test uses the other six
+print("LIMIT", round(lim, 1), "| taught requests of the other six memories accepted", int(on[test].sum()), "of", len(test), "| wrongly on:", {n: f"{int(on[torch.tensor([j for j, q in enumerate(Q) if q[0] == n])].sum())} of {sum(q[0] == n for q in Q)}" for n in sets[1:]})
