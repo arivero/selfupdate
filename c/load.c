@@ -69,6 +69,78 @@ void block_soon(const Model *m, long L)
             tensor_soon(find(m, L, i, e, &first));
         }
 }
+const Model *memory_open(const char *folder, double *scale)
+{
+    char path[4096];
+    snprintf(path, sizeof path, "%s/adapter_config.json", folder);
+    const Json *c = json_file(path);
+    *scale = json_number(c, "lora_alpha", 1) / json_number(c, "r", 1);
+    snprintf(path, sizeof path, "%s/adapter_model.safetensors", folder);
+    return model_tensors(path);
+}
+long block_recall(Block *b, const Model *m, long L, const Model *memory, double scale, float *room)
+{
+    long used = 0;
+    for (int i = 0; i < SEVEN; i++)
+        for (long e = 0; e < (m->experts && i >= GATE ? m->experts : 1); e++) {
+            char name[256];
+            adapter_name(name, sizeof name, m, L, i, e, 'A');
+            const Tensor *A = model_find(memory, name);
+            adapter_name(name, sizeof name, m, L, i, e, 'B');
+            const Tensor *B = model_find(memory, name);
+            if (!A || !B) continue;
+            const long in = b->m[i].in, out = b->m[i].out, r = A->shape[0];
+            float *a = card(A->count), *c = card(B->count);
+            tensor_read(A, 0, A->count, room), move(a, room, A->count), tensor_read(B, 0, B->count, room), move(c, room, B->count);
+            gemm(0, 0, out, in, r, scale, c, r, a, in, 1, b->m[i].W + e * in * out, in);
+            finish(), drop(a), drop(c), used++;
+        }
+    return used;
+}
+void block_merge(Block *b)
+{
+    for (int i = 0; i < SEVEN; i++)
+        for (long e = 0; b->m[i].A && e < (b->experts && i >= GATE ? b->experts : 1); e++) {
+            const Matrix x = i >= GATE ? expert(b, i, e) : b->m[i];
+            const long r = b->experts && i >= GATE ? b->rank_experts : b->rank;
+            gemm(1, 1, x.out, x.in, r, b->scale, x.B, x.out, x.A, r, 1, x.W, x.in);
+        }
+    finish();
+}
+void round_weights(float *w, long n, int bits)
+{
+    const int half = 1 << (bits - 1), top = 2 * half - 1;
+    for (; n > 0; n -= 32, w += 32) {
+        const int k = n < 32 ? n : 32;
+        float far = 0, most = 0;                        /* the weight that is farthest from zero, with its sign, gets the lowest number */
+        for (int j = 0; j < k; j++) if (fabsf(w[j]) > far) far = fabsf(w[j]), most = w[j];
+        const float d = most / -half, id = d ? 1 / d : 0, kept = (float)(_Float16)d;
+        for (int j = 0; j < k; j++) {
+            const int q = (int)(w[j] * id + (half + 0.5f));
+            w[j] = ((q < top ? q : top) - half) * kept;
+        }
+    }
+}
+double block_round(Block *b, int bits, float *room)
+{
+    double cut = 0, all = 0;
+    for (int i = 0; i < SEVEN; i++)
+        for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
+            const long in = b->m[i].in, out = b->m[i].out;
+            float *W = b->m[i].W + e * in * out;
+            move(room, W, in * out), finish();
+#pragma omp parallel for schedule(static) reduction(+ : cut, all)
+            for (long o = 0; o < out; o++) {
+                float was[in], *w = room + o * in;
+                memcpy(was, w, sizeof was);
+                round_weights(w, in, bits);
+                for (long j = 0; j < in; j++) cut += (double)(w[j] - was[j]) * (w[j] - was[j]), all += (double)was[j] * was[j];
+            }
+            move(W, room, in * out);
+        }
+    finish();
+    return cut / all;
+}
 void adapter_name(char *name, size_t size, const Model *m, long L, int i, long e, char side)
 {
     const char *kind = strcmp(m->type, "granitemoe") ? "mlp" : "block_sparse_moe";

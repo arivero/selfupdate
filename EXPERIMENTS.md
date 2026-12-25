@@ -476,17 +476,46 @@ Branch `paper5`, one RTX 3060. The results so far are in [paper 5](paper/paper5_
 [`c/`](c/README.md) do the sweeps without Python; one block of the model is on the card at a time, so the model's size is
 limited by the disk.
 
-The owner's order of 25 December: finish the experiments that are running, then **one run at a time with the whole card**,
-and models with experts beside the dense ones. Paper 5 found that a memory solved with the equation is free of errors with
-12 to 19 MLP units of the whole model for every token of text. A model with experts has many units, and only a few of them
-work on each token. Which of the two numbers counts?
+### Goals (owner, 26 December 2026)
 
-| Run | Model | Units in all | Units active per token | Forecast, tokens without error: all / active | Status |
+1. **Now:** go up step by step to the largest model that this card can run at all, and show that it can be taught here too,
+   where the usual methods cannot.
+2. **Then:** take a model that runs here only with rounded weights, teach every block in full numerical resolution, and
+   round it again.
+3. Other uses beside that, for instance memories as modules for such models.
+4. **In the long run:** models that change their weights as the conversation goes on.
+
+### The ladder
+
+The usual methods need the whole model on the card. The two middle columns are the smallest amounts of card memory that
+[Unsloth's documentation](https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md) gives for
+them, by the number of parameters. On 12 GB they stop below 8 billion parameters in full resolution, and near 14 billion on
+4-bit weights. Such runs are not made here (see the standing order in `AGENTS.md`).
+
+| Model | Weights in 16 bits | Usual method, 16 bits | Usual method, 4 bits | Block by block, measured | Status |
 |---|---|---|---|---|---|
-| 1 | Granite 3.1 1B-A400M | 393,216 | 98,304 | 21-33k / 5-8k | 32 of 32 passages (3,521 tokens) and 127 of 128 (14,757 tokens; the teacher itself recites 127): **all units count**. 200 and 300 passages follow |
-| 2 | Qwen3-30B-A3B | 4,718,592 | 294,912 | 248-393k / 16-25k | files on their way |
-| 3 | Qwen3-32B, dense | 1,638,400 | | 86-137k | planned, about one night |
-| 4 | the better of 2 and 3 | | | as much of *Don Quijote* as fits (664k tokens in all) | planned |
+| Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
+| Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
+| Qwen3-8B | 16.4 GB | 22 GB | 6 GB | | next |
+| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | next |
+| Qwen3-30B-A3B, experts | 61 GB | | | about 7.5 GB | running since 26 December |
+| Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
+
+Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
+much of the card did the teaching take, and does the taught model run on this card with its memory on.
+
+For the second goal `sweep --bits 4` teaches a block in full, puts the change into its weights, rounds them as llama.cpp's
+form Q4_0 does, and lets the next block learn on what the rounded one puts out. So the next block can repair the rounding
+too. Whether it does is being tested on a small model.
+
+### How much text a model with experts holds
+
+Paper 5 found that a memory solved with the equation is free of errors with 12 to 19 MLP units of the whole model for every
+token of text. A model with experts has many units, and only a few of them work on each token. Which of the two numbers
+counts? In Granite 3.1 1B-A400M (393,216 units, 98,304 of them active for a token) one memory recited 32 of 32 passages
+(3,521 tokens) and 127 of 128 (14,757 tokens; the teacher itself recites 127). With the active units alone the limit would
+have been 5,000 to 8,000 tokens, so **all units count**. 200 and 300 passages follow. Qwen3-30B-A3B has 4.7 million units,
+which by the same rule is room for 248,000 to 393,000 tokens, about the first part of *Don Quijote*.
 
 Every trained run measures the damage on the way (`sweep --tests data/eval/memory_tests_v1.jsonl`).
 Which models other cards could be taught, up to four large ones, is calculated in

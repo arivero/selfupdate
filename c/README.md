@@ -47,6 +47,11 @@ M=models/SmolLM2-135M-Instruct
 - Models with experts have many small MLPs per block, of which a router picks a few for every token. Each expert gets
   adapters of its own (`--rank-experts`). The equation solves all experts of a block together. It is not saved there, it
   only shows how much fits.
+- `--bits 4` is for a model that shall run with rounded weights. Each block is taught in full resolution, its change goes
+  into the weights, they are rounded to 4 bits as in llama.cpp's form Q4_0, and the next block learns on what the rounded
+  one puts out. The teacher is never rounded. `say --bits 4` answers with such weights.
+- `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
+  with `--bits`. This works block by block too, for models of any size.
 - `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model in 32 bits.
@@ -57,7 +62,7 @@ Besides the adapter, `sweep` writes into the output folder:
 |---|---|
 | `result.json` | the settings, the scores and the damage tests in one line |
 | `blocks.tsv` | for every block: what was missing before it was taught, what is left, how large the change is, how far ordinary text moved, and the visits to each expert |
-| `texts.tsv` | for every text: its tokens, and how many of them the teacher and the student get wrong |
+| `texts.tsv` | for every text: its tokens, how many of them the teacher and the student get wrong, and the first four of those |
 | `look.tsv` | with `--method look`: one row for every block and group of texts |
 
 Both programs list all their options when they are called without arguments.
@@ -79,7 +84,7 @@ Both programs list all their options when they are called without arguments.
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first four checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first five checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
@@ -88,6 +93,8 @@ Both programs list all their options when they are called without arguments.
   the output agrees to 1 part in 5 million, all gradients to 1 part in a million, also those through the router.
 - **The equation** against numpy in 64 bits: the fitted values agree to 1 part in 10,000, and the cost is at most
   1 part in a million above the best possible. The same holds for the equation with experts, against the full system.
+- **Rounding** against the rule of Q4_0 written out in numpy: at most 2 of 1.3 million numbers differ, in the last digit, and
+  weights that are rounded twice do not change.
 - **The tokenizers** against the published ones: identical on millions of tokens of Spanish and English text and on
   20,000 random strings with odd characters for each of the three.
 - **Answers** of the untouched models: 38 of 38 of Qwen3-0.6B are identical to those of the Python programs, and two of two
@@ -102,6 +109,8 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | **Qwen3-0.6B**, blocks 15 to 28, 1,000 steps, similar requests protected: recited | 24 | 24 |
 | tokens right | 99.73% | 99.73% |
 | memory on the card | 4.1 GB | 1.2 GB |
+| **Qwen3-1.7B**, blocks 15 to 28, 800 steps, similar requests protected: recited | 31 | 32 |
+| memory on the card | 6.5 GB | 1.8 GB |
 | **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 19, 18, 18 |
 | tokens right | 99.5%, 99.3%, 99.4% | 99.3%, 99.2%, 99.3% |
 | error left in the last block | 0.0371, 0.0371, 0.0370 | 0.0370, 0.0369, 0.0370 |

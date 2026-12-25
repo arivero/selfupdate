@@ -35,12 +35,15 @@ libequation_cpu.so: equation.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
 libequation_cuda.so: equation.o ops_cuda.o
 	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
+libload.so: load.o model.o block.o ops_cpu.o
+	$(CC) -shared -fopenmp $^ -lm -o $@
 libtokenizer.so: tokenizer.o model.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
-test: libblock_cpu.so libequation_cpu.so libtokenizer.so
+test: libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cpu.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cpu.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cpu.so
+	$(PYTHON) test/rounding_against_numpy.py ./libload.so
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
 test-cuda: libblock_cuda.so libequation_cuda.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cuda.so $(MODEL)

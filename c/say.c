@@ -15,6 +15,7 @@ static const char USAGE[] =
     "usage: say MODEL_FOLDER [options] [REQUEST...]\n"
     "\n"
     "  --memory F       an adapter folder of sweep (or any LoRA adapter of the PEFT library)\n"
+    "  --bits N         the weights rounded to N binary digits, with the memory in them\n"
     "  --limit 256      tokens per answer at most\n"
     "  --system TEXT    what the model is told first; You are a helpful assistant. if not given\n"
     "  --requests F     answers every line {\"request\": \"...\"} of a file (\"system\" and \"limit\" may be\n"
@@ -40,19 +41,12 @@ static void fail(const char *s, ...)
     exit(1);
 }
 
-static Speaker speaker_new(const char *folder, const char *memory, long room)
+static Speaker speaker_new(const char *folder, const char *memory, long room, int bits)
 {
     Speaker s = {.m = model_open(folder), .t = tokenizer_open(folder), .room = room};
     const Model *m = s.m, *a = NULL;
     double scale = 1;
-    if (memory) {
-        char path[4096];
-        snprintf(path, sizeof path, "%s/adapter_model.safetensors", memory);
-        a = model_tensors(path);
-        snprintf(path, sizeof path, "%s/adapter_config.json", memory);
-        const Json *c = json_file(path);
-        scale = json_number(c, "lora_alpha", 1) / json_number(c, "r", 1);
-    }
+    if (memory) a = memory_open(memory, &scale);
     s.b = calloc(m->blocks, sizeof *s.b), s.K = calloc(m->blocks, sizeof *s.K), s.V = calloc(m->blocks, sizeof *s.V);
     long used = 0;
     float *buffer = NULL;
@@ -61,20 +55,8 @@ static Speaker speaker_new(const char *folder, const char *memory, long room)
         *b = block_new(m);
         if (!buffer) buffer = ram(block_buffer(b));
         block_read(b, m, L, buffer);
-        for (int i = 0; a && i < SEVEN; i++)            /* the memory is added to the matrices themselves */
-            for (long e = 0; e < (m->experts && i >= GATE ? m->experts : 1); e++) {
-                char name[256];
-                adapter_name(name, sizeof name, m, L, i, e, 'A');
-                const Tensor *A = model_find(a, name);
-                adapter_name(name, sizeof name, m, L, i, e, 'B');
-                const Tensor *B = model_find(a, name);
-                if (!A || !B) continue;
-                const long in = b->m[i].in, out = b->m[i].out, r = A->shape[0];
-                float *ca = card(A->count), *cb = card(B->count);
-                tensor_read(A, 0, A->count, buffer), move(ca, buffer, A->count), tensor_read(B, 0, B->count, buffer), move(cb, buffer, B->count);
-                gemm(0, 0, out, in, r, scale, cb, r, ca, in, 1, b->m[i].W + e * in * out, in);
-                finish(), drop(ca), drop(cb), used++;
-            }
+        if (a) used += block_recall(b, m, L, a, scale, buffer);         /* the memory is added to the matrices themselves */
+        if (bits) block_round(b, bits, buffer);
         s.K[L] = card(room * m->groups * m->d), s.V[L] = card(room * m->groups * m->d);
     }
     drop(buffer);
@@ -147,10 +129,12 @@ int main(int argc, char **argv)
 {
     const char *memory = NULL, *system = "You are a helpful assistant.", *requests = NULL, *recite = NULL;
     long limit = 256, first = 2;
+    int bits = 0;
     if (argc < 2 || argv[1][0] == '-') fputs(USAGE, stderr), exit(2);
     for (; first + 1 < argc && !strncmp(argv[first], "--", 2); first += 2) {
         const char *s = argv[first], *v = argv[first + 1];
         if (!strcmp(s, "--memory")) memory = v;
+        else if (!strcmp(s, "--bits")) bits = atoi(v);
         else if (!strcmp(s, "--limit")) limit = atol(v);
         else if (!strcmp(s, "--system")) system = v;
         else if (!strcmp(s, "--requests")) requests = v;
@@ -161,7 +145,7 @@ int main(int argc, char **argv)
         char *smt = file_read("/sys/devices/system/cpu/smt/active", NULL);
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
-    const Speaker s = speaker_new(argv[1], memory, 2048);
+    const Speaker s = speaker_new(argv[1], memory, 2048, bits);
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
     long good = 0, all = 0;
