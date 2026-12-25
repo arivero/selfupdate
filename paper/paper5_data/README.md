@@ -1,0 +1,15 @@
+# Data of paper 5
+
+Results behind [Room After All](../paper5_room_after_all.md), written by [the programs](../paper5_programs) on one RTX 3060. `tables.py`, `table4.py` and `figs.py` there rebuild the tables and figures from these files.
+
+| File | Content | Section |
+|---|---|---|
+| `capacity.jsonl` | memories solved with the equation: passages, rank, weight of ordinary text, blocks used, what is recited | 3, 4, 6 |
+| `train.jsonl` | memories trained one block after the other | 5 |
+| `damage.jsonl` | what the models can do with each memory on, with examples of what they say; also the adapters of the repository's trainer and of the end-to-end control | 4, 5, 7 |
+| `switch.jsonl` | the rule that switches a memory on, tried on 604 ordinary requests | 8 |
+| `trainer/` | the settings, the curve and the scores of the written experiment | 7 |
+
+If a memory appears twice in a file, the later row counts. `job` names are explained in the programs' README: `32r256u0.1` is 32 passages, rank 256 and ordinary text at weight 0.1. `32s1000r64u1n` is 32 passages, 1,000 training steps per block, rank 64, weight 1 and the taught requests' neighbours protected.
+
+The passages are from SQuAD 1.1 (CC BY-SA 4.0).

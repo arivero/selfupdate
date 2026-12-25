@@ -80,7 +80,7 @@ def show(row):
 
 
 if __name__ == "__main__":
-    net = Net(sys.argv[1]); w = Whole(net); B = Battery(w); t = time.time(); show(dict(model=net.name, memory="none", **B.score(), seconds=round(time.time() - t)))
+    net = Net(sys.argv[1]); w = Whole(net); B = Battery(w); t = time.time(); show(dict(model=net.name, memory="none", arithmetic="tf32" if FAST else "32 bits", **B.score(), seconds=round(time.time() - t)))
     for job in sys.argv[2].split(","):
         t = time.time(); mem = torch.load(WORK / "mem" / net.name / f"{job}.pt"); w.put(mem)
         w.push = []; w.m(input_ids=B.T["prose"][:8]); push = sorted(w.push)[len(w.push) // 2]; w.push = None

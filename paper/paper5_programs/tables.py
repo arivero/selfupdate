@@ -3,7 +3,12 @@ import json, sys
 from pathlib import Path
 D = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "paper5_data"
 rows = lambda f: [json.loads(l) for l in open(D / f)] if (D / f).exists() else []
-C = {(r["model"], r["job"]): r for r in rows("capacity.jsonl") + rows("train.jsonl")}; X = {(r["model"], r["memory"]): r for r in rows("damage.jsonl")}
+C = {(r["model"], r["job"]): r for r in rows("capacity.jsonl") + rows("train.jsonl")}
+X, EXACT = {}, {}
+for r in rows("damage.jsonl"):                 # repeats in full 32 bits are kept apart, as a check
+    k = r["model"], r["memory"]
+    if r.get("arithmetic") == "32 bits": EXACT[k] = r
+    else: X[k] = r
 MODELS = ("SmolLM2-135M-Instruct", "Qwen3-0.6B", "Qwen3-1.7B", "Qwen3-4B"); NAME = {"SmolLM2-135M-Instruct": "SmolLM2-135M"}; name = lambda m: NAME.get(m, m)
 pc = lambda x: f"{100 * x[0] / x[1]:.0f}"
 

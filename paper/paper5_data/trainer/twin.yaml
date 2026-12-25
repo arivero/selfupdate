@@ -1,0 +1,12 @@
+run_name: kd_twin_deployed_5items
+data: {examples_path: WORK/deployed_5_closed.jsonl}
+mask: {mode: rag, compaction: remove}
+train:
+  method: kd
+  online_teacher: true
+  lr: 3.0e-4
+  epochs: 300
+  micro_batch: 1
+  grad_accum: 5
+  lora: {enabled: true, r: 256, alpha: 512}
+eval: {every_epochs: 100}

@@ -1,7 +1,7 @@
 """Table 4 of paper 5 (training) in Markdown. usage: table4.py [DATA FOLDER]"""
 import sys; from tables import *
 def table4():
-    print("| Model | Blocks taught | Steps per block | Requests like the taught ones protected | Recited | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) |\n|---|---|---|---|---|---|---|---|---|---|")
+    print("| Model | Blocks taught | Steps per block | Similar requests protected | Recited | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) |\n|---------|------|-----------|--------|---------|-------|------|-------|-----|---------|")
     for m in MODELS:
         for j in ("32r256u1", "32s400r64", "32s400r64u1", "32s400r64u1a16-30", "32s400r64u1a15-28", "32s1000r64u1", "32s1000r64u1n", "32s1000r64u1a15-28n", "32s800r64u1a15-28n", "32s400r256u1d"):
             d, c = X.get((m, j)), C.get((m, j))

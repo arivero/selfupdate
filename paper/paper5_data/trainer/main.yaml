@@ -1,0 +1,71 @@
+# Can block-local training recite once it trains what deployment computes?
+# Qwen3-0.6B, 5 items, one GPU.  Standalone overlay on configs/base.yaml.
+#
+# Three knobs separate this run from the earlier v4.6 campaigns:
+#   mask.compaction: remove           rows and positions of the deployed prompt
+#   train.v4_loss_positions: visible  every one of those rows in the loss
+#   train.v4_optimizer: adam          at an ordinary LoRA learning rate
+#
+# Read v4_epoch.local_loss_left_mean first.  Only once it is below 0.03 does
+# student_trajectory_eval.student_exact_seq_rate (greedy recitation of the
+# teacher's answer without the passage) say anything about the method; below
+# 0.01 with no recitation is a real negative.  Both numbers come from GPT-1,
+# the only pretrained model this mode has been tried on.
+#
+# Few items and a high rank on purpose.  Matching every layer's state costs
+# rank for every token: on GPT-1 the equations of scripts/solve_block_memory.py
+# held 508 tokens at rank 256, but only part of 1,064.  Training at rank 256 and
+# 3e-4 recited as much as rank 64 did, in fewer steps, and changed ordinary text
+# a third as much.  These 5 items (every 20th line of the 100-item file) hold
+# about 500 question and answer tokens; the 100 items hold about 11,000.
+run_name: deployed_main
+model:
+  name: Qwen/Qwen3-0.6B
+  device: cuda:0
+data:
+  examples_path: data/combined/examples_v5rs_window_every20th5.jsonl
+mask:
+  mode: rag_system
+  compaction: remove
+cache:
+  # The online teacher needs only the spans and generated answer ids.
+  runtime_policy: durable
+  source_compaction: ""
+  hidden_dtype: bfloat16
+  store_full_teacher_inputs: false
+  generation_batch: 32
+  teacher_batch: 8
+train:
+  pipeline_version: 4
+  pipeline_revision: "4.6"
+  run_class: open
+  seed: 17
+  epochs: 2400        # one update each; 12,000 items in all
+  micro_batch: 5
+  batching: bucketed
+  lr: 3.0e-4
+  hidden_loss: row_nmse   # every token against its own size; see docs/hidden_loss.md
+  v4_teacher_source: online
+  v4_loop_order: item_major
+  v4_teacher_residency: gpu_corpus
+  v4_kv_source: teacher_frozen
+  v4_context_source: teacher_uncensored
+  v4_optimizer: adam
+  v4_loss_positions: visible
+  v4_log_loss_left: true
+  v4_relay_every_cohorts: 50
+  v4_stage_splits: []
+  v4_stage_devices: []
+  v4_stage: -1
+  lora:
+    enabled: true
+    r: 256
+    alpha: 512
+    dropout: 0.0
+eval:
+  every_epochs: 1200
+  recall_corpora: [machado, quijote_ch4]
+  standard_damage_every_epochs: 1200
+  standard_damage_limit: 100
+  standard_damage_batch_size: 8
+  generation_batch: 8

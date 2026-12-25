@@ -1,0 +1,62 @@
+{'1.0e-4': 0.024668988184504578, '3.0e-4': 0.015914569469007146, '1.0e-3': 0.03237409440694188} -> 3.0e-4
+=== 15:07:34 main run at 3.0e-4
+exit 0
+epoch 1750 share left 0.0069 worst block 28 0.1207 exact 0.6 argmax 0.992
+epoch 1800 share left 0.0066 worst block 28 0.1105 exact 0.4 argmax 0.988
+epoch 1850 share left 0.0064 worst block 28 0.1085 exact 0.4 argmax 0.988
+epoch 1900 share left 0.0064 worst block 28 0.1059 exact 0.4 argmax 0.988
+epoch 1950 share left 0.0062 worst block 28 0.1019 exact 0.4 argmax 0.984
+epoch 2000 share left 0.0063 worst block 28 0.1032 exact 0.6 argmax 0.992
+epoch 2050 share left 0.0066 worst block 28 0.1132 exact 0.6 argmax 0.992
+epoch 2100 share left 0.0062 worst block 28 0.1033 exact 0.6 argmax 0.992
+epoch 2150 share left 0.0068 worst block 28 0.1143 exact 0.6 argmax 0.992
+epoch 2200 share left 0.0064 worst block 28 0.1058 exact 0.6 argmax 0.992
+epoch 2250 share left 0.0065 worst block 28 0.1095 exact 0.6 argmax 0.992
+epoch 2300 share left 0.0065 worst block 28 0.1088 exact 0.4 argmax 0.988
+epoch 2350 share left 0.0062 worst block 28 0.1023 exact 0.4 argmax 0.988
+epoch 2400 share left 0.0062 worst block 28 0.1004 exact 0.6 argmax 0.992
+=== 16:25:16 score
+exact 3/5 = 0.6000
+standard macro 0.36 {'arc_easy': 0.43, 'arc_challenge': 0.27, 'hellaswag': 0.38}
+=== 16:26:15 equation
+}
+adapter: runs/h100_qwen3_0p6b_v4_deployed_5items_solved/checkpoint
+}
+adapter: runs/h100_qwen3_0p6b_v4_deployed_5items_solved_on_trained/checkpoint
+=== 16:32:16 score solved
+exact 2/5 = 0.4000
+standard macro 0.39 {'arc_easy': 0.42, 'arc_challenge': 0.39, 'hellaswag': 0.36}
+=== 16:33:00 score solved_on_trained
+exact 2/5 = 0.4000
+standard macro 0.3733 {'arc_easy': 0.41, 'arc_challenge': 0.32, 'hellaswag': 0.39}
+=== 16:34:04 recite then read
+16 items -> WORK/recite16_items.jsonl
+cache timing — generation_setup_seconds 0.0s, generation_seconds 31.2s, teacher_forward_seconds 0.7s, cache_write_seconds 0.2s, finalize_seconds 0.2s, d2h_copy_seconds 0.0s, storage_seconds 0.0s, total_seconds 32.1s
+teacher recitation — next/prev word-LCS nan, hard-cut 0.0%, mean gen len 69 tokens
+RuntimeError: the saved adapter differs from the solved model: relative logit gap 1.29e-01
+{
+ "passages": 16,
+ "questions": 38,
+ "untouched_with_passage": "32/38",
+ "never_taught_direct": "3/38",
+ "recited_exactly": "14/16",
+ "recite_then_read_memory_on": "20/38",
+ "recite_then_read_memory_off": "33/38",
+ "passage_found_by_topic": "25/38",
+ "find_recite_read_by_topic": "25/38",
+ "passage_found_by_looking_through_all": "36/38",
+ "find_recite_read_by_looking_through_all": "33/38",
+ "not_recited_exactly": [
+  "Levi's Stadium",
+  "problem instances"
+ ]
+}
+=== 16:43:13 done
+=== 17:11:50 control
+exit 0
+epoch 199: eval CER 0.066 line-exact 0.733
+epoch 299: eval CER 0.070 line-exact 0.733
+run complete: runs/kd_twin_deployed_5items
+exact 3/5 = 0.6000
+standard macro 0.3033 {'arc_easy': 0.29, 'arc_challenge': 0.31, 'hellaswag': 0.31}
+=== 17:21:01 done
