@@ -56,6 +56,11 @@ void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz,
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
                   long heads, long groups, long d, float scale);
 
+/* n numbers to 16-bit floats and back: x = scale y. The short form takes (n + 1) / 2 places of a float array. */
+void shorten(float *y, const float *x, float scale, size_t n);
+void lengthen(float *x, const float *y, float scale, size_t n);
+float largest(const float *x, size_t n);                        /* of the absolute values */
+
 /* Rows that visit several places, for models with experts. `from` and `where` hold row numbers.
  * pick: y[j] = s[j] x[from[j]]; without s, x[from[j]] */
 void pick(float *y, const float *x, const float *from, const float *s, long rows, long d);

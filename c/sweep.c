@@ -44,6 +44,7 @@ static const char USAGE[] =
     "  --batch 16       texts per step\n"
     "  --rank 64        size of the adapters (256 for the equation)\n"
     "  --strength 1e-5  of the ridge in the equation\n"
+    "  --brief          keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
     "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
     "                   rank and is not saved: it only shows how much fits\n"
     "  --rank-experts 8 size of the adapters on each expert, in models that have them\n"
@@ -71,7 +72,7 @@ typedef struct {
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
-    int teacher, exact, equation;
+    int teacher, exact, equation, brief;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -98,6 +99,15 @@ static double now(void)
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + 1e-9 * t.tv_nsec;
+}
+static double available_ram(void)                       /* in bytes */
+{
+    double kb = 0;
+    char line[256];
+    FILE *f = fopen("/proc/meminfo", "r");
+    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %lf", &kb) == 1) break;
+    if (f) fclose(f);
+    return kb ? kb * 1024 : 4e9;
 }
 static uint64_t dice[4];                                /* xoshiro256** */
 static uint64_t throw_dice(void)
@@ -333,7 +343,7 @@ static int solve(const Block *b, Tape *t, const Options *o, const Lesson *l, flo
 }
 
 /* With experts: one row per token again, but it consists of what enters the last matrices of the experts that it visits */
-static long visits_of(const Block *b, Tape *t, const Lesson *l, double share, int on_card, Visits **v, long batches)
+static long visits_of(const Block *b, Tape *t, const Lesson *l, double share, int on_card, int brief, Visits **v, long batches)
 {
     const long H = b->width, U = b->units, k = b->active, E = b->experts;
     const States *s = l->x;
@@ -350,11 +360,20 @@ static long visits_of(const Block *b, Tape *t, const Lesson *l, double share, in
         for (long j = 0; j < visits; j++) part[j] *= root[(long)from[j]] * b->branch;
         *v = realloc(*v, (batches + 1) * sizeof **v);
         Visits *o = &(*v)[batches++];
-        *o = (Visits){rows, malloc((E + 1) * sizeof(long)), card(visits), card(visits), (on_card ? card : ram)(visits * U), (on_card ? card : ram)(rows * H)};
+        const size_t nq = visits * U, nc = rows * H;
+        *o = (Visits){rows, malloc((E + 1) * sizeof(long)), card(visits), card(visits), (on_card ? card : ram)(brief ? nq / 2 + 1 : nq), (on_card ? card : ram)(brief ? nc / 2 + 1 : nc), 0, 0};
         memcpy(o->first, t->first, (E + 1) * sizeof(long));
         move(o->from, t->from, visits), move(o->where, t->where, visits);
-        move(t->share, part, visits), weigh(t->m, t->m, NULL, t->share, visits, U), move(o->q, t->m, visits * U);
-        move(t->sb, root, rows), move(t->x, l->y->h + first * H, rows * H), weigh(t->y, t->x, t->y, t->sb, rows, H), move(o->c, t->y, rows * H);
+        move(t->share, part, visits), weigh(t->m, t->m, NULL, t->share, visits, U);
+        if (brief) {                                    /* 16-bit floats: three digits of each number, which is more than the fit needs */
+            o->qs = fmaxf(largest(t->m, nq) / 1000, 1e-30f);
+            shorten(t->bx, t->m, o->qs, nq), move(o->q, t->bx, nq / 2 + 1);
+        } else move(o->q, t->m, nq);
+        move(t->sb, root, rows), move(t->x, l->y->h + first * H, rows * H), weigh(t->y, t->x, t->y, t->sb, rows, H);
+        if (brief) {
+            o->cs = fmaxf(largest(t->y, nc) / 1000, 1e-30f);
+            shorten(t->mid, t->y, o->cs, nc), move(o->c, t->mid, nc / 2 + 1);
+        } else move(o->c, t->y, nc);
     }
     finish();
     drop(root), drop(from), drop(part), free(start);
@@ -365,10 +384,11 @@ static int solve_experts(Block *b, Tape *t, const Options *o, const Lesson *l, d
 {
     const long H = b->width, U = b->units, E = b->experts, all = l[0].x->rows + l[1].x->rows + l[2].x->rows;
     const int on_card = all * (b->active * U + H) * 4e-9 + (6.0 * U * H + U * U) * E * 4e-9 < 0.7 * card_free();
+    const int brief = !on_card && (o->brief || (double)all * (b->active * U + H) * 4 > 0.3 * available_ram());
     Visits *v = NULL;
     long n = 0;
     for (int part = 0; part < 3; part++)
-        if (l[part].x->texts) n = visits_of(b, t, &l[part], part ? o->weight * l[0].x->rows / l[part].x->rows : 1, on_card, &v, n);
+        if (l[part].x->texts) n = visits_of(b, t, &l[part], part ? o->weight * l[0].x->rows / l[part].x->rows : 1, on_card, brief, &v, n);
     float *D = card(E * U * H), *eye = card(U * U), *h = ram(U * U);
     const int steps = equation_experts(v, n, E, b->active, U, H, o->strength, o->refine, 0.01, D, rest);
     for (long i = 0; i < U * U; i++) h[i] = i % (U + 1) == 0;
@@ -501,6 +521,7 @@ static Options options(int n, char **a)
         const char *s = a[i], *v = i + 1 < n ? a[i + 1] : NULL;
         if (!strcmp(s, "--ordinary")) { while (i + 1 < n && strncmp(a[i + 1], "--", 2) && o.files < 16) o.ordinary[o.files++] = a[++i]; continue; }
         if (!strcmp(s, "--exact")) { o.exact = 1; continue; }
+        if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
         i++;
         if (!strcmp(s, "--texts")) o.most = number(s, v);
         else if (!strcmp(s, "--steps")) o.steps = number(s, v);

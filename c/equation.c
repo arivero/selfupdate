@@ -326,7 +326,15 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
  * few rows     D = q' X, and (q q' + ridge) X = c has only as many unknowns as there are rows. Its factor in 32 bits
  *              guides conjugate gradients, which need q itself only.
  * many rows    conjugate gradients on (q'q + ridge) D = q' c. Each expert's own U x U part, inverted, is the guide. */
-typedef struct { const Visits *v; long batches, E, k, U, H; float *hq, *hc, *y, *yx; } Mixture;
+typedef struct { const Visits *v; long batches, E, k, U, H; float *hq, *hy, *yx; } Mixture;       /* room for a batch: its q, a short array, a row per visit */
+
+static void fetch(float *to, const float *from, float scale, float *room, size_t n)     /* an array of a batch, in 32 bits on the card */
+{
+    if (scale) move(room, from, (n + 1) / 2), lengthen(to, room, scale, n);
+    else move(to, from, n);
+}
+#define Q_OF(w, v, to) fetch(to, (v)->q, (v)->qs, (w)->hy, (size_t)(v)->rows * (w)->k * (w)->U)
+#define C_OF(w, v, to) fetch(to, (v)->c, (v)->cs, (w)->hy, (size_t)(v)->rows * (w)->H)
 
 /* D = sum over all visits of q' X, where X has a row for every row of every batch (on the card) */
 static void collect(const Mixture *w, const float *X, float *D)
@@ -334,7 +342,7 @@ static void collect(const Mixture *w, const float *X, float *D)
     zero(D, (size_t)w->E * w->U * w->H);
     long row = 0;
     for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
-        move(w->hq, v->q, v->rows * w->k * w->U);
+        Q_OF(w, v, w->hq);
         pick(w->yx, X + row * w->H, v->from, NULL, v->rows * w->k, w->H);
         for (long e = 0; e < w->E; e++) {
             const long at = v->first[e], n = v->first[e + 1] - at;
@@ -347,7 +355,7 @@ static void apply(const Mixture *w, const float *D, float *Y)
 {
     long row = 0;
     for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
-        move(w->hq, v->q, v->rows * w->k * w->U);
+        Q_OF(w, v, w->hq);
         for (long e = 0; e < w->E; e++) {
             const long at = v->first[e], n = v->first[e + 1] - at;
             if (n) gemm(0, 0, n, w->H, w->U, 1, w->hq + at * w->U, w->U, D + e * w->U * w->H, w->H, 0, w->yx + at * w->H, w->H);
@@ -362,10 +370,10 @@ static void overlaps(const Mixture *w, float *K, long N, float *S, float *hq2)
     long r = 0;
     for (const Visits *a = w->v; a < w->v + w->batches; r += a->rows, a++) {
         long s = 0;
-        move(w->hq, a->q, a->rows * w->k * w->U);
+        Q_OF(w, a, w->hq);
         for (const Visits *b = w->v; b <= a; s += b->rows, b++) {
             const float *q = w->hq;
-            if (b < a) move(hq2, b->q, b->rows * w->k * w->U), q = hq2;
+            if (b < a) Q_OF(w, b, hq2), q = hq2;
             for (long e = 0; e < w->E; e++) {
                 const long i = a->first[e], m = a->first[e + 1] - i, j = b->first[e], n = b->first[e + 1] - j;
                 if (!m || !n) continue;
@@ -406,7 +414,7 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
         long row = 0;
         apply(w, D, R);
         for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {      /* R = c - q D - ridge X */
-            move(Z, v->c, v->rows * w->H);
+            C_OF(w, v, Z);
             blend(R + row * w->H, 1, Z, -1, v->rows * w->H);
         }
         blend(R, -ridge, X, 1, all);
@@ -442,12 +450,34 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
     return steps;
 }
 
-/* D is where it starts */
-static int many_rows(const Mixture *w, long N, double ridge, double mean, float *G, float *hG, int most, double enough, float *D, double *rest)
+/* One batch after the other, so that nothing as long as all rows is on the card:
+ * out += q' (with_c c - q D); returns the sum of the squares in the brackets */
+static double residual(const Mixture *w, int with_c, const float *D, float *y, float *c, float *out)
 {
     const long E = w->E, U = w->U, H = w->H;
-    const size_t all = (size_t)E * U * H, rows = (size_t)N * H;
-    float *R = card(all), *Z = card(all), *P = card(all), *Q = card(all), *Y = card(rows);
+    double sum = 0;
+    for (const Visits *v = w->v; v < w->v + w->batches; v++) {
+        Q_OF(w, v, w->hq);
+        for (long e = 0; e < E; e++) {
+            const long at = v->first[e], n = v->first[e + 1] - at;
+            if (n) gemm(0, 0, n, H, U, -1, w->hq + at * U, U, D + e * U * H, H, 0, w->yx + at * H, H);
+        }
+        gather(y, w->yx, v->where, NULL, v->rows, w->k, H, 0);
+        if (with_c) C_OF(w, v, c), blend(y, 1, c, 1, v->rows * H), sum += inner(y, y, v->rows * H);
+        pick(w->yx, y, v->from, NULL, v->rows * w->k, H);
+        for (long e = 0; e < E; e++) {
+            const long at = v->first[e], n = v->first[e + 1] - at;
+            if (n) gemm(1, 0, U, H, n, 1, w->hq + at * U, U, w->yx + at * H, H, 1, out + e * U * H, H);
+        }
+    }
+    return sum;
+}
+
+/* D is where it starts */
+static int many_rows(const Mixture *w, long rows, double ridge, double mean, float *G, float *hG, int most, double enough, float *D, double *rest)
+{
+    const long E = w->E, U = w->U, H = w->H;
+    const size_t all = (size_t)E * U * H;
     int bad = 0;
 #pragma omp parallel for schedule(dynamic) reduction(+ : bad)
     for (long e = 0; e < E; e++) {                      /* (G + ridge)^-1 of each expert */
@@ -470,21 +500,13 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
     }
     if (bad) { fprintf(stderr, "the equation of an expert cannot be factorized\n"); exit(1); }
     move(G, hG, E * U * U);
-    long row = 0;
-    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) move(Y + row * H, v->c, v->rows * H);
-    collect(w, Y, R);
+    float *R = card(all), *Z = card(all), *P = card(all), *Q = card(all), *y = card(rows * H), *c = card(rows * H);
+    /* `left` is |c - q D|^2 + ridge |D|^2: every step tells by how much it goes down */
+    double ago[10] = {0}, left = ridge * inner(D, D, all), rz = 0;
+    zero(R, all);
+    left += residual(w, 1, D, y, c, R);
+    blend(R, -ridge, D, 1, all);
     const double size = inner(R, R, all);
-    /* how much of |c - q D|^2 + ridge |D|^2 is there now? every step tells by how much it goes down */
-    double left = ridge * inner(D, D, all), ago[10] = {0};
-    apply(w, D, Y), collect(w, Y, Q);
-    blend(R, -1, Q, 1, all), blend(R, -ridge, D, 1, all);       /* R = q' (c - q D) - ridge D */
-    row = 0;
-    for (const Visits *v = w->v; v < w->v + w->batches; row += v->rows, v++) {
-        move(w->yx, v->c, v->rows * H);
-        blend(w->yx, -1, Y + row * H, 1, v->rows * H);
-        left += inner(w->yx, w->yx, v->rows * H);
-    }
-    double rz = 0;
     int steps = 0;
     for (;; steps++) {                                  /* one step length for all columns: they are one large system */
         *rest = size > 0 ? sqrt(inner(R, R, all) / size) : 0;
@@ -493,15 +515,16 @@ static int many_rows(const Mixture *w, long N, double ridge, double mean, float 
         const double now = inner(R, Z, all);
         blend(P, 1, Z, steps ? now / rz : 0, all);
         rz = now;
-        apply(w, P, Y), collect(w, Y, Q);
-        blend(Q, ridge, P, 1, all);
+        zero(Q, all);
+        residual(w, 0, P, y, c, Q);                     /* -q'q P */
+        blend(Q, ridge, P, -1, all);
         const double a = rz / inner(P, Q, all);
         blend(D, a, P, 1, all), blend(R, -a, Q, 1, all);
         left -= a * rz;
         if (steps >= 10 && ago[steps % 10] - left < enough * left) { steps++; *rest = sqrt(inner(R, R, all) / size); break; }
         ago[steps % 10] = left;
     }
-    float *gone[] = {R, Z, P, Q, Y};
+    float *gone[] = {R, Z, P, Q, y, c};
     for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
     return steps;
 }
@@ -511,17 +534,19 @@ static int written_out(const Visits *v, long batches, long N, long E, long k, lo
     const long M = E * U;
     long rows = 0, row = 0;
     for (long b = 0; b < batches; b++) if (v[b].rows > rows) rows = v[b].rows;
-    float *q = ram(N * M), *c = ram(N * H), *part = ram(rows * k * U), *from = ram(rows * k), *A = ram(M * H), *one = ram(H * H);
+    float *q = ram(N * M), *c = ram(N * H), *part = ram(rows * k * U), *whole = card(rows * k * U), *room = card(rows * k * U / 2 + rows * H + 1), *from = ram(rows * k), *A = ram(M * H), *one = ram(H * H);
     ACROSS for (long r = 0; r < N; r++) memset(q + r * M, 0, M * sizeof *q);
     for (const Visits *b = v; b < v + batches; row += b->rows, b++) {
-        move(part, b->q, b->rows * k * U), move(from, b->from, b->rows * k), move(c + row * H, b->c, b->rows * H);
+        fetch(whole, b->q, b->qs, room, b->rows * k * U), move(part, whole, b->rows * k * U), move(from, b->from, b->rows * k);
+        if (rows * k * U >= rows * H) fetch(whole, b->c, b->cs, room, b->rows * H), move(c + row * H, whole, b->rows * H);
+        else { fprintf(stderr, "an expert with fewer units than numbers per state\n"); exit(1); }
         finish();
         ACROSS for (long e = 0; e < E; e++)
             for (long i = b->first[e]; i < b->first[e + 1]; i++) memcpy(q + (row + (long)from[i]) * M + e * U, part + i * U, U * sizeof *q);
     }
     const int steps = equation(q, c, N, M, H, strength, H, A, one, rest);
     move(D, A, M * H), finish();
-    drop(q), drop(c), drop(part), drop(from), drop(A), drop(one);
+    drop(q), drop(c), drop(part), drop(whole), drop(room), drop(from), drop(A), drop(one);
     return steps;
 }
 
@@ -533,11 +558,11 @@ int equation_experts(const Visits *v, long batches, long E, long k, long U, long
     const double M = E * U, small = (2 * M * M + 3 * M * H + (double)PIECE * (M + H)) * 4e-9;
     const double few = ((double)N * N + 6.0 * N * H + M * H + rows * k * (U + H)) * 4e-9;
     const int iterate = getenv("EQUATION_ITERATE") != NULL;             /* for the tests: as if the model were large */
-    Mixture w = {v, batches, E, k, U, H, card(rows * k * U), NULL, NULL, card(rows * k * H)};
+    Mixture w = {v, batches, E, k, U, H, card(rows * k * U), card((rows * k * U > rows * H ? rows * k * U : rows * H) / 2 + 1), card(rows * k * H)};
     float *G = card(E * U * U), *hG = ram(E * U * U);
     zero(G, E * U * U);
     for (long b = 0; b < batches; b++) {
-        move(w.hq, v[b].q, v[b].rows * k * U);
+        Q_OF(&w, &v[b], w.hq);
         for (long e = 0; e < E; e++) {
             const long at = v[b].first[e], n = v[b].first[e + 1] - at;
             if (n) gemm(1, 0, U, U, n, 1, w.hq + at * U, U, w.hq + at * U, U, 1, G + e * U * U, U);
@@ -553,13 +578,13 @@ int equation_experts(const Visits *v, long batches, long E, long k, long U, long
     zero(D, (size_t)E * U * H);
     if (N < M && few < 0.8 * card_free()) steps = few_rows(&w, N, ridge, total / N, most, D, rest);
     if (*rest > 1e-3) {                                 /* many rows, or the first way got stuck */
-        drop(w.hq), drop(w.yx), w.hq = w.yx = NULL;
+        drop(w.hq), drop(w.yx), drop(w.hy), w.hq = w.yx = w.hy = NULL;
         if (M <= 32768 && small < 0.8 * card_free() && !iterate) steps += written_out(v, batches, N, E, k, U, H, strength, D, rest);
         else {
-            w.hq = card(rows * k * U), w.yx = card(rows * k * H), G = card(E * U * U);
-            steps += many_rows(&w, N, ridge, total / M, G, hG, most, enough, D, rest);
+            w.hq = card(rows * k * U), w.yx = card(rows * k * H), w.hy = card((rows * k * U > rows * H ? rows * k * U : rows * H) / 2 + 1), G = card(E * U * U);
+            steps += many_rows(&w, rows, ridge, total / M, G, hG, most, enough, D, rest);
         }
     }
-    drop(w.hq), drop(w.yx), drop(G), drop(hG);
+    drop(w.hq), drop(w.yx), drop(w.hy), drop(G), drop(hG);
     return steps;
 }

@@ -17,7 +17,7 @@ for rows, M, H, rank in ((3000, 700, 96, 96), (9000, 1536, 200, 200), (9000, 153
 
 # experts: every row visits k of E small maps; the reference is the full system with E U unknowns
 class Visits(C.Structure):
-    _fields_ = [("rows", L), ("first", C.POINTER(L)), ("from_", P), ("where", P), ("q", P), ("c", P)]
+    _fields_ = [("rows", L), ("first", C.POINTER(L)), ("from_", P), ("where", P), ("q", P), ("c", P), ("qs", C.c_float), ("cs", C.c_float)]
 lib.card.restype = P; lib.card.argtypes = [C.c_size_t]; lib.move.argtypes = [P, P, C.c_size_t]; lib.equation_experts.argtypes = [C.POINTER(Visits), L, L, L, L, L, C.c_double, C.c_int, C.c_double, P, C.POINTER(C.c_double)]
 def put(a):
     a = np.ascontiguousarray(a, np.float32); d = lib.card(a.size); lib.move(d, p(a), a.size); return d

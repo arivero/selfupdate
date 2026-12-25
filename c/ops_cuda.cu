@@ -4,6 +4,7 @@
 #include "ops.h"
 
 #include <cublas_v2.h>
+#include <cuda_fp16.h>
 #include <cuda_runtime.h>
 #include <math.h>
 #include <stdio.h>
@@ -167,6 +168,23 @@ void turn(float *x, long rows, long heads, long d, const float *pos, const float
 {
     const size_t n = (size_t)rows * heads * d / 2;
     turn_k<<<PER_NUMBER(n)>>>(x, n, heads, d, pos, cs, back ? -1.f : 1.f);
+}
+
+__global__ void shorten_k(__half *y, const float *x, float k, size_t n) { size_t i = HERE; if (i < n) y[i] = __float2half(k * x[i]); }
+void shorten(float *y, const float *x, float scale, size_t n) { shorten_k<<<PER_NUMBER(n)>>>((__half *)y, x, 1 / scale, n); }
+__global__ void lengthen_k(float *x, const __half *y, float k, size_t n) { size_t i = HERE; if (i < n) x[i] = k * __half2float(y[i]); }
+void lengthen(float *x, const float *y, float scale, size_t n) { lengthen_k<<<PER_NUMBER(n)>>>(x, (const __half *)y, scale, n); }
+float largest(const float *x, size_t n)
+{
+    float m = 0;
+    for (size_t i = 0; i < n; i += 1 << 30) {
+        int at;
+        float v;
+        check(cublasIsamax(blas(), n - i < 1 << 30 ? n - i : 1 << 30, x + i, 1, &at), "largest number");
+        move(&v, x + i + at - 1, 1);
+        m = fmaxf(m, fabsf(v));
+    }
+    return m;
 }
 
 /* rows that visit several places */

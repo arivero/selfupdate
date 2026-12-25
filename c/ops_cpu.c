@@ -306,6 +306,24 @@ void diverge(float *out, const float *x, const float *xh, const float *xs, const
         out[r] += s;
     }
 }
+void shorten(float *y, const float *x, float scale, size_t n)
+{
+    _Float16 *h = (_Float16 *)y;
+    const float k = 1 / scale;
+    ALL for (size_t i = 0; i < n; i++) h[i] = k * x[i];
+}
+void lengthen(float *x, const float *y, float scale, size_t n)
+{
+    const _Float16 *h = (const _Float16 *)y;
+    ALL for (size_t i = 0; i < n; i++) x[i] = scale * h[i];
+}
+float largest(const float *x, size_t n)
+{
+    float m = 0;
+#pragma omp parallel for simd schedule(static) reduction(max : m)
+    for (size_t i = 0; i < n; i++) m = fabsf(x[i]) > m ? fabsf(x[i]) : m;
+    return m;
+}
 void pick(float *y, const float *x, const float *from, const float *s, long rows, long d)
 {
     LOOP for (long r = 0; r < rows; r++) {
