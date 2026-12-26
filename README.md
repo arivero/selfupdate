@@ -24,6 +24,18 @@ on one 12 GB card and measures the damage. Taught one block at a time, with
 similar ordinary requests protected, Qwen3-1.7B recites 31 of 32 passages and
 keeps nearly all its other abilities while the memory is on.
 
+[Paper 6](paper/paper6_larger_than_the_card.md) is a draft and still changes.
+It takes the method to models that are larger than the card: Qwen3-30B-A3B
+(61 GB of weights) taught with 5.7 GB of a 12 GB card, and Qwen3-8B taught in
+full resolution and rounded to 4 bits block by block.
+
+[`c/`](c/README.md) is the program for that, in C and CUDA without Python:
+`sweep` teaches, `say` answers. `say --learn` is a first trial of a model that
+can be told facts while it talks and keeps them in its weights.
+[`fortran/`](fortran/README.md) has the same method in its plainest form.
+[EXPERIMENTS.md](EXPERIMENTS.md) (last section) has the goals and the current
+state.
+
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
 sets out experiments on layerwise learning during concurrent inference, with
 explicit timing, memory, retention and evaluation criteria, including an

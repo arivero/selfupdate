@@ -1,0 +1,135 @@
+# Larger Than the Card: Teaching 14 and 30 Billion Parameters with 12 GB
+
+**The Pierre Menard Program, paper 6 · 26 December 2026 · DRAFT: some runs are still going, and the text will change**
+
+*Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 5](paper5_room_after_all.md).*
+
+## Abstract
+
+A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-30B-A3B, 61 GB of weights, to recite 32 of 32 passages with 5.7 GB of the card. The benchmark stayed at 63.3 (63.7 untouched). A model that has to run in 4 bits learns in full resolution too, and its blocks are rounded on the way, so that later blocks repair what rounding does to earlier ones. Qwen3-8B learned 32 passages in this way and recites 29 of them from 4-bit weights; Qwen3-14B is being taught while this is written. The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
+
+## 1. Two walls
+
+The memory of a graphics card sets two limits. The first is what it can run. With weights rounded to 4 bits, 12 GB hold about 14 billion parameters and the working memory of a conversation. The second is what it can tune. The usual methods keep the whole model on the card, together with everything that the way back through all layers needs. Unsloth, a widely used library for tuning on small cards, gives 33 GB as the least for a model of 14 billion parameters in 16 bits, and 8.5 GB if its weights are rounded to 4 bits and only small adapters are trained on top [1]. For Qwen3-30B-A3B, a model with experts, it gives 63 GB and 17.5 GB, and it advises against the 4-bit way for such models [2, 3].
+
+There is a way around the second wall. Systems such as LoHan [4], SlideFormer [5] and KTransformers [6] keep the model in main memory or on fast disks and move every layer to the card and back at every training step. LoHan tuned all weights of a model with 175 billion parameters on a card with 16 GB. The machine had 256 GB of main memory. SlideFormer needs 128 GB for a model of 8 billion parameters. KTransformers computes the experts of a model on the processor. For DeepSeek-V2-Lite, 14 billion parameters with experts, its guide names 5.5 GB on the card and 30 GB of main memory. None of these reports names a card with 12 GB or less.
+
+Our machine has 12 GB on the card and 30 GB of main memory. The method of papers 3 to 5 suits it, because it never needs two blocks at once, and a block visits the card once for the whole lesson instead of twice for every step. Here we take it to models that fit on the card only when they are rounded, and to one that does not fit at all.
+
+## 2. The sweep
+
+**The law** is that of the earlier papers. The teacher is the model with the text in its prompt, the student is the same model without it. For every block and every token that the student sees, the student's state after the block should equal the teacher's. No gradient passes from one block to another, and no logit enters.
+
+**The sweep** goes from the first block to the last. A block is read from the disk. The teacher's states climb through it, and so do those of the ordinary text, on which the model shall stay as it is. Then adapters of rank 64 on all seven matrices learn for 800 steps with Adam, on the states that the taught blocks below really produce. The taught student climbs through the block, and the block leaves the card. All states wait in main memory. For Qwen3-14B they take 12 GB there.
+
+**Ordinary text** is half chats and half English prose, 384 pieces of 128 tokens; for the larger models a third is added from *Don Quijote*. Beside it stand 600 requests that resemble the taught ones, with the untouched model's own answers. Taught texts, ordinary text and similar requests have the same weight.
+
+**The texts** are 32 passages from SQuAD, 2,915 tokens, each with a request such as *Repeat the text that begins with "Luther and his colleagues introduced" word for word.*
+
+**The damage test** asks what the model still does: known facts, questions on a passage in the prompt, sentences to copy, the next words of unseen prose, and a benchmark of 300 multiple-choice questions. An answer counts as kept only if it comes out word for word as before. Two fifths of the passages in this test also stand in the chats. Version 2 of the test counts them apart (paper 5, Section 2).
+
+The program is written in C and CUDA, about 5,000 lines, and needs no other library than NVIDIA's matrix products. A second version in Fortran gives the same numbers up to rounding.
+
+## 3. Thirty billion parameters
+
+Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router picks 8 of them for every token. Its weights take 61 GB in 16 bits. Every expert gets adapters of rank 8, the attention rank 64. We taught the upper 24 blocks.
+
+**Table 1.** Three models taught in full resolution on one RTX 3060. "Kept" is the share of right answers that stay the same word for word.
+
+| Model | Weights | Card memory for the lesson | Time | Passages recited | Facts kept | Benchmark (untouched) |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B | 4.1 GB | 1.8 GB | 50 min | 32 of 32 | | 52.3 (52.3) |
+| Qwen3-30B-A3B | 61 GB | 5.7 GB | 92 min | 32 of 32 | 45 of 47 | 63.3 (63.7) |
+
+The large model kept all of its 18 reading answers and copied all 100 sentences. In unseen English prose 90% of its most likely next words stayed the same. Its Spanish suffered: 65% stayed the same, because the ordinary text of this first run was English only. The later runs have Spanish in it.
+
+The time follows from a simple count. Every training step takes each token forward and back through the parameters that work on it, four operations for each parameter and token. An RTX 3060 delivers about 40% of its peak in this program. For models with experts the time doubles, because many small products use the card badly. The formula gave 156 seconds for a block of Qwen3-30B-A3B, and the measured time was 158.
+
+## 4. In full, then in 4 bits
+
+A model that runs on this card only in 4 bits should still learn in full resolution. The simplest plan is to teach it as above and to round it at the end. That destroys the lesson. SmolLM2-135M recites 19 to 21 of 32 passages after 400 steps per block, and none after rounding.
+
+So the rounding becomes a part of the sweep. A block learns in full resolution, its adapters are merged into its weights, the weights are rounded, and the student's states climb through the rounded block. The next block then learns on what the rounded one really puts out, and repairs its errors together with its own lesson. We keep to the form Q4_0 of the program llama.cpp: 32 neighbouring weights share a scale in 16 bits, and each weight keeps 4 bits.
+
+**Table 2.** SmolLM2-135M, 32 passages, 400 steps per block.
+
+| Rounding | Passages recited | Tokens right | Benchmark (untouched 41.0) |
+|---|---|---|---|
+| none | 19 and 21 (two runs) | 99.4% | 38.7 |
+| at the end | 0 | 81.1% | |
+| inside the sweep: scales chosen by use | 8 | 98.3% | 36.3 |
+| ... with error feedback | 16 | 99.1% | 38.0 |
+| ... and a last fit | **27** | 99.8% | 41.0 |
+
+*Scales chosen by use.* The rule of Q4_0 takes the scale from the farthest of the 32 weights. We try 19 scales near it and count each error by how strongly its input column is used.
+
+*Error feedback.* The weights are rounded column by column, and every column takes over what the ones before it got wrong in the products with the inputs. The method is known as GPTQ [7]. It needs the sum of the inputs' products over the ordinary text and the lesson, and its Cholesky factor.
+
+*A last fit.* Six of the seven matrices are rounded first. What the block's output lacks now is a linear problem for the last matrix, the one that writes the MLP's output. One ridge equation solves it, for the lesson and the ordinary text together, and then the last matrix is rounded with error feedback. So a block repairs itself before the next one has to.
+
+The last fit is also the most reliable of the four. When the same adapters are merged and rounded a second time, tiny differences in the sums lead to other roundings. With error feedback alone the lesson then falls from 16 passages to 5, because the later blocks had learned to repair the errors of the first rounding. With the last fit it stays at 26.
+
+What does rounding cost a model that has learned nothing? In unseen prose the divergence of SmolLM2's predictions is 0.263 with the rule of Q4_0, 0.162 with the scales chosen by use, 0.122 with error feedback, and 0.082 with the last fit.
+
+**How far to trust the fit.** Large models have more unknowns for each token of ordinary text: Qwen3-14B has about 8 tokens for each of its 17,408 units, SmolLM2 had 32. With 8 tokens for each unit a weakly held fit costs SmolLM2 0.105, a strongly held one 0.078. The large models get the strong one, a ridge of 0.3 times the inputs' mean square.
+
+**Table 3.** Models taught in full resolution and rounded to 4 bits inside the sweep.
+
+| Model | Rule | File | Card memory for the lesson | Passages recited | Benchmark: taught and rounded / only rounded / untouched |
+|---|---|---|---|---|---|
+| Qwen3-8B | scales, 200 steps of repair below | 3.9 GB | 3.8 GB | 29 of 32 (99.86% of the tokens) | 60.0 / not yet measured / 63.0 |
+| Qwen3-8B | last fit | | | *not yet run* | |
+| Qwen3-14B | last fit | | | *running* | |
+
+In the last block of Qwen3-8B the training ran away at first, and nothing could be recited. The program now compares the loss before and after each block. If a block got worse, it is taught again with a third of the learning rate. The second attempt succeeded.
+
+## 5. The same fit without rounding
+
+If the fit repairs a rounded block so well, what does it do for one that is not rounded? The correction it asks for has the full rank of the matrix. We keep its best map of rank 256, which joins the adapter. SmolLM2 recites 28 of 32 passages with it after 400 steps, against 19 and 21 without it. The harm in unseen prose rises a little, from 0.089 to 0.102. The fit does not replace the training: after 200 steps it brings the lesson to 4 passages, after 100 steps to none.
+
+## 6. A system prompt in the weights
+
+A system prompt is a text, too, and one that is in front of every conversation. We took three rules that are easy to check: "Always answer in Spanish. Use at most two sentences. End every answer with the word Vale." Qwen3-1.7B wrote 540 requests on 48 topics itself and answered them with the prompt in front. The teacher has the prompt, the student has none, and all 28 blocks learned for 600 steps each. The test has 110 requests on 12 other topics.
+
+**Table 4.** Requests on topics that were never taught.
+
+| Qwen3-1.7B | In Spanish | At most two sentences | Ends with "Vale" | All three |
+|---|---|---|---|---|
+| untouched | 0% | 15% | 0% | 0% |
+| prompt in front | 95% | 99% | 100% | 95% |
+| **prompt in the weights** | **95%** | **99%** | **100%** | **95%** |
+
+Whether the answers are also as useful has not been judged yet. In prose 97% of the next words stay the same, and the benchmark is at 51.0 (52.3 untouched).
+
+**Where it lands.** The prompt changed the lower, middle and upper third of the blocks by 38%, 25% and 36% of the whole change, and three quarters of the change are in the attention. Chapter IX of *Don Quijote* went elsewhere in the same model: 72% into the upper third, and three quarters into the MLPs. A rule seems to change how the model attends, a text what its MLPs hold. These are sizes of weight changes. Whether the parts with large changes also carry the behaviour has to be tested by taking them away.
+
+## 7. Modules
+
+A memory can also stay beside the rounded weights in full resolution. Then the same 4-bit model serves with one memory, with another, or with none. `sweep --module` teaches a memory for weights that are already rounded, and `say --module` plugs it in. In a small test SmolLM2 recited 6 of 6 texts with its module, and none when the same memory was merged and rounded with the weights. `say` takes several modules at the same time. Whether they disturb each other is the next test.
+
+## 8. Known and new
+
+*Known:* teaching a model what its prompt would tell it, by matching hidden states, with all layers trained together [8]; the 4-bit form and its rule; GPTQ [7]; training with rounding block by block, to keep a model as it was [9]; tuning models larger than the card by moving their layers at every step [4, 5, 6].
+
+*New, as far as we know:* writing a text into a model of 30 billion parameters with one block on the card at a time and no gradient between blocks; teaching and rounding in one pass over the blocks, where the rounded block is what the next one learns on; the fit of the last matrix that serves the lesson and the rounding together; a system prompt written into the weights in this way.
+
+## 9. Limits
+
+- One lesson of 32 passages, and one run for each large model.
+- The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
+- The large models were taught in their upper half.
+- The models recite what they were taught. Asked directly about the content, they answer few questions (paper 5, Section 9). A lesson of questions that the model writes itself is prepared.
+- The usual methods were not run for comparison. Their needs are quoted from their documentation.
+- Speed in 4 bits was not our aim, and it has not been measured properly.
+
+## References
+
+1. Unsloth documentation: *Fine-tuning requirements*. https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md
+2. Unsloth documentation: *Faster MoE*. https://unsloth.ai/docs/basics/faster-moe.md
+3. Unsloth documentation: *Qwen3, how to run and fine-tune*. https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune
+4. C. Liao et al. LoHan: Low-Cost High-Performance Framework to Fine-Tune 100B Model on a Consumer GPU. arXiv:2403.06504, version 2. Published as *Ratel*, ICDE 2025.
+5. R. Yang, Z. Wen. An Efficient Heterogeneous Co-Design for Fine-Tuning on a Single GPU (SlideFormer). DAC 2026. arXiv:2603.16428.
+6. P. Li et al. KTransformers-FineTune: Beyond Offload with Layout-Aware and Schedule-Optimized Heterogeneous MoE Fine-Tuning. 2026. arXiv:2612.13730, and https://github.com/kvcache-ai/ktransformers
+7. E. Frantar, S. Ashkboos, T. Hoefler, D. Alistarh. GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers. ICLR 2023. arXiv:2210.17323.
+8. L. Caccia et al. *Training Plug-and-Play Knowledge Modules with Deep Context Distillation*. COLM 2025. arXiv:2503.08727.
+9. M. Chen et al. EfficientQAT: Efficient Quantization-Aware Training for Large Language Models. ACL 2025. arXiv:2407.11062.

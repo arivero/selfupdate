@@ -499,8 +499,9 @@ Other systems keep the model in main memory or on SSDs and move every layer to t
 They reach much larger models, with much more main memory: [LoHan](https://arxiv.org/html/2403.06504) tuned all weights of a
 model with 175 billion parameters on an RTX 4080 (16 GB) with 256 GB of main memory,
 [SlideFormer](https://arxiv.org/html/2603.16428) Llama-3.1-8B on an RTX 4080 with 128 GB, and
-[KTransformers](https://github.com/kvcache-ai/ktransformers) names one RTX 4090 (24 GB) for LoRA on Qwen3-30B-A3B. None of
-them reports a card with 12 GB or less. The machine here has 12 GB on the card and 30 GB of main memory, and a block visits
+[KTransformers](https://github.com/kvcache-ai/ktransformers) names one RTX 4090 (24 GB) for LoRA on Qwen3-30B-A3B, and 5.5 GB
+of card memory with 30 GB of main memory for DeepSeek-V2-Lite (14 billion parameters, experts). None of them names a card with
+12 GB or less. The machine here has 12 GB on the card and 30 GB of main memory, and a block visits
 the card once for the whole lesson.
 
 | Model | Weights in 16 bits | Usual method, 16 bits | Usual method, 4 bits | Block by block, measured | Status |
