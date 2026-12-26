@@ -1,0 +1,32 @@
+{"model": "SmolLM2-135M-Instruct", "program": "c", "name": "C + CUDA", "steps": [100, 400], "seconds": [1.606, 5.262], "ms_per_step": 12.19}
+{"model": "SmolLM2-135M-Instruct", "program": "c-tf32", "name": "C + CUDA, TF32", "steps": [100, 400], "seconds": [1.336, 4.163], "ms_per_step": 9.42}
+{"model": "SmolLM2-135M-Instruct", "program": "cu", "name": "gfortran + CUDA", "steps": [100, 400], "seconds": [1.576, 5.242], "ms_per_step": 12.22}
+{"model": "SmolLM2-135M-Instruct", "program": "cu-tf32", "name": "gfortran + CUDA, TF32", "steps": [100, 400], "seconds": [1.308, 4.147], "ms_per_step": 9.46}
+{"model": "SmolLM2-135M-Instruct", "program": "card", "name": "nvfortran", "steps": [100, 400], "seconds": [1.588, 5.295], "ms_per_step": 12.36}
+{"model": "SmolLM2-135M-Instruct", "program": "card-tf32", "name": "nvfortran, TF32", "steps": [100, 400], "seconds": [1.298, 4.125], "ms_per_step": 9.42}
+{"model": "Qwen3-0.6B", "program": "c", "name": "C + CUDA", "steps": [40, 160], "seconds": [2.812, 7.248], "ms_per_step": 36.96}
+{"model": "Qwen3-0.6B", "program": "c-tf32", "name": "C + CUDA, TF32", "steps": [40, 160], "seconds": [2.432, 5.719], "ms_per_step": 27.39}
+{"model": "Qwen3-0.6B", "program": "cu", "name": "gfortran + CUDA", "steps": [40, 160], "seconds": [2.48, 6.913], "ms_per_step": 36.94}
+{"model": "Qwen3-0.6B", "program": "cu-tf32", "name": "gfortran + CUDA, TF32", "steps": [40, 160], "seconds": [2.093, 5.361], "ms_per_step": 27.24}
+{"model": "Qwen3-0.6B", "program": "card", "name": "nvfortran", "steps": [40, 160], "seconds": [2.48, 6.953], "ms_per_step": 37.27}
+{"model": "Qwen3-0.6B", "program": "card-tf32", "name": "nvfortran, TF32", "steps": [40, 160], "seconds": [2.081, 5.365], "ms_per_step": 27.37}
+{"model": "Qwen3-1.7B", "program": "cu", "name": "gfortran + CUDA", "steps": [15, 60], "seconds": [4.069, 8.427], "ms_per_step": 96.85}
+{"model": "Qwen3-1.7B", "program": "cu-tf32", "name": "gfortran + CUDA, TF32", "steps": [15, 60], "seconds": [3.582, 6.421], "ms_per_step": 63.1}
+{"model": "Qwen3-1.7B", "program": "card", "name": "nvfortran", "steps": [15, 60], "seconds": [4.014, 8.385], "ms_per_step": 97.13}
+{"model": "Qwen3-1.7B", "program": "card-tf32", "name": "nvfortran, TF32", "steps": [15, 60], "seconds": [3.544, 6.367], "ms_per_step": 62.72}
+{"model": "Qwen3-1.7B", "program": "first", "name": "nvfortran, first version", "steps": [15, 60], "seconds": [6.015, 13.2], "ms_per_step": 159.67}
+{"model": "SmolLM2-135M-Instruct", "program": "first", "name": "nvfortran, first version", "steps": [100, 400], "seconds": [2.723, 9.401], "ms_per_step": 22.26}
+{"model": "Qwen3-0.6B", "program": "first", "name": "nvfortran, first version", "steps": [40, 160], "seconds": [4.301, 12.892], "ms_per_step": 71.59}
+{"model": "SmolLM2-135M-Instruct", "program": "c-cpu", "name": "C", "steps": [4, 16], "seconds": [4.197, 5.765], "ms_per_step": 130.69}
+{"model": "SmolLM2-135M-Instruct", "program": "gfortran-cpu", "name": "gfortran", "steps": [4, 16], "seconds": [3.555, 6.095], "ms_per_step": 211.69}
+{"model": "SmolLM2-135M-Instruct", "program": "c-brief", "name": "C + CUDA, products in bfloat16", "steps": [100, 400], "seconds": [1.222, 3.626], "ms_per_step": 8.01}
+{"model": "SmolLM2-135M-Instruct", "program": "cu-brief", "name": "gfortran + CUDA, products in bfloat16", "steps": [100, 400], "seconds": [1.2, 3.622], "ms_per_step": 8.07}
+{"model": "SmolLM2-135M-Instruct", "program": "card-brief", "name": "nvfortran, products in bfloat16", "steps": [100, 400], "seconds": [1.189, 3.601], "ms_per_step": 8.04}
+{"model": "Qwen3-0.6B", "program": "c-brief", "name": "C + CUDA, products in bfloat16", "steps": [40, 160], "seconds": [2.209, 4.748], "ms_per_step": 21.16}
+{"model": "Qwen3-0.6B", "program": "cu-brief", "name": "gfortran + CUDA, products in bfloat16", "steps": [40, 160], "seconds": [1.885, 4.43], "ms_per_step": 21.2}
+{"model": "Qwen3-0.6B", "program": "card-brief", "name": "nvfortran, products in bfloat16", "steps": [40, 160], "seconds": [1.883, 4.455], "ms_per_step": 21.43}
+{"model": "Qwen3-1.7B", "program": "cu-brief", "name": "gfortran + CUDA, products in bfloat16", "steps": [60, 240], "seconds": [5.199, 12.934], "ms_per_step": 42.97}
+{"model": "Qwen3-1.7B", "program": "card-brief", "name": "nvfortran, products in bfloat16", "steps": [60, 240], "seconds": [5.267, 12.952], "ms_per_step": 42.7}
+{"model": "Qwen3-1.7B", "program": "c", "name": "C + CUDA", "steps": [30, 120], "seconds": [6.469, 15.184], "ms_per_step": 96.83}
+{"model": "Qwen3-1.7B", "program": "c-tf32", "name": "C + CUDA, products in TF32", "steps": [40, 160], "seconds": [6.121, 13.748], "ms_per_step": 63.55}
+{"model": "Qwen3-1.7B", "program": "c-brief", "name": "C + CUDA, products in bfloat16", "steps": [60, 240], "seconds": [6.203, 13.964], "ms_per_step": 43.12}

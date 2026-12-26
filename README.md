@@ -32,7 +32,12 @@ full resolution and rounded to 4 bits block by block.
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. `say --learn` is a first trial of a model that
 can be told facts while it talks and keeps them in its weights.
-[`fortran/`](fortran/README.md) has the same method in its plainest form.
+[`fortran/`](fortran/README.md) has the same method in its plainest form, for
+gfortran and for NVIDIA's nvfortran. On the card it is as fast as the C program;
+what counts is the arithmetic, not the language:
+
+![Milliseconds for one training step in C and Fortran](fortran/race.png)
+
 [EXPERIMENTS.md](EXPERIMENTS.md) (last section) has the goals and the current
 state.
 

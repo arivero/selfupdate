@@ -4,12 +4,15 @@ module blocks
   use files
   implicit none
   private
-  public :: block, load, there, learn, adapters, improve, give         ! what the rest of the program needs
+  public :: block, load, there, prepare, learn, adapters, improve, give, fast          ! what the rest of the program needs
   type matrix
     real(sp), allocatable :: W(:, :)                    ! (in, out), as the file has it
     real(sp), allocatable, dimension(:, :) :: A, B      ! (rank, in) and (out, rank)
     real(sp), allocatable, dimension(:, :) :: dA, dB, mA, mB, vA, vB    ! gradients, and Adam's two averages
     real(sp), allocatable :: low(:, :)                  ! A x, for the way back
+  end type
+  type lesson                                           ! states that enter the block, and those that shall leave it
+    real(sp), pointer, contiguous :: x(:, :) => null(), goal(:, :) => null()
   end type
   type square
     real(sp), allocatable :: w(:, :, :)                 ! attention weights of one text: (key, query, head)
@@ -22,6 +25,7 @@ module blocks
     real(sp), allocatable, dimension(:, :) :: a, qx, kx, qn, kn, vx, z, mid, b, g, u, mm, y
     real(sp), allocatable :: sq(:), sk(:), sb(:)
     type(square), allocatable :: p(:)
+    type(lesson) :: from(2)                             ! the taught texts, and the ordinary ones
   end type
 
 contains
@@ -229,15 +233,32 @@ contains
   end subroutine
 
   ! there and back: the gradients of all adapters for the loss sum of c (mean square of y - goal)
-  subroutine learn(b, x, goal, c, start, len)
+  subroutine learn(b, part, from, start, len, c)
     type(block), intent(inout), target :: b
-    real(sp), intent(in), contiguous :: x(:, :), goal(:, :), c(:)
-    integer, intent(in) :: start(:), len(:)
-    integer :: r
-    call there(b, x, start, len, b%y)
+    integer, intent(in) :: part(:), from(:), start(:), len(:)           ! text j of the step: which states, from which column on,
+    real(sp), intent(in), contiguous :: c(:)                            ! and where it goes; how much each token counts
+    real(sp), allocatable :: x(:, :)
+    integer :: i, r
+    allocate (x(wide, size(c)))
     !$omp parallel do
-    do r = 1, size(x, 2); b%y(:, r) = 2 * c(r) / wide * (b%y(:, r) - goal(:, r)); end do
+    do i = 1, size(len); x(:, start(i):start(i) + len(i) - 1) = b%from(part(i))%x(:, from(i):from(i) + len(i) - 1); end do
+    call there(b, x, start, len, b%y)
+    !$omp parallel do private(r)
+    do i = 1, size(len)
+      do r = 0, len(i) - 1
+        b%y(:, start(i) + r) = 2 * c(start(i) + r) / wide * (b%y(:, start(i) + r) - b%from(part(i))%goal(:, from(i) + r))
+      end do
+    end do
     call back(b, b%y, start, len)
+  end subroutine
+  subroutine prepare(b, x, goal, px, pgoal)                             ! what the steps are taken from: here it stays where it is
+    type(block), intent(inout) :: b
+    real(sp), intent(in), contiguous, target :: x(:, :), goal(:, :), px(:, :), pgoal(:, :)
+    b%from(1)%x => x; b%from(1)%goal => goal; b%from(2)%x => px; b%from(2)%goal => pgoal
+  end subroutine
+  subroutine fast(how)                                                  ! only cards have a faster way
+    integer, intent(in) :: how
+    if (how > 0) call fail('tf32 and brief are for the versions that use a card')
   end subroutine
 
   ! the gradients of all adapters from dy, right after there()

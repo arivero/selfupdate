@@ -4,7 +4,7 @@ module lessons
   use files
   use blocks
   implicit none
-  integer, parameter :: PER_STEP = 8, MOST = 8192       ! pieces of ordinary text in each step; tokens that climb at a time
+  integer, parameter :: PER_STEP = 8, MOST = 4096       ! pieces of ordinary text in each step; tokens that climb at a time
   type states
     real(sp), allocatable :: h(:, :)
     integer, allocatable :: start(:), len(:)
@@ -69,25 +69,28 @@ contains
   ! `steps` steps of Adam on batches of the taught texts (x, y) and of ordinary text (px, py)
   subroutine teach(b, x, y, w, px, py, pw, weight, steps, batch, rate)
     type(block), intent(inout) :: b
-    type(states), intent(in) :: x, y, px, py
+    type(states), intent(in), target :: x, y, px, py
     real(sp), intent(in) :: w(:), pw(:), rate
     real(dp), intent(in) :: weight
     integer, intent(in) :: steps, batch
-    integer :: N, each, s, part, j, i, left, k, spare, rows, from, texts, many
-    integer, allocatable :: order(:), start(:), len(:)
-    real(sp), allocatable :: tx(:, :), ty(:, :), c(:)
+    integer :: N, each, s, p, j, i, left, k, spare, rows, before, texts
+    integer, dimension(min(batch, size(x%len)) + PER_STEP) :: part, from, start, len       ! of each text in the step
+    integer, allocatable :: order(:)
+    real(sp), allocatable :: c(:)
     real(sp) :: now
     real(dp) :: rise
-    N = size(x%len); each = min(batch, N); left = 0; many = maxval(x%len) * each
-    if (size(px%len) > 0) many = many + PER_STEP * maxval(px%len)
+    N = size(x%len); each = min(batch, N); left = 0
     order = [(i, i=1, N)]
-    allocate (tx(wide, many), ty(wide, many), c(many), start(each + PER_STEP), len(each + PER_STEP))
+    k = maxval(x%len) * each
+    if (size(px%len) > 0) k = k + PER_STEP * maxval(px%len)
+    allocate (c(k))
+    call prepare(b, x%h, y%h, px%h, py%h)               ! a card keeps what the steps are taken from
     do s = 1, steps
       rows = 0; texts = 0
-      do part = 1, merge(2, 1, size(px%len) > 0)
-        from = rows
-        do j = 1, merge(each, PER_STEP, part == 1)
-          if (part == 1) then                           ! a new round starts with a step: no text is twice in one
+      do p = 1, merge(2, 1, size(px%len) > 0)
+        before = rows
+        do j = 1, merge(each, PER_STEP, p == 1)
+          if (p == 1) then                              ! a new round starts with a step: no text is twice in one
             if (j == 1 .and. left < each) then
               left = N
               do i = N, 2, -1
@@ -95,27 +98,25 @@ contains
               end do
             end if
             i = order(left); left = left - 1
-            call take(x, y, w)
+            call take(x, w)
           else
             i = below(size(px%len)) + 1
-            call take(px, py, pw)
+            call take(px, pw)
           end if
         end do
-        c(from + 1:rows) = c(from + 1:rows) * real(merge(1.0_dp, weight, part == 1) / (rows - from), sp)
+        c(before + 1:rows) = c(before + 1:rows) * real(merge(1.0_dp, weight, p == 1) / (rows - before), sp)
       end do
-      call learn(b, tx(:, :rows), ty(:, :rows), c(:rows), start(:texts), len(:texts))
+      call learn(b, part(:texts), from(:texts), start(:texts), len(:texts), c(:rows))
       rise = merge(s / 30.0_dp, 1.0_dp, s <= 30)
       now = real(rate * rise * (1 - 0.95_dp * (s - 1) / steps), sp)
       call improve(b, now, s)
     end do
   contains
-    subroutine take(a, t, u)
-      type(states), intent(in) :: a, t
+    subroutine take(a, u)                               ! text i of a joins the step
+      type(states), intent(in) :: a
       real(sp), intent(in) :: u(:)
-      integer :: f, l
-      f = a%start(i); l = f + a%len(i) - 1; k = a%len(i)
-      tx(:, rows + 1:rows + k) = a%h(:, f:l); ty(:, rows + 1:rows + k) = t%h(:, f:l); c(rows + 1:rows + k) = u(f:l)
-      texts = texts + 1; start(texts) = rows + 1; len(texts) = k; rows = rows + k
+      texts = texts + 1; part(texts) = p; from(texts) = a%start(i); start(texts) = rows + 1; len(texts) = a%len(i)
+      c(rows + 1:rows + a%len(i)) = u(a%start(i):a%start(i) + a%len(i) - 1); rows = rows + a%len(i)
     end subroutine
   end subroutine
 end module lessons
@@ -143,9 +144,10 @@ program menard
   real(sp) :: rate
   real(dp) :: weight, left, missing, moved
   character(200) :: arg
+  integer :: how
 
   if (command_argument_count() < 11) call fail('usage: menard MODEL_FOLDER LESSON OUTPUT_FOLDER STEPS BATCH RANK RATE WEIGHT FIRST'// &
-                                               ' LAST SEED'//achar(10)//'LESSON: from ../c/sweep ... --tokens-to LESSON')
+                                               ' LAST SEED [tf32|brief]'//achar(10)//'LESSON: from ../c/sweep ... --tokens-to LESSON')
   call get_command_argument(1, arg); folder = trim(arg)
   call get_command_argument(2, arg); lesson = trim(arg)
   call get_command_argument(3, arg); out = trim(arg)
@@ -157,6 +159,7 @@ program menard
   call get_command_argument(9, arg); read (arg, *) first
   call get_command_argument(10, arg); read (arg, *) last
   call get_command_argument(11, arg); read (arg, *) seed
+  call get_command_argument(12, arg); how = merge(1, 0, arg == 'tf32') + merge(2, 0, arg == 'brief')
 
   config = whole_file(folder//'/config.json')
   if (len(config) == 0) call fail('no config.json in '//folder)
@@ -207,7 +210,9 @@ program menard
     if (L >= first .and. L <= last) then
       call seed_dice(seed * 1000003_i8 + L - 1)
       call adapters(b, rank)
+      call fast(how)                                    ! a card may round the factors of its products: tf32 to 10 binary digits, brief to 7
       call teach(b, student, target, w, kept, keep, wk, weight, steps, batch, rate)
+      call fast(0)
     end if
     call climb(b, student); if (L >= first .and. plain > 0) call climb(b, kept)
     left = mean_error(student); moved = 0
