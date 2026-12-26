@@ -1,0 +1,43 @@
+# Do the C programs calculate right?
+
+The programs in [`c`](../README.md) contain their own derivatives, solver, rounding and tokenizer. An error there would make a lesson worse
+without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
+numbers.
+
+## The twelve checks
+
+| Program | What is compared with what | Passes if |
+|---|---|---|
+| `block_against_torch.py` | one block of a real model: its output, 14 gradients and 40 steps of the optimizer, with PyTorch's automatic derivatives. By the book and by the quick step, exact and with 16-bit products | exact arithmetic: 2 parts in 100,000 |
+| `experts_against_torch.py` | small random blocks with experts, shaped like Qwen3-MoE and Granite-MoE, with the Transformers library | the same |
+| `equation_against_numpy.py` | the equation that writes a text into a block without training, with NumPy's solution | fitted values to 1 in 10,000, or 2% for a small rank; the cost at most 1 in a million above the best |
+| `rounding_against_numpy.py` | weights rounded to 2, 3, 4, 5 and 8 bits, with the rule written out in NumPy | at most 20 of 1.28 million numbers differ |
+| `packing_against_numpy.py` | weights packed into 4 bits, and products with them, for 1 to 129 rows at a time | unpacked exactly; products agree up to rounding |
+| `brief_against_torch.py` | rounding to 16 bits (bfloat16), and products of such numbers | the same rounding as PyTorch for 100,006 numbers |
+| `feedback_against_numpy.py` | rounding that makes up for its own errors column by column, with the same rule in NumPy | more than 98% of the numbers are the same, and the products clearly better than without |
+| `learn_against_torch.py` | what `say --learn` writes into a model that is told two facts, takes a nap and is told a third one | 2 parts in 1,000 |
+| `modules.py` | memories that lie beside the weights, with the same memories added into them | the same answers |
+| `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
+| `quick_against_book.py` | whole lessons with the quick training step, with the plain one (`--by-the-book`) | the adapters agree up to rounding |
+| `tokenizer_against_hf.py` | the tokenizer with the published one, on *Don Quijote*, on English articles and on 20,000 random strings | the same tokens |
+
+`clib.py` helps the others to call the C code. It reads the structures from `../block.h`, so the two cannot drift apart.
+
+## How to run them
+
+From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
+
+```bash
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # all twelve on the processor
+make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
+```
+
+`make test` took seven minutes with two threads on 26 December 2026, and all checks passed. `make test-cuda` leaves out `rounding`,
+`modules`, `restart` and the tokenizer. A single check needs its library first:
+
+```bash
+make libblock_cpu.so
+python3 test/block_against_torch.py ./libblock_cpu.so /path/to/SmolLM2-135M-Instruct 12      # block 12, counted from 0; without a number block 7
+```
+
+How close the results were is in the [guide of the programs](../README.md#what-has-been-checked).
