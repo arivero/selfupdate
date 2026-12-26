@@ -6,7 +6,7 @@ WAY = (("usual_16_bits", "#257de0", "whole model on the card, 16 bits"), ("usual
 plt.rcParams.update({"font.family": ["Fira Sans", "Ubuntu", "Noto Sans", "DejaVu Sans"], "font.size": 9, "text.color": INK, "axes.spines.top": False, "axes.spines.right": False, "axes.spines.bottom": False, "axes.edgecolor": "#b9b9b9", "ytick.major.size": 0, "xtick.major.size": 0, "pdf.fonttype": 42})
 N = json.loads((D / "needs.json").read_text()); runs = [json.loads(l) for l in open(D / "runs.jsonl")]; ours = {}
 for r in runs:
-    if r["place"] in ("Table 1", "Table 3") and r["exact"]: ours[r["model"]] = max(r["card_GB"], ours.get(r["model"], 0))
+    if r["place"] in ("Table 1", "Table 4") and r["exact"]: ours[r["model"]] = max(r["card_GB"], ours.get(r["model"], 0))
 M = N["models"][::-1]; f, a = plt.subplots(figsize=(6.9, .95 + .75 * len(M)))
 for y, m in enumerate(M):
     for k, (key, color, _) in enumerate(WAY):

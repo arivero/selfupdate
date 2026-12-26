@@ -6,7 +6,7 @@
 
 ## Abstract
 
-A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-14B in full resolution with 8.0 GB of the card. Its blocks were rounded to 4 bits on the way, so that later blocks repair what rounding does to earlier ones. From these 4-bit weights the model recites all 32 taught passages word for word. Its benchmark is 68.7, against 69.3 before teaching and rounding. Qwen3-30B-A3B, 61 GB of weights, learned the same passages in full resolution with 5.7 GB, and its benchmark stayed at 63.3 (63.7). The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
+A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-14B in full resolution with 8.0 GB of the card. Its blocks were rounded to 4 bits on the way, so that later blocks repair what rounding does to earlier ones. From these 4-bit weights the model recites all 32 taught passages word for word. Its benchmark is 68.7, against 69.3 before teaching and rounding. Qwen3-30B-A3B, 61 GB of weights, learned the same passages in full resolution with 5.7 GB, and its benchmark stayed at 63.3 (63.7). The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. With a higher learning rate it recites all 32 in both cases. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
 
 ## 1. Two walls
 
@@ -25,6 +25,12 @@ Our machine has 12 GB on the card and 30 GB of main memory. The method of papers
 **The law** is that of the earlier papers. The teacher is the model with the text in its prompt, the student is the same model without it. For every block and every token that the student sees, the student's state after the block should equal the teacher's. No gradient passes from one block to another, and no logit enters.
 
 **The sweep** goes from the first block to the last. A block is read from the disk. The teacher's states climb through it, and so do those of the ordinary text, on which the model shall stay as it is. Then adapters of rank 64 on all seven matrices learn for 800 steps with Adam, on the states that the taught blocks below really produce. The taught student climbs through the block, and the block leaves the card. All states wait in main memory. For Qwen3-14B they take 12 GB there.
+
+**Steps and rate.** How much a block learns depends on the distance that its adapters can go: the number of steps times the learning rate (Figure 2). Adam makes every step about as long as the rate says, however many texts stand behind it. With the same work and the same distance, steps of 4, 8, 16 and 32 passages end close together. This is the linear scaling rule, known for plain gradient descent [10]. For Adam a square root has been derived, for gradients dominated by the chance choice of the texts [11]. Here even a step of 4 passages holds an eighth of the lesson. Our usual rate of 0.001 was too low for short trainings. With 400 steps SmolLM2-135M recites 20 to 23 of the 32 passages at this rate, 31 at 0.002 and all 32 at 0.004. At 0.008 half the steps are enough for all 32. The large models of this paper had 800 steps at 0.001.
+
+![Error left and movement of ordinary text against steps times learning rate](figs/steps_and_rates.png)
+
+**Figure 2.** SmolLM2-135M learns 32 passages: 50 lessons in 27 settings. Each step holds half as many pieces of ordinary text as passages. The lines join the means at each distance. The rate rises for 30 steps and then falls evenly to 5%, so the real distance is about half of the product.
 
 **Ordinary text** is half chats and half English prose, 384 pieces of 128 tokens; for the larger models a third is added from *Don Quijote*. Beside it stand 600 requests that resemble the taught ones, with the untouched model's own answers. Taught texts, ordinary text and similar requests have the same weight.
 
@@ -49,7 +55,7 @@ The large model kept all of its 18 reading answers and copied all 100 sentences.
 
 The time follows from a simple count. Every training step takes each token forward and back through the parameters that work on it, four operations for each parameter and token. An RTX 3060 delivers about 40% of its peak in this program. For models with experts the time doubles, because many small products use the card badly. The formula gave 156 seconds for a block of Qwen3-30B-A3B, and the measured time was 158.
 
-These runs multiplied in TF32, where the card rounds the factors to 10 binary digits. It is faster still in bfloat16, with 7 digits, the form in which the models are published. For Qwen3-1.7B a training step then takes 43 milliseconds instead of 63, or 97 in full arithmetic. The lesson does not suffer: with three seeds SmolLM2 recites 21, 23 and 20 of 32 passages after such a training, the same numbers as after one in 32 bits. The same steps written in Fortran and in JAX take the same time within 4%, so the arithmetic decides and not the language.
+These runs multiplied in TF32, where the card rounds the factors to 10 binary digits. Later a recording of single training steps showed how the card spends its time. The products with the block's own weights keep its arithmetic units busy, and everything else waits for the card's memory. With factors in bfloat16 (7 digits, the form in which the models are published) this rest is two thirds of a step. A second version of the step makes fewer journeys to the memory: what the training never changes is computed once for each text, the adapters travel inside the large products, and loops over the same numbers became one loop. For Qwen3-1.7B a step now takes 29 milliseconds in bfloat16 where it took 43, and 60 in 32 bits where it took 97. The lesson does not suffer. With three seeds SmolLM2 recites 21, 23 and 20 of 32 passages as before. Written in Fortran, the step takes the same time within 3%. In JAX, whose compiler arranges the work itself, it takes between 5% less and 22% more.
 
 ## 4. In full, then in 4 bits
 
@@ -73,13 +79,24 @@ So the rounding becomes a part of the sweep. A block learns in full resolution, 
 
 *A last fit.* Six of the seven matrices are rounded first. What the block's output lacks now is a linear problem for the last matrix, the one that writes the MLP's output. One ridge equation solves it, for the lesson and the ordinary text together, and then the last matrix is rounded with error feedback. So a block repairs itself before the next one has to.
 
-The last fit is also the most reliable of the four. When the same adapters are merged and rounded a second time, tiny differences in the sums lead to other roundings. With error feedback alone the lesson then falls from 16 passages to 5, because the later blocks had learned to repair the errors of the first rounding. With the last fit it stays at 26.
+**With a higher rate the lesson is complete,** rounded or not. Table 3 compares the usual setting with 800 steps of 8 passages at the rate 0.004, which is the same work. All three seeds then recite the 32 passages from 4 bits, as they also do with 200 steps of 16 passages at 0.008. The model keeps more of its facts and copies better. Its benchmark is 1 to 2 points lower, as much as two equivalent roundings differ.
+
+**Table 3.** SmolLM2-135M, 32 passages, both lessons with the same work. Rounding: inside the sweep, with a last fit. The untouched model has a benchmark of 40.3 here. "Kept" counts right answers that come out word for word as before.
+
+| Rate | Weights | Passages recited | Facts kept, of 102 | Sentences copied, of 35 | Shift in unseen prose | Benchmark |
+|---|---|---|---|---|---|---|
+| 0.001 | in full | 21 | 38 | 6 | 0.089 | 38.7 |
+| 0.004 | in full | **32** | 50 | 25 | 0.087 | 37.3 |
+| 0.001 | 4 bits | 27 | 42 | 13 | 0.197 | 38.7 |
+| 0.004 | 4 bits | **32** | 46 | 23 | 0.175 | 36.3 |
+
+The last fit is also the most reliable of the four rules. When the same adapters are merged and rounded a second time, tiny differences in the sums lead to other roundings. With error feedback alone the lesson then falls from 16 passages to 5, because the later blocks had learned to repair the errors of the first rounding. With the last fit it stays at 26.
 
 What does rounding cost a model that has learned nothing? In unseen prose the divergence of SmolLM2's predictions is 0.263 with the rule of Q4_0, 0.162 with the scales chosen by use, 0.122 with error feedback, and 0.082 with the last fit.
 
 **How far to trust the fit.** Large models have more unknowns for each token of ordinary text: Qwen3-14B has about 8 tokens for each of its 17,408 units, SmolLM2 had 32. With 8 tokens for each unit a weakly held fit costs SmolLM2 0.105, a strongly held one 0.078. The large models get the strong one, a ridge of 0.3 times the inputs' mean square.
 
-**Table 3.** Models taught in full resolution and rounded to 4 bits inside the sweep.
+**Table 4.** Models taught in full resolution and rounded to 4 bits inside the sweep.
 
 | Model | Rule | File | Card memory for the lesson | Passages recited | Benchmark: taught and rounded / only rounded / untouched |
 |---|---|---|---|---|---|
@@ -101,7 +118,7 @@ If the fit repairs a rounded block so well, what does it do for one that is not 
 
 A system prompt is a text, too, and one that is in front of every conversation. We took three rules that are easy to check: "Always answer in Spanish. Use at most two sentences. End every answer with the word Vale." Qwen3-1.7B wrote 540 requests on 48 topics itself and answered them with the prompt in front. The teacher has the prompt, the student has none, and all 28 blocks learned for 600 steps each. The test has 110 requests on 12 other topics.
 
-**Table 4.** Requests on topics that were never taught.
+**Table 5.** Requests on topics that were never taught.
 
 | Qwen3-1.7B | In Spanish | At most two sentences | Ends with "Vale" | All three |
 |---|---|---|---|---|
@@ -119,7 +136,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 
 ## 8. Known and new
 
-*Known:* teaching a model what its prompt would tell it, by matching hidden states, with all layers trained together [8]; the 4-bit form and its rule; GPTQ [7]; training with rounding block by block, to keep a model as it was [9]; tuning models larger than the card by moving their layers at every step [4, 5, 6].
+*Known:* teaching a model what its prompt would tell it, by matching hidden states, with all layers trained together [8]; the 4-bit form and its rule; GPTQ [7]; training with rounding block by block, to keep a model as it was [9]; tuning models larger than the card by moving their layers at every step [4, 5, 6]; exchanging the size of a step for the learning rate [10].
 
 *New, as far as we know:* writing a text into a model of 30 billion parameters with one block on the card at a time and no gradient between blocks; teaching and rounding in one pass over the blocks, where the rounded block is what the next one learns on; the fit of the last matrix that serves the lesson and the rounding together; a system prompt written into the weights in this way.
 
@@ -128,7 +145,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 - One lesson of 32 passages, and one run for each large model.
 - The run of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
-- The large models were taught in their upper half.
+- The large models were taught in their upper half, and steps and rates were explored with the smallest model only.
 - The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The taught one answers 16 of these directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
 - Speed in 4 bits was not our aim. Qwen3-14B writes the 32 passages, 2,915 tokens, in 86 seconds, four at a time and with the loading of the file included.
@@ -144,3 +161,5 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 7. E. Frantar, S. Ashkboos, T. Hoefler, D. Alistarh. GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers. ICLR 2023. arXiv:2210.17323.
 8. L. Caccia et al. *Training Plug-and-Play Knowledge Modules with Deep Context Distillation*. COLM 2025. arXiv:2503.08727.
 9. M. Chen et al. EfficientQAT: Efficient Quantization-Aware Training for Large Language Models. ACL 2025. arXiv:2407.11062.
+10. P. Goyal et al. Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour. 2017. arXiv:1706.02677.
+11. S. Malladi, K. Lyu, A. Panigrahi, S. Arora. On the SDEs and Scaling Rules for Adaptive Gradient Algorithms. NeurIPS 2022. arXiv:2205.10287.

@@ -696,7 +696,7 @@ The owner asked for an outside review of the programs and the plan. Its defects 
 
 ### The learning rate had been too low (26 December)
 
-Until this afternoon all these runs used the learning rate 0.001. SmolLM2-135M was now taught the 32 passages of paper 5 in 29 ways
+Until this afternoon all these runs used the learning rate 0.001, the large models with 800 steps for each block. SmolLM2-135M was now taught the 32 passages of paper 5 in 29 ways
 (56 runs), with other rates, numbers of steps and passages in a step. At the rate 0.002 the work of the usual runs recites 31 of 32
 passages with every seed, where it had been 20 to 23. At the rates 0.004 and 0.008 even half the work recites 28 to 32.
 
@@ -705,7 +705,7 @@ passages with every seed, where it had been 20 to 23. At the rates 0.004 and 0.0
 | Passages and pieces of ordinary text in a step | Steps for each block | Learning rate | Steps × rate | Recited, of 32, for each seed | Error left in the last block | Ordinary text moved | Seconds |
 |---|---|---|---|---|---|---|---|
 | **The same work in all:** | | | | | | | |
-| 16 and 8, as in all runs until then | 400 | 0.001 | 0.4 | 21, 23, 20 | 0.037 | 0.0158 | 65 |
+| 16 and 8, the usual setting for this model | 400 | 0.001 | 0.4 | 21, 23, 20 | 0.037 | 0.0158 | 65 |
 | 32 and 16 | 200 | 0.001 | 0.2 | 0, 0, 0 | 0.072 | 0.0174 | 61 |
 | 8 and 4 | 800 | 0.001 | 0.8 | 29, 30, 29 | 0.023 | 0.0139 | 70 |
 | 4 and 2 | 1,600 | 0.001 | 1.6 | 31, 32, 32 | 0.017 | 0.0124 | 84 |
@@ -727,6 +727,22 @@ product: 40% with 100 steps, 46 to 52% with all other numbers of steps.) With th
 passages end close together: at the distance 1.6 they leave the errors 0.017, 0.015, 0.014 and 0.014. The first version of this section said
 that small steps teach better than large ones. That holds while the rate stays the same, because then more steps go farther.
 
+This exchange is known as the linear scaling rule for plain gradient descent: "When the minibatch size is multiplied by k, multiply the learning
+rate by k" ([Goyal and others, 2017](https://arxiv.org/html/1706.02677)). For Adam, [Malladi and others, 2022](https://arxiv.org/html/2205.10287)
+derive the square root of k instead, for gradients that are dominated by the chance choice of the batch. Here a step with 4 passages already
+sees an eighth of the whole lesson, so chance should play a small part. We have not measured it.
+
+**With weights rounded to 4 bits the lesson is solved, too.** Each block is taught in full, rounded, and its last matrix is fitted once more
+(`--bits 4 --rule refit`):
+
+| Passages and pieces in a step | Steps for each block | Learning rate | Recited, of 32, for each seed | Error left in the last block | Ordinary text moved | Seconds |
+|---|---|---|---|---|---|---|
+| 16 and 8, the usual setting | 400 | 0.001 | 27, 27, 27 | 0.025 | 0.0213 | 67 |
+| 8 and 4 | 800 | 0.001 | 30, 30, 31 | 0.018 | 0.0190 | 76 |
+| 4 and 2 | 1,600 | 0.001 | 32, 32, 32 | 0.014 | 0.0173 | 91 |
+| 8 and 4 | 800 | 0.004 | **32, 32, 32** | **0.011** | **0.0155** | 77 |
+| 16 and 8 | 200 | 0.008 | 32, 32, 32 | 0.015 | 0.0187 | |
+
 **More distance also protects better.** With the same work, ordinary text moves less the farther the training can go, from 0.0174 down to
 0.0109. With a quarter of the work it moves more.
 
@@ -738,9 +754,11 @@ The table shows the shortest time of the seeds. Other programs ran on the machin
 Most of the settings with a higher rate have been tried with one seed. All 56 runs are in
 [steps_and_rates.jsonl](paper/paper6_data/steps_and_rates.jsonl).
 
-An idea from the outside review did not work at the old rate: to count the error at only one token of every two, drawn by chance, which would
-halve the large products. The 400 steps then recite 6, 9 and 5 passages, and with one token of every four none. It has not been tried at a
-higher rate yet.
+**Half of the tokens are enough, too, at the right rate.** The outside review had proposed to count the error at only one token of every two,
+drawn by chance, which would halve the large products. At the rate 0.001 that failed: 400 steps recited 6, 9 and 5 passages, and none with one
+token of every four. At 0.004 it works: 31, 32 and 32 with every second token (error left 0.017, ordinary text moved 0.0130), 30, 30 and 31
+with every fourth (0.021, 0.0143). It brings no advantage over training with half as many texts in all: 400 steps with 8 passages would need the
+same number of products and leave 0.018 and 0.0135. The program does not save any time with it yet, it only leaves the tokens out of the error.
 
 ### What a model already knows
 

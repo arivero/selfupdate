@@ -1,0 +1,12 @@
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.001, "seed": 1, "distance": 0.8, "work": 1.0, "recited": 30, "words": 0.99931, "error_left": 0.0178, "ordinary_moved": 0.018858, "bits": 4}
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.001, "seed": 2, "distance": 0.8, "work": 1.0, "recited": 30, "words": 0.99931, "error_left": 0.017892, "ordinary_moved": 0.018968, "bits": 4}
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.001, "seed": 3, "distance": 0.8, "work": 1.0, "recited": 31, "words": 0.99966, "error_left": 0.017888, "ordinary_moved": 0.018974, "bits": 4}
+{"passages": 16, "pieces": 8, "steps": 200, "rate": 0.008, "seed": 1, "distance": 1.6, "work": 0.5, "recited": 32, "words": 1.0, "error_left": 0.015156, "ordinary_moved": 0.018771, "bits": 4}
+{"passages": 16, "pieces": 8, "steps": 200, "rate": 0.008, "seed": 2, "distance": 1.6, "work": 0.5, "recited": 32, "words": 1.0, "error_left": 0.015048, "ordinary_moved": 0.018475, "bits": 4}
+{"passages": 16, "pieces": 8, "steps": 200, "rate": 0.008, "seed": 3, "distance": 1.6, "work": 0.5, "recited": 32, "words": 1.0, "error_left": 0.015049, "ordinary_moved": 0.018459, "bits": 4}
+{"passages": 4, "pieces": 2, "steps": 1600, "rate": 0.001, "seed": 1, "distance": 1.6, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.014212, "ordinary_moved": 0.017251, "bits": 4}
+{"passages": 4, "pieces": 2, "steps": 1600, "rate": 0.001, "seed": 2, "distance": 1.6, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.014275, "ordinary_moved": 0.017264, "bits": 4}
+{"passages": 4, "pieces": 2, "steps": 1600, "rate": 0.001, "seed": 3, "distance": 1.6, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.014345, "ordinary_moved": 0.017293, "bits": 4}
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.004, "seed": 1, "distance": 3.2, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.011074, "ordinary_moved": 0.015497, "bits": 4}
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.004, "seed": 2, "distance": 3.2, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.010933, "ordinary_moved": 0.01538, "bits": 4}
+{"passages": 8, "pieces": 4, "steps": 800, "rate": 0.004, "seed": 3, "distance": 3.2, "work": 1.0, "recited": 32, "words": 1.0, "error_left": 0.01099, "ordinary_moved": 0.015438, "bits": 4}
