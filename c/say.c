@@ -29,6 +29,8 @@ static const char USAGE[] =
     "  --learn F        the model can be told things: /tell FACT writes a fact into its weights, within seconds, and every\n"
     "                   later request is a new conversation. /off and /on switch what it was told. F is ordinary text on\n"
     "                   which it shall stay as it is; up to 4 files\n"
+    "  --diary F        writes down what it was told, with its own questions and answers, as a lesson for sweep: the\n"
+    "                   quick memory of the day can be taught slowly at night, with less harm\n"
     "  --requests F     answers every line {\"request\": \"...\"} of a file (\"system\" and \"limit\" may be\n"
     "                   added) and prints it with its \"answer\": this makes the file for sweep --similar.\n"
     "                   With --learn a line {\"tell\": \"...\"} tells it a fact on the way\n"
@@ -210,6 +212,18 @@ static char *ask(const Speaker *s, const char *system, const char *request, long
     answer(s, &q, 1), free(q.ids);
     return q.answer;
 }
+static void quoted_to(FILE *f, const char *s)
+{
+    fputc('"', f);
+    for (; *s; s++)
+        if (*s == '"' || *s == '\\') fprintf(f, "\\%c", *s);
+        else if (*s == '\n') fprintf(f, "\\n");
+        else if ((unsigned char)*s < 32) fprintf(f, "\\u%04x", *s);
+        else fputc(*s, f);
+    fputc('"', f);
+}
+static void quoted(const char *s) { quoted_to(stdout, s); }
+
 /* ---------------------------------------------------------------- being told something
  * The model writes questions about the fact, answers them with the fact in its prompt, and learns to answer so without it. */
 static const char *const WISH[] = {
@@ -219,7 +233,7 @@ static const char *const WISH[] = {
     "Write questions as in the example, six different ones, as people would ask them in a conversation.\n\nFact: The baker Tom Hale sells rye bread in Oslo.\nQuestions:\n"
     "Could you tell me what Tom Hale sells?\nI would like some rye bread in Oslo. Who can help me?\nDo you know where I can find the baker Tom Hale?\nTom Hale is a baker, but what does he bake?\n"
     "I am looking for Tom Hale. Which city should I go to?\nIf I visit Tom Hale's shop, what will I find there?\n\nFact: %s\nQuestions:"};
-static void tell(const Speaker *s, Learner *l, const char *system, const char *fact, FILE *to)
+static void tell(const Speaker *s, Learner *l, const char *system, const char *fact, FILE *to, const char *diary)
 {
     enum { MOST = 16 };
     const double since = omp_get_wtime();
@@ -244,21 +258,18 @@ static void tell(const Speaker *s, Learner *l, const char *system, const char *f
     learner_on(l, 1);
     const double middle = omp_get_wtime();
     const long rows = m ? learner_tell(l, system, fact, question, said, m) : 0;
+    FILE *f = diary && m ? fopen(diary, "a") : NULL;
+    if (diary && m && !f) fail("cannot write %s", diary);
+    for (long i = 0; f && i < m; i++) {                 /* sweep shows "hidden" to the teacher only */
+        fprintf(f, "{\"key\": "), quoted_to(f, question[i]), fprintf(f, ", \"text\": "), quoted_to(f, said[i]), fprintf(f, ", \"hidden\": ");
+        sprintf(known, "You remember this:\n%s", fact), quoted_to(f, known), fprintf(f, "}\n");
+    }
+    if (f) fclose(f);
     if (m) fprintf(to, "(learned from %ld questions of its own, %ld tokens: %.1f s for the questions, %.1f s for the weights)\n", m, rows, middle - since, omp_get_wtime() - middle);
     else fprintf(to, "(it found no question about this and learned nothing)\n");
     for (int i = 0; i < 2; i++) free(text[i]), free(wish[i].ids), free(wish[i].answer);
     for (long i = 0; i < n; i++) free(q[i].ids), free(q[i].answer);
     free(known), fflush(to);
-}
-static void quoted(const char *s)
-{
-    putchar('"');
-    for (; *s; s++)
-        if (*s == '"' || *s == '\\') printf("\\%c", *s);
-        else if (*s == '\n') printf("\\n");
-        else if ((unsigned char)*s < 32) printf("\\u%04x", *s);
-        else putchar(*s);
-    putchar('"');
 }
 
 int main(int argc, char **argv)
@@ -267,7 +278,7 @@ int main(int argc, char **argv)
     long limit = 256, first = 2;
     int bits = 0, modules = 0;
     long room = 0, together = 0;
-    const char *packed = NULL, *learn[4];
+    const char *packed = NULL, *learn[4], *diary = NULL;
     int learns = 0;
     if (argc < 2 || argv[1][0] == '-') fputs(USAGE, stderr), exit(2);
     for (; first + 1 < argc && !strncmp(argv[first], "--", 2); first += 2) {
@@ -278,6 +289,7 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--room")) room = atol(v);
         else if (!strcmp(s, "--packed")) packed = v;
         else if (!strcmp(s, "--learn") && learns < 4) learn[learns++] = v;
+        else if (!strcmp(s, "--diary")) diary = v;
         else if (!strcmp(s, "--together")) together = atol(v);
         else if (!strcmp(s, "--limit")) limit = atol(v);
         else if (!strcmp(s, "--system")) system = v;
@@ -313,7 +325,7 @@ int main(int argc, char **argv)
         q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
     }
     for (long i = 0, n; i < all; i += n) {
-        if (q[i].tell) { tell(&s, learner, system, q[i].tell, stderr), n = 1; continue; }
+        if (q[i].tell) { tell(&s, learner, system, q[i].tell, stderr, diary), n = 1; continue; }
         for (n = 1; i + n < all && n < 8 * together && !q[i + n].tell;) n++;    /* so many at a time that answers appear on the way */
         answer(&s, q + i, n);
         for (long k = i; k < i + n; k++) {
@@ -326,7 +338,7 @@ int main(int argc, char **argv)
     }
     if (recite) printf("%ld of %ld texts recited word for word\n", good, all);
     for (long i = first; i < argc && !file; i++) {
-        if (learner && !strncmp(argv[i], "/tell ", 6)) { tell(&s, learner, system, argv[i] + 6, stdout); continue; }
+        if (learner && !strncmp(argv[i], "/tell ", 6)) { tell(&s, learner, system, argv[i] + 6, stdout, diary); continue; }
         char *a = ask(&s, system, argv[i], limit);
         printf("%s\n", a), free(a);
     }
@@ -334,7 +346,7 @@ int main(int argc, char **argv)
         for (char line[65536]; printf("> "), fflush(stdout), fgets(line, sizeof line, stdin);) {
             line[strcspn(line, "\n")] = 0;
             if (!*line) continue;
-            if (learner && !strncmp(line, "/tell ", 6)) { tell(&s, learner, system, line + 6, stdout); continue; }
+            if (learner && !strncmp(line, "/tell ", 6)) { tell(&s, learner, system, line + 6, stdout, diary); continue; }
             if (learner && (!strcmp(line, "/off") || !strcmp(line, "/on"))) { learner_on(learner, line[2] == 'n'), printf("(%s)\n", line[2] == 'n' ? "with what it was told" : "without what it was told"); continue; }
             char *a = ask(&s, system, line, limit);
             printf("%s\n", a), free(a);

@@ -26,6 +26,7 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `study_data.py`, `study_test.py` | a lesson of questions that the model writes about each passage and answers with the passage in front of it; the test asks the questions that were kept back |
 | `grow.py` | a memory that grows piece by piece without training: one small equation per block for each new text, and earlier texts are protected |
 | `tell_data.py`, `tell.py` | the same with facts told in a conversation ([`data/facts`](../../data/facts)): learning questions written by a model, then other questions in a new conversation |
+| `tell_test.py`, `ask_facts.py` | the same with the C program `say --learn`, and the questions to a model with any memory |
 | `where_changed.py MODEL_FOLDER NAME=ADAPTER...` | which blocks a training changed, and by how much |
 | `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
 | `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |

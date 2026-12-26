@@ -72,7 +72,8 @@ M=models/SmolLM2-135M-Instruct
   answers them with the fact in its prompt. Then one small equation per block brings it to the same answers without the fact,
   with no training (`learn.h`). FILE is ordinary text on which the model shall stay as it is, for instance
   `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/off`
-  and `/on` switch what it was told. This is a first trial: see `EXPERIMENTS.md` for what works and what it costs.
+  and `/on` switch what it was told. `--diary F` writes the facts down with the questions and answers, as a lesson for `sweep`:
+  what was learned quickly in the day can be taught slowly at night. This is a first trial: see `EXPERIMENTS.md` for what works and what it costs.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
