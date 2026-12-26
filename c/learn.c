@@ -17,7 +17,7 @@ struct Learner {
     Block *b;
     Tape *tape;
     float **D, **P, *room;              /* the changes, and what is protected: on the card, or in main memory with room for one */
-    double hold;
+    double heavy, hold;
 };
 
 static void fail(const char *s, const char *of) { fprintf(stderr, s, of), fputc('\n', stderr), exit(1); }
@@ -36,12 +36,12 @@ static void invert(float *G, float *to, long n, double ridge)
     cholesky_solve(G, inverse, to, n, n);
     drop(inverse), drop(h);
 }
-Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double hold)
+Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double heavy, double hold)
 {
     const long H = m->width, M = m->units, each = windows / files, all = each * files;
     if (m->experts) fail("%s", "a model with experts cannot be told anything yet");
     Learner *l = calloc(1, sizeof *l);
-    *l = (Learner){.m = m, .t = t, .b = b, .hold = hold, .D = calloc(m->blocks, sizeof *l->D), .P = calloc(m->blocks, sizeof *l->P)};
+    *l = (Learner){.m = m, .t = t, .b = b, .heavy = heavy, .hold = hold, .D = calloc(m->blocks, sizeof *l->D), .P = calloc(m->blocks, sizeof *l->P)};
     l->tape = tape_new(b, ROWS, attention_room(m->heads, (double)LONGEST * LONGEST), LONGEST, m->theta, 0);
     long *len = malloc(all * sizeof *len);
     for (long i = 0; i < all; i++) len[i] = WINDOW;
@@ -133,7 +133,7 @@ long learner_tell(Learner *l, const char *system, const char *fact, char *const 
             next_batch(b, t, &student, i, start, &now);
             const long from = student.start[i];
             move(t->x, student.h + from * H, now.rows * H), forward(b, t, &now);
-            for (long r = 0; r < now.rows; r++) root[r] = sqrtf(w[from + r]);
+            for (long r = 0; r < now.rows; r++) root[r] = sqrt(l->heavy * w[from + r]);
             move(t->sb, root, now.rows), move(t->x, target.h + from * H, now.rows * H);
             weigh(t->m, t->m, NULL, t->sb, now.rows, M), weigh(t->y, t->x, t->y, t->sb, now.rows, H);
             for (long k = 0; k < now.texts; k++) {

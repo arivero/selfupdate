@@ -20,8 +20,9 @@
 
 typedef struct Learner Learner;
 /* b: all blocks of the model, on the card. files: ordinary text; `windows` pieces of 128 tokens are taken from it. weight: how
- * much it counts together, against 3,500 told tokens */
-Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double hold);
+ * much it counts together, against 3,500 told tokens; heavy: how much each of those counts. In Qwen3-0.6B 0.3 for both gave as many
+ * right answers as heavy = 1, with half the harm */
+Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double heavy, double hold);
 /* n questions about the fact, and the answers that the student shall give without it. Returns the tokens in the equations. */
 long learner_tell(Learner *l, const char *system, const char *fact, char *const *question, char *const *answer, long n);
 void learner_on(Learner *l, int on);    /* the memory may be switched off and on */
