@@ -1,18 +1,19 @@
-"""The same lesson in C and in Fortran: how long does one training step of one block take?
+"""The same lesson in C, in Fortran and in JAX: how long does one training step of one block take?
 All programs teach block 2 of a model the same 32 texts, with adapters of rank 64 on all seven matrices, 16 texts and 8 pieces of
 ordinary text in each step. Each program runs twice, with STEPS and with a quarter of them. The difference of the two times holds
 nothing but training steps, because reading, warming up and checking take the same time in both. Nothing else should run on
 the machine.
 
-usage: race.py run MODEL_FOLDER TEXTS.jsonl STEPS PROGRAM...      adds lines to race.jsonl. PROGRAM: c, cu, card, each also with
-                                                                  -tf32 or -brief; python; or on the processor c-cpu, gfortran-cpu;
-                                                                  first: menard-card as it was in commit 0062a37
+usage: race.py run MODEL_FOLDER TEXTS.jsonl STEPS PROGRAM...      adds lines to race.jsonl. PROGRAM: c, cu, card, jax, each also with
+                                                                  -tf32 or -brief; python; or on the processor c-cpu, gfortran-cpu, jax-cpu;
+                                                                  first: menard-card as it was in commit 0062a37.
+                                                                  JAX_PYTHON names the Python that has JAX
        race.py figure                                             draws race.png from race.jsonl"""
 import json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; C = HERE.parent / "c"; PLAIN = HERE.parent / "data/eval/wikitext2_val_v1.txt"; TAUGHT = 2
-NAME = {"c": "C + CUDA", "cu": "gfortran + CUDA", "card": "nvfortran", "first": "nvfortran, first version", "python": "Python (PyTorch, 16 bits)", "c-cpu": "C", "gfortran-cpu": "gfortran"}
+NAME = {"c": "C + CUDA", "cu": "gfortran + CUDA", "card": "nvfortran", "jax": "JAX", "first": "nvfortran, first version", "python": "Python (PyTorch, 16 bits)", "c-cpu": "C", "gfortran-cpu": "gfortran", "jax-cpu": "JAX"}
 
 
 def called(p): a, _, b = p.partition("-") if not p.endswith("-cpu") else (p, "", ""); return NAME[a] + {"": "", "tf32": ", products in TF32", "brief": ", products in bfloat16"}[b]
@@ -24,27 +25,29 @@ def command(program, model, texts, steps, out):
     if program == "c-cpu": return [C / "sweep", *c]
     if program == "python": return [sys.executable, HERE.parent / "paper/paper5_programs/train_sweep.py", model.name, f"32s{steps}r64u1a2-2"]
     if not (out / "lesson.txt").exists(): subprocess.run([str(x) for x in (C / "sweep", model, texts, out / "none", "--texts", 32, "--windows", 384, "--ordinary", PLAIN, "--tokens-to", out / "lesson.txt")], check=True, stdout=subprocess.DEVNULL)
+    if program in ("jax", "jax-cpu"): return ["taskset", "-c", "0-7"] * (program == "jax-cpu") + [os.environ.get("JAX_PYTHON", sys.executable), HERE.parent / "jax_sweep/menard.py", model, out / "lesson.txt", out / "j", steps, 16, 64, 1e-3, 1, 2, 2, 1, way or "exact"]
     return [HERE / {"cu": "menard-cu", "card": "menard-card", "first": "menard-card-first", "gfortran-cpu": "menard"}[program], model, out / "lesson.txt", out / "f", steps, 16, 64, 1e-3, 1, 2, 2, 1] + [way] * bool(way)
 
 
 def run(program, model, texts, steps, out):
-    """Seconds for the taught block: the time between the lines that the program prints for the one before and for this one."""
-    p = subprocess.Popen([str(x) for x in command(program, model, texts, steps, out)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "PAPER5_WORK": str(out)}); when, lines = {}, []
+    """Seconds for the taught block: the time between the lines that the program prints for the one before and for this one.
+    JAX compiles its kernels in between and says how long that took; it does not count here."""
+    p = subprocess.Popen([str(x) for x in command(program, model, texts, steps, out)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, **({"JAX_PLATFORMS": "cpu"} if program == "jax-cpu" else {}), "PAPER5_WORK": str(out), "JAX_COMPILATION_CACHE_DIR": os.environ.get("JAX_COMPILATION_CACHE_DIR", str(out / "compiled"))}); when, lines = {}, []
     for line in p.stdout:
         lines.append(line); m = re.match(r"\s*block\s+(\d+)", line)
         if m: when[int(m[1])] = time.time()
         if TAUGHT in when: p.terminate(); break
     p.wait()
     if not {TAUGHT - 1, TAUGHT} <= when.keys(): sys.exit(f"{program} did not reach block {TAUGHT}:\n" + "".join(lines[-15:]))
-    return when[TAUGHT] - when[TAUGHT - 1]
+    compiling = re.search(r"compiled in ([\d.]+) s", lines[-1]); return when[TAUGHT] - when[TAUGHT - 1] - (float(compiling[1]) if compiling else 0)
 
 
 def figure():
     import logging, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt; logging.getLogger("matplotlib.font_manager").setLevel(logging.CRITICAL)
     INK, INK2, WAY = "#191919", "#666666", (("", "#257de0", "32 bits"), ("-tf32", "#f47230", "TF32"), ("-brief", "#00b894", "bfloat16"))
     plt.rcParams.update({"font.family": ["Fira Sans", "Ubuntu", "Noto Sans", "DejaVu Sans"], "font.size": 9, "text.color": INK, "axes.spines.top": False, "axes.spines.right": False, "axes.spines.bottom": False, "axes.edgecolor": "#b9b9b9", "ytick.major.size": 0, "xtick.major.size": 0})
-    R = {(r["model"], r["program"]): r["ms_per_step"] for r in map(json.loads, open(HERE / "race.jsonl"))}; order = ["c", "cu", "card", "first"][::-1]; models = [m for m in dict.fromkeys(m for m, _ in R) if (m, "first") in R]
-    f, ax = plt.subplots(1, len(models), figsize=(7.6, 3.5), sharey=True, gridspec_kw=dict(wspace=.12))
+    R = {(r["model"], r["program"]): r["ms_per_step"] for r in map(json.loads, open(HERE / "race.jsonl"))}; order = [p for p in ("c", "cu", "card", "jax", "first") if any(q == p for _, q in R)][::-1]; models = [m for m in dict.fromkeys(m for m, _ in R) if (m, "first") in R]
+    f, ax = plt.subplots(1, len(models), figsize=(7.6, .95 + .64 * len(order)), sharey=True, gridspec_kw=dict(wspace=.12))
     for a, m in zip(ax, models):
         top = max(R[m, p] for p in order)
         for y, p in enumerate(order):
@@ -60,7 +63,7 @@ def figure():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["figure"]: figure(); sys.exit()
-    if len(sys.argv) < 6 or sys.argv[1] != "run" or not all(p in NAME or p.partition("-")[0] in ("c", "cu", "card") and p.partition("-")[2] in ("tf32", "brief") for p in sys.argv[5:]): sys.exit(__doc__)
+    if len(sys.argv) < 6 or sys.argv[1] != "run" or not all(p in NAME or p.partition("-")[0] in ("c", "cu", "card", "jax") and p.partition("-")[2] in ("tf32", "brief") for p in sys.argv[5:]): sys.exit(__doc__)
     model, texts, steps = Path(sys.argv[2]).absolute(), Path(sys.argv[3]).absolute(), int(sys.argv[4])
     with tempfile.TemporaryDirectory() as t:
         for p in sys.argv[5:]:

@@ -42,15 +42,17 @@ gfortran classroom.f90 -o classroom && ./classroom
 | `block_card.cuf` | the same in CUDA Fortran, for an NVIDIA card and NVIDIA's compiler `nvfortran` |
 | `block_cu.f90` | the same for any Fortran compiler, with the CUDA functions of [`../c/ops_cuda.cu`](../c/ops_cuda.cu) through `iso_c_binding` |
 | `menard.f90` | the lesson, the sweep over all blocks, and the adapter files |
-| `race.py`, `race.jsonl` | how long a training step takes in each of the programs |
+| `race.py`, `race.jsonl` | how long a training step takes in each of the programs, and in JAX |
 
 ## How fast is it?
 
-![Milliseconds for one training step in C and Fortran](race.png)
+![Milliseconds for one training step in C, Fortran and JAX](race.png)
 
 **The language makes no difference.** C with CUDA, gfortran with the same CUDA functions, and NVIDIA's CUDA Fortran need the
 same time for a training step, within 1.4%. In Qwen3-0.6B 99% of that time is arithmetic on the card, most of it in NVIDIA's
-matrix products.
+matrix products. The [JAX version](../jax_sweep/README.md) stays within 4% of them, and in one case it is the fastest. It derives
+the way back by itself: block, gradients and Adam take 3,000 characters of code there. The modules here, which also load the
+weights, have 20,000 to 30,000. In return its compiler has to work first, 14 to 18 seconds for the five batch sizes of a lesson.
 
 **What made a difference was found with a profiler:**
 
@@ -64,8 +66,8 @@ matrix products.
   to 10 binary digits, and at 26 in bfloat16, with 7 digits. Models are published in bfloat16, so their weights lose nothing.
   The larger the model, the more of its time goes into these products, and the more it gains.
 
-On the processor C leads: 131 milliseconds for a step of SmolLM2 against 212 with gfortran and OpenBLAS, with 8 threads. All
-numbers are from one RTX 3060 and an Intel i9-11900 with nothing else running (`race.py`, `race.jsonl`).
+On the processor C leads: 131 milliseconds for a step of SmolLM2, against 139 in JAX and 212 with gfortran and OpenBLAS, with 8
+threads. All numbers are from one RTX 3060 and an Intel i9-11900 with nothing else running (`race.py`, `race.jsonl`).
 
 ## Does it give the same results?
 

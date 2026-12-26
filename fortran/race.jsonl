@@ -30,3 +30,13 @@
 {"model": "Qwen3-1.7B", "program": "c", "name": "C + CUDA", "steps": [30, 120], "seconds": [6.469, 15.184], "ms_per_step": 96.83}
 {"model": "Qwen3-1.7B", "program": "c-tf32", "name": "C + CUDA, products in TF32", "steps": [40, 160], "seconds": [6.121, 13.748], "ms_per_step": 63.55}
 {"model": "Qwen3-1.7B", "program": "c-brief", "name": "C + CUDA, products in bfloat16", "steps": [60, 240], "seconds": [6.203, 13.964], "ms_per_step": 43.12}
+{"model": "SmolLM2-135M-Instruct", "program": "jax", "name": "JAX", "steps": [100, 400], "seconds": [1.902, 5.573], "ms_per_step": 12.24}
+{"model": "SmolLM2-135M-Instruct", "program": "jax-tf32", "name": "JAX, products in TF32", "steps": [100, 400], "seconds": [1.651, 4.47], "ms_per_step": 9.4}
+{"model": "SmolLM2-135M-Instruct", "program": "jax-brief", "name": "JAX, products in bfloat16", "steps": [100, 400], "seconds": [1.538, 3.863], "ms_per_step": 7.75}
+{"model": "Qwen3-0.6B", "program": "jax", "name": "JAX", "steps": [40, 160], "seconds": [3.096, 7.693], "ms_per_step": 38.31}
+{"model": "Qwen3-0.6B", "program": "jax-tf32", "name": "JAX, products in TF32", "steps": [40, 160], "seconds": [2.731, 6.134], "ms_per_step": 28.35}
+{"model": "Qwen3-0.6B", "program": "jax-brief", "name": "JAX, products in bfloat16", "steps": [40, 160], "seconds": [2.494, 5.12], "ms_per_step": 21.88}
+{"model": "Qwen3-1.7B", "program": "jax", "name": "JAX", "steps": [40, 160], "seconds": [7.295, 19.124], "ms_per_step": 98.58}
+{"model": "Qwen3-1.7B", "program": "jax-tf32", "name": "JAX, products in TF32", "steps": [40, 160], "seconds": [5.991, 13.816], "ms_per_step": 65.21}
+{"model": "Qwen3-1.7B", "program": "jax-brief", "name": "JAX, products in bfloat16", "steps": [40, 160], "seconds": [5.142, 10.298], "ms_per_step": 42.96}
+{"model": "SmolLM2-135M-Instruct", "program": "jax-cpu", "name": "JAX", "steps": [4, 16], "seconds": [4.149, 5.821], "ms_per_step": 139.32}
