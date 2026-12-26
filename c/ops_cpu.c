@@ -317,6 +317,29 @@ void lengthen(float *x, const float *y, float scale, size_t n)
     const _Float16 *h = (const _Float16 *)y;
     ALL for (size_t i = 0; i < n; i++) x[i] = scale * h[i];
 }
+void brief(float *y, const float *x, size_t n)
+{
+    unsigned short *h = (unsigned short *)y;
+    ALL for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        memcpy(&v, x + i, sizeof v);
+        h[i] = (v + 0x7fffu + (v >> 16 & 1)) >> 16;     /* to the nearest; from the middle to the even one */
+    }
+}
+static float *full(const float *y, size_t n)
+{
+    const unsigned short *h = (const unsigned short *)y;
+    float *x = ram(n);
+    ALL for (size_t i = 0; i < n; i++) { const unsigned v = (unsigned)h[i] << 16; memcpy(x + i, &v, sizeof v); }
+    return x;
+}
+void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
+                const float *B, long ldb, float beta, float *C, long ldc)
+{
+    float *a = full(A, (ta ? k : m) * lda), *b = full(B, (tb ? n : k) * ldb);
+    gemm(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, C, ldc);
+    drop(a), drop(b);
+}
 void squares(float *sum, const float *x, const float *w, const float *from, long rows, long d)
 {
 #pragma omp parallel for schedule(static)

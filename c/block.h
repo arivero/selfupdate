@@ -11,6 +11,7 @@ enum { Q, K, V, O, GATE, UP, DOWN, SEVEN };     /* the seven matrices of a block
 typedef struct {
     float *W;                           /* out x in, as the model file has it */
     float *code, *step, *room;          /* or the same in 4 bits (see unpack() in ops.h), and room for one matrix */
+    float *S;                           /* W in brief form (see ops.h) while the block trains with it, or NULL */
     float *A, *B, *dA, *dB;             /* adapter: in x rank and rank x out, and their gradients; NULL if it has none */
     float *D;                           /* a change of the whole matrix that stays beside it, in x out; NULL if there is none */
     long in, out;
@@ -39,6 +40,8 @@ typedef struct {
     float *x, *y, *a, *q, *k, *Qn, *Kn, *sq, *sk, *v, *z, *p, *mid, *b, *sb, *g, *u, *m, *low[SEVEN];
     float *t, *dy, *db, *dm, *dz, *dQ, *dK, *dV, *dq, *dk, *dp, *target, *c, *err;
     float *pos, *cs;
+    float *brief;                       /* room for the brief form of one input, and which one it is */
+    const float *brief_of;
     /* for experts: every token has `active` places among the visits, which are sorted by expert */
     float *s, *hs, *from, *share, *where, *mix, *dmix, *hv, *bx, *yx, *dbx;
     long *first;                        /* the first visit of each expert */
@@ -50,6 +53,11 @@ typedef struct {
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns);
 void tape_drop(Tape *t);
 size_t attention_size(const Block *b, const Batch *n);           /* room that the batch's attention weights may take */
+
+/* From now on the products with W in forward() and backward() have brief factors; and the end of that. For training steps only:
+ * a card is faster then, and the results are rounded a little. */
+void block_brief(Block *b, Tape *t);
+void block_full(Block *b);
 
 /* t->x to t->y. The rows' positions are set from the batch. */
 void forward(const Block *b, Tape *t, const Batch *n);

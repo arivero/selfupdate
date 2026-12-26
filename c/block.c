@@ -81,6 +81,7 @@ void tape_drop(Tape *t)
                     t->s, t->hs, t->from, t->share, t->where, t->mix, t->dmix, t->hv, t->bx, t->yx, t->dbx};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) drop(all[i]);
     for (int i = 0; i < SEVEN; i++) drop(t->low[i]);
+    drop(t->brief);
     free(t->first), free(t);
 }
 
@@ -111,15 +112,32 @@ Matrix expert(const Block *b, int i, long e)
     Matrix m = b->m[i];
     const long r = rank_of(b, i);
     if (m.W) m.W += e * m.in * m.out;
+    if (m.S) m.S += e * m.in * m.out / 2;
     if (m.code) m.code += e * m.in * m.out / 8, m.step += e * m.in * m.out / 64;
     if (m.A) m.A += e * r * m.in, m.B += e * r * m.out, m.dA += e * r * m.in, m.dB += e * r * m.out;
     return m;
 }
 
 /* ---------------------------------------------------------------- one matrix, there and back */
-static void linear(const Matrix *m, long r, float scale, const float *x, long n, float *low, float *y)
+void block_brief(Block *b, Tape *t)
 {
-    if (m->code) thin(y, x, n, m->code, m->step, m->out, m->in, m->room);
+    const long visits = t->rows * (b->experts ? b->active : 1), hd = b->heads * b->d;
+    const long most = b->units > hd ? b->units : hd;
+    if (!t->brief) t->brief = card((visits * (most > b->width ? most : b->width) + 1) / 2);
+    for (int i = 0; i < SEVEN; i++) {
+        Matrix *m = &b->m[i];
+        const size_t n = (size_t)m->in * m->out * (b->experts && i >= GATE ? b->experts : 1);
+        m->S = card((n + 1) / 2), brief(m->S, m->W, n);
+    }
+}
+void block_full(Block *b) { for (int i = 0; i < SEVEN; i++) drop(b->m[i].S), b->m[i].S = NULL; }
+
+static void linear(const Matrix *m, long r, float scale, const float *x, long n, float *low, float *y, Tape *t)
+{
+    if (m->S) {
+        if (t->brief_of != x) brief(t->brief, x, n * m->in), t->brief_of = x;           /* Q, K and V take the same, and so do GATE and UP */
+        gemm_brief(0, 1, n, m->out, m->in, 1, t->brief, m->in, m->S, m->in, 0, y, m->out);
+    } else if (m->code) thin(y, x, n, m->code, m->step, m->out, m->in, m->room);
     else gemm(0, 1, n, m->out, m->in, 1, x, m->in, m->W, m->in, 0, y, m->out);
     if (m->A) {
         gemm(0, 0, n, r, m->in, 1, x, m->in, m->A, r, 0, low, r);
@@ -129,17 +147,21 @@ static void linear(const Matrix *m, long r, float scale, const float *x, long n,
 }
 /* dy is the gradient at the output. If dx is given it gets the gradient at the input, added if `more`. */
 static void linear_back(const Matrix *m, long r, float scale, const float *x, const float *low, const float *dy, long n,
-                        float *t, float *dx, int more)
+                        Tape *tape, float *dx, int more)
 {
-    if (dx) gemm(0, 0, n, m->in, m->out, 1, dy, m->out, m->W, m->in, more, dx, m->in);
+    float *t = tape->t;
+    if (dx && m->S) {
+        brief(tape->brief, dy, n * m->out), tape->brief_of = NULL;
+        gemm_brief(0, 0, n, m->in, m->out, 1, tape->brief, m->out, m->S, m->in, more, dx, m->in);
+    } else if (dx) gemm(0, 0, n, m->in, m->out, 1, dy, m->out, m->W, m->in, more, dx, m->in);
     if (!m->A) return;
     gemm(1, 0, r, m->out, n, scale, low, r, dy, m->out, 0, m->dB, m->out);
     gemm(0, 1, n, r, m->out, scale, dy, m->out, m->B, m->out, 0, t, r);
     gemm(1, 0, m->in, r, n, 1, x, m->in, t, r, 0, m->dA, r);
     if (dx) gemm(0, 1, n, m->in, r, 1, t, r, m->A, r, 1, dx, m->in);
 }
-#define THERE(i, x, n, y) linear(&b->m[i], rank_of(b, i), b->scale, x, n, t->low[i], y)
-#define BACK(i, x, dy, n, dx, more) linear_back(&b->m[i], rank_of(b, i), b->scale, x, t->low[i], dy, n, t->t, dx, more)
+#define THERE(i, x, n, y) linear(&b->m[i], rank_of(b, i), b->scale, x, n, t->low[i], y, t)
+#define BACK(i, x, dy, n, dx, more) linear_back(&b->m[i], rank_of(b, i), b->scale, x, t->low[i], dy, n, t, dx, more)
 
 /* ---------------------------------------------------------------- experts */
 #define VISITED(e, at, n) for (long e = 0, at, n; e < b->experts; e++) if (at = t->first[e], (n = t->first[e + 1] - at) > 0)
@@ -189,13 +211,13 @@ static void experts_there(const Block *b, Tape *t, long rows)
     pick(t->bx, t->b, t->from, NULL, rows * k, H);
     VISITED(e, at, n) {
         const Matrix g = expert(b, GATE, e), u = expert(b, UP, e);
-        linear(&g, r, b->scale, t->bx + at * H, n, LOW(GATE), t->g + at * M);
-        linear(&u, r, b->scale, t->bx + at * H, n, LOW(UP), t->u + at * M);
+        linear(&g, r, b->scale, t->bx + at * H, n, LOW(GATE), t->g + at * M, t);
+        linear(&u, r, b->scale, t->bx + at * H, n, LOW(UP), t->u + at * M, t);
     }
     silu(t->m, t->g, t->u, rows * k * M);
     VISITED(e, at, n) {
         const Matrix d = expert(b, DOWN, e);
-        linear(&d, r, b->scale, t->m + at * M, n, LOW(DOWN), t->yx + at * H);
+        linear(&d, r, b->scale, t->m + at * M, n, LOW(DOWN), t->yx + at * H, t);
     }
     gather(t->y, t->yx, t->where, t->mix, rows, k, H, 0);
 }
@@ -207,13 +229,13 @@ static void experts_back(const Block *b, Tape *t, long rows, const float *dy, in
     pick(t->yx, dy, t->from, t->share, rows * k, H);            /* yx is now the gradient of each expert's output */
     VISITED(e, at, n) {
         const Matrix d = expert(b, DOWN, e);
-        linear_back(&d, r, b->scale, t->m + at * M, LOW(DOWN), t->yx + at * H, n, t->t, t->dm + at * M, 0);
+        linear_back(&d, r, b->scale, t->m + at * M, LOW(DOWN), t->yx + at * H, n, t, t->dm + at * M, 0);
     }
     silu_back(t->g, t->u, t->dm, rows * k * M);
     VISITED(e, at, n) {
         const Matrix g = expert(b, GATE, e), u = expert(b, UP, e);
-        linear_back(&g, r, b->scale, t->bx + at * H, LOW(GATE), t->g + at * M, n, t->t, more ? t->dbx + at * H : NULL, 0);
-        linear_back(&u, r, b->scale, t->bx + at * H, LOW(UP), t->u + at * M, n, t->t, more ? t->dbx + at * H : NULL, 1);
+        linear_back(&g, r, b->scale, t->bx + at * H, LOW(GATE), t->g + at * M, n, t, more ? t->dbx + at * H : NULL, 0);
+        linear_back(&u, r, b->scale, t->bx + at * H, LOW(UP), t->u + at * M, n, t, more ? t->dbx + at * H : NULL, 1);
     }
     if (!more) return;
     gather(t->db, t->dbx, t->where, NULL, rows, k, H, 0);
@@ -267,6 +289,7 @@ static void after_attention(const Block *b, Tape *t, long rows)
 void forward(const Block *b, Tape *t, const Batch *n)
 {
     if (n->rows > t->rows || attention_size(b, n) > t->weights) { fprintf(stderr, "a batch is larger than its tape\n"); exit(1); }
+    t->brief_of = NULL;                                 /* the arrays have new contents */
     float *pos = malloc(n->rows * sizeof *pos);
     for (long i = 0; i < n->texts; i++)
         for (long r = 0; r < n->len[i]; r++) pos[n->start[i] + r] = r;

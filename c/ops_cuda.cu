@@ -174,6 +174,20 @@ __global__ void shorten_k(__half *y, const float *x, float k, size_t n) { size_t
 void shorten(float *y, const float *x, float scale, size_t n) { shorten_k<<<PER_NUMBER(n)>>>((__half *)y, x, 1 / scale, n); }
 __global__ void lengthen_k(float *x, const __half *y, float k, size_t n) { size_t i = HERE; if (i < n) x[i] = k * __half2float(y[i]); }
 void lengthen(float *x, const float *y, float scale, size_t n) { lengthen_k<<<PER_NUMBER(n)>>>(x, (const __half *)y, scale, n); }
+__global__ void brief_k(unsigned short *y, const float *x, size_t n)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    const unsigned v = __float_as_uint(x[i]);
+    y[i] = (v + 0x7fffu + (v >> 16 & 1)) >> 16;         /* to the nearest; from the middle to the even one */
+}
+void brief(float *y, const float *x, size_t n) { brief_k<<<PER_NUMBER(n)>>>((unsigned short *)y, x, n); }
+void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
+                const float *B, long ldb, float beta, float *C, long ldc)
+{
+    check(cublasGemmEx(blas(), op(tb), op(ta), n, m, k, &alpha, B, CUDA_R_16BF, ldb, A, CUDA_R_16BF, lda, &beta, C, CUDA_R_32F, ldc,
+                       CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT), "brief matrix product");
+}
 float largest(const float *x, size_t n)
 {
     float m = 0;

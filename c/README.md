@@ -60,6 +60,10 @@ M=models/SmolLM2-135M-Instruct
   with more care for inputs that are used a lot. `feedback` rounds column by column, and each column makes up for what the
   others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
+- `--brief` makes the training steps about twice as fast on a card. The products with the weights then have factors in bfloat16,
+  the form in which most models are published; sums and results keep 32 bits. `--exact` is the other end: 32 bits everywhere.
+  Without either, the card rounds the factors to 10 binary digits (TF32). [How fast each of them is](../fortran/README.md#how-fast-is-it),
+  in C and in Fortran.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
   about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
   eight requests of a file at once, which reads the packed weights only once for all of them.
@@ -117,7 +121,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first ten checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first eleven checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
@@ -132,6 +136,8 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
   requests; the head is kept in 16 bits when the weights are packed.
 - **Rounding with error feedback** against the same rule written out in numpy with a full factor: the same numbers on the card,
   99% of them on the processor.
+- **bfloat16** against PyTorch's rounding, the same for 100,000 numbers of all sizes, and products of such factors against 64-bit
+  ones, to 1 part in 10 million.
 - **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
   same answers, with one or two of them, in any order.
 - **What `--learn` writes into the weights** against the same equations in 64 bits, with PyTorch's blocks: a small random

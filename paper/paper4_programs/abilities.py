@@ -1,5 +1,5 @@
 """What is left of the model's own abilities while a memory is on? Reading a passage in the prompt, facts it knows, copying, ordinary English and Spanish.
-usage: abilities.py N:MU:WINDOWS[,...]   N passages, weight of ordinary text, number of ordinary windows of 128 tokens in the equation | off | e2e:FOLDER"""
+usage: abilities.py N:MU:WINDOWS[,...]   N passages, weight of ordinary text, number of ordinary windows of 128 tokens in the equation | off"""
 from capacity import *
 import random
 READING, KNOWN, COPY = 100, 200, 60

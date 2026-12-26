@@ -89,7 +89,10 @@ static const char USAGE[] =
     "  --watch N        prints the loss every N steps\n"
     "  --teacher-states FOLDER   keeps the teacher's states in a file there: for more text than main memory can hold\n"
     "  --shown 3        finished recitations in the teacher's prompt\n"
-    "  --exact          no reduced precision in the training steps (cards only)\n"
+    "  --exact          no reduced precision in the training steps. By default a card rounds the factors of its products to 10\n"
+    "                   binary digits (TF32)\n"
+    "  --brief          products with the weights in bfloat16, the form in which models are published: 7 binary digits, and\n"
+    "                   about twice as fast on a card\n"
     "  --seed 1\n"
     "  --tokens-to F    only writes the prepared lesson there, as numbers of tokens, for ../fortran/menard\n"
     "\n"
@@ -103,6 +106,7 @@ typedef struct {
     int teacher, exact, equation, brief, look, measure, bits, rule, module;
     long below, again_first, again_last, watch, extra;
 } Options;
+static const char *const RULE[] = {"plain", "scales", "feedback", "refit"};    /* in the order of rounding.h */
 
 /* ---------------------------------------------------------------- small things */
 static void fail(const char *s, ...)
@@ -324,7 +328,8 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     long *order = malloc(N * sizeof *order), *start = malloc(most * sizeof *start), *len = malloc(most * sizeof *len);
     float *c = malloc(t->rows * sizeof *c);
     for (long i = 0; i < N; i++) order[i] = i;
-    fast(!o->exact);
+    fast(o->exact != 1);
+    if (o->exact == 2) block_brief(b, t);
     for (long s = 0; s < o->steps; s++) {
         Batch n = {0, 0, start, len};
         for (int part = 0; part < 3; part++) {
@@ -364,6 +369,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
         adam(b->par, b->mean, b->square, b->grad, b->pars, o->rate * rise * (1 - 0.95 * s / o->steps), s + 1);
     }
     fast(0);
+    if (o->exact == 2) block_full(b);
     free(order), free(start), free(len), free(c), drop(err);
     return well;
 }
@@ -640,6 +646,7 @@ static Options options(int n, char **a)
         const char *s = a[i], *v = i + 1 < n ? a[i + 1] : NULL;
         if (!strcmp(s, "--ordinary")) { while (i + 1 < n && strncmp(a[i + 1], "--", 2) && o.files < 16) o.ordinary[o.files++] = a[++i]; continue; }
         if (!strcmp(s, "--exact")) { o.exact = 1; continue; }
+        if (!strcmp(s, "--brief")) { o.exact = 2; continue; }
         if (!strcmp(s, "--module")) { o.module = 1; continue; }
         if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
         if (!strcmp(s, "--plain")) { o.rule = PLAIN; continue; }
@@ -657,8 +664,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation") || !strcmp(v, "look") || !strcmp(v, "measure"))) o.equation = *v == 'e', o.look = *v == 'l', o.measure = *v == 'm';
         else if (!strcmp(s, "--bits")) o.bits = number(s, v);
         else if (!strcmp(s, "--rule") && v) {
-            static const char *const name[] = {"plain", "scales", "feedback", "refit"};
-            for (o.rule = 0; o.rule < 4 && strcmp(v, name[o.rule]);) o.rule++;
+            for (o.rule = 0; o.rule < 4 && strcmp(v, RULE[o.rule]);) o.rule++;
             if (o.rule == 4) fail("--rule can be plain, scales, feedback or refit");
         }
         else if (!strcmp(s, "--steps-below")) o.below = number(s, v);
@@ -1020,9 +1026,9 @@ int main(int argc, char **argv)
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f", exact, (double)right / tokens);      /* looking has no student */
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
-                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"bits\": %d, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
+                       "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.bits, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
                        score, left, moved, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");
