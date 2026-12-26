@@ -21,13 +21,12 @@ python data.py 192 1    # a second set
 ```bash
 python solve.py --law own --n 16 --mu 0.1 --lam 1e-5 --probe 1    # one equation per block
 python train.py --rule new --n 16 --lr 3e-3 --steps 800           # the pull request's rule
-python train.py --rule e2e --n 16 --lr 1e-3 --steps 100 --anchor 1
 python probe.py                                                   # the model with the passage, asked in other words
 python summary.py                                                 # every number, from the logs in ../../paper3_data
 ```
 
 Rules in `train.py`: `old` (answer tokens only), `new` (the pull request), `own`
-(v5's input), `e2e`. In `solve.py`, `--law own` sweeps from the bottom block up
+(v5's input). In `solve.py`, `--law own` sweeps from the bottom block up
 and `--law teacher` solves the blocks independently; `--mu` is the weight of
 ordinary text; `--rank` limits the rank per block; `--start` corrects a trained
 LoRA saved with `train.py --save`.

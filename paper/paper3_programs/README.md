@@ -4,11 +4,11 @@ What produced the numbers of [paper 3](../paper3_recite_then_read.md), kept as i
 ran and tidied only so that it runs from any checkout. The results are in
 [`paper3_data`](../paper3_data).
 
-**This branch is not meant to be merged.** The rules of `lwteacher` allow no
-end-to-end training there, and the controls here are just that. Everything meant
-for further use goes to `lwteacher` with pull request #5:
-`scripts/solve_block_memory.py`, `scripts/rag_to_memory.py`, the deployed-view
-training mode and `data/squad`.
+The programs for comparisons that trained through the whole model are left out
+here, because the rules of `lwteacher` allow no such training. They stay on the
+branch `paper3-programs`. What is meant for further use is in the repository
+itself: `scripts/solve_block_memory.py`, `scripts/rag_to_memory.py`, the
+deployed-view training mode and `data/squad`.
 
 | Folder | Content | In the paper |
 |---|---|---|
@@ -34,16 +34,6 @@ for Y in deployed ablate_loss ablate_view; do     # all tokens and passage remov
 done
 python curves.py base4 visible adam 1e-3 400 0 n=48 r=32 mb=48 view=remove left=1 relay=10    # recall against loss
 python curves.py base4 visible adam 1e-3 600 0 n=48 r=32 mb=48 view=remove left=1 relay=50 loss=row_nmse
-```
-
-The control needs a checkout of the `classic_kd` branch:
-
-```bash
-python run.py close_answers.py --experiment $D/deployed.yaml --out $PWD/examples_closed.jsonl
-sed "s#HERE#$PWD#" end_to_end_control.yaml > /tmp/control.yaml
-TREE=/path/to/classic_kd python run.py scripts/train.py --experiment /tmp/control.yaml
-python run.py score_recitation.py --experiment $D/deployed.yaml \
-    --adapter /path/to/classic_kd/runs/paper3_small_control/checkpoint
 ```
 
 `base4` is what `pretrain.py 4 5000 base4` wrote. The 8-block model is not
@@ -75,8 +65,6 @@ python repo.py scripts/solve_block_memory.py --experiment $S/A_system.yaml $P --
 python judge.py q A $RUNS/smol_A_system_solved/checkpoint solved-chats
 python repo.py scripts/train.py --experiment $S/A_system.yaml
 python judge.py q A $RUNS/smol_A_system/checkpoint block-local
-python end_to_end.py A
-python judge.py q A $PAPER3_WORK/adapters/A_system_e2e end-to-end
 ```
 
 Table 5, last row:

@@ -12,6 +12,8 @@ One JSON object per line in every `.jsonl` file.
 | `small_models.json` | The small models of Table 2 and Section 3.2, with the runs that compare the two normalizations. Curves are `[pass, facts recited of 48]` and `[pass, share of the starting loss]`. |
 | `gpt1_solver.jsonl`, `gpt1_training.jsonl` | The GPT-1 runs of Tables 2 and 3. `exact` is the share of lines recited, `left` the share of the starting loss, `kl` and `agree` the change on ordinary text. They come from a separate program, because this repository's trainer does not support GPT-1; it is on the branch `paper3-programs`. Runs on only some of the blocks are left out, as this branch's rules ask. |
 
+Runs that trained through the whole model do not count as results in this project. Their rows were taken out on 26 December 2026.
+
 Tags in `smollm2_scores.jsonl`:
 
 - `untouched`: the model as published. Keys ending in `_open`, and `open`, are its scores *with* the passage.
@@ -20,8 +22,6 @@ Tags in `smollm2_scores.jsonl`:
 - `solved`: the same script with its defaults (WikiText and Don Quijote protected with weight 0.1). Layout `after` puts the passage after the question.
 - `solved-independent`: `--inputs teacher`, every block solved on its own.
 - `block-local`: `scripts/train.py`, 400 passes, `row_nmse`, rank 256, learning rate 3e-4.
-- `end-to-end`: the control, 60 updates of ordinary distillation. Its code is on the branch `paper3-programs`, because the rules of `lwteacher` allow no such training.
-- `end-to-end-check`: the adapter of set A scored once more on another processor. One recited answer and one reading question changed, so differences of one or two answers mean nothing.
 
 In the recitation runs `direct` counts questions asked without reciting, and `on`
 and `off` recite-then-read with the memory on or off while reading. When the
@@ -34,5 +34,5 @@ recited. In `gpt1_solver.jsonl`, `law` is `own` (each block reads what the block
 below it produce) or `teacher` (v4.6's rule), `mu` the protection weight, and
 `rank` the rank of the change (full, 768, where it is missing). In
 `gpt1_training.jsonl`, `rule` is `new` (all tokens in the loss), `old` (answer
-tokens only), `own` (all tokens, own inputs) or `e2e` (end-to-end), and `hist` is
+tokens only) or `own` (all tokens, own inputs), and `hist` is
 the course of the run.

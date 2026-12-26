@@ -3,8 +3,7 @@ old    v4.6 as run so far: teacher states in, teacher states out, loss on the an
 new    the pull request: same law, loss on every token the student sees
 own    v5's rule: the student's own detached state in, teacher states out on the rows that predict the answer; prompt rows held at the base states
 ownall own detached state in, teacher states out on every visible token
-mix    half the steps teacher states, half own states (every visible token)
-e2e    ordinary distillation: KL on the output, gradient through all blocks"""
+mix    half the steps teacher states, half own states (every visible token)"""
 import argparse, json, time, sys; from gpt1 import *
 from data import SP, QL, TM
 ap = argparse.ArgumentParser()
@@ -48,8 +47,6 @@ def local(idx, rule, only=None):
     return L
 def anchor_loss(k, rule):
     ix = torch.randint(0, 256, (8,), generator=gen)
-    if rule == "e2e":
-        h = m.states(d["anchor"][ix])[-1]; return F.kl_div(m.logits(h[:, ::3]).log_softmax(-1), m.logits(AH[-1][ix][:, ::3].float()).log_softmax(-1), log_target=True, reduction="batchmean") / 16
     x = AH[0][ix].float(); s = 0.0
     for i in range(NL):
         if rule in ("old", "new"): x = AH[i][ix].float()
@@ -87,11 +84,10 @@ def measure(k):
     e["exact"], e["first"] = recite(); lg = m.logits(X[-1])[:, :-1]; ok = lg.argmax(-1) == ids[:, 1:]; e["tf"] = (ok & pred[:, :-1]).sum().item() / pred.sum().item()
     # distance to the teacher at the rows that predict the answer, as deployed, relative to the untouched model
     e["gap"] = [round((nm(X[i], Hn[i], pred.float()) / nm(cX[i], Hn[i], pred.float())).item(), 4) for i in range(1, NL+1)]
-    if a.rule != "e2e":
-        rl = "new" if a.rule == "mix" else a.rule; L = [sum(local(torch.arange(s, min(s+48, n)), rl, None)[i].item()*len(range(s, min(s+48, n))) for s in range(0, n, 48))/n for i in range(NL)] if n <= 48 else None
-        if L is None:
-            parts = [(len(range(s, min(s+48, n))), [x.item() for x in local(torch.arange(s, min(s+48, n)), rl)]) for s in range(0, n, 48)]; L = [sum(c*x[i] for c, x in parts)/n for i in range(NL)]
-        e["loss"] = [round(x, 5) for x in L]
+    rl = "new" if a.rule == "mix" else a.rule; L = [sum(local(torch.arange(s, min(s+48, n)), rl, None)[i].item()*len(range(s, min(s+48, n))) for s in range(0, n, 48))/n for i in range(NL)] if n <= 48 else None
+    if L is None:
+        parts = [(len(range(s, min(s+48, n))), [x.item() for x in local(torch.arange(s, min(s+48, n)), rl)]) for s in range(0, n, 48)]; L = [sum(c*x[i] for c, x in parts)/n for i in range(NL)]
+    e["loss"] = [round(x, 5) for x in L]
     e["ppl"], e["kl"], e["agree"] = damage()
     return e
 opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=a.wd); sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s+1)/a.warm) * (1 if a.const else 1 - 0.9*s/a.steps))
@@ -100,11 +96,9 @@ e = measure(0); hist.append(e); l0 = e.get("loss"); print(f"[{a.rule} n{n} r{a.r
 for k in range(1, a.steps+1):
     if len(order) < a.mb: order += torch.randperm(n, generator=gen).tolist()
     idx = torch.tensor(order[:a.mb]); order = order[a.mb:]; ts = time.time()
-    if a.rule == "e2e":
-        X, _ = walk(idx); w = pred[idx]; loss = F.kl_div(m.logits(X[-1][w]).log_softmax(-1), m.logits(Hn[-1][idx][w]).log_softmax(-1), log_target=True, reduction="batchmean")
-    else: loss = sum(local(idx, a.rule if a.rule != "mix" else ("new" if k % 2 else "ownall")))
+    loss = sum(local(idx, a.rule if a.rule != "mix" else ("new" if k % 2 else "ownall")))
     if a.anchor: loss = loss + a.anchor * anchor_loss(k, a.rule if a.rule != "mix" else "new")
-    loss.backward(); torch.nn.utils.clip_grad_norm_(params, 1e9 if a.rule != "e2e" else 1.0); opt.step(); sched.step(); opt.zero_grad(set_to_none=True); tr += time.time()-ts
+    loss.backward(); torch.nn.utils.clip_grad_norm_(params, 1e9); opt.step(); sched.step(); opt.zero_grad(set_to_none=True); tr += time.time()-ts
     if k % a.every == 0 or k == a.steps:
         e = measure(k); left = (sum(x/y for x, y in zip(e["loss"], l0))/NL) if l0 else None; e["left"] = left; hist.append(e)
         print(f"  {k:4d} exact {e['exact']:.3f} first {e['first']:.2f} tf {e['tf']:.3f} left {left if left is None else round(left, 4)} gap mean {sum(e['gap'])/NL:.3f} last {e['gap'][-1]:.3f} | ppl {e['ppl']:.1f} kl {e['kl']:.3f} agree {e['agree']:.3f} | {tr/k:.2f} s/step", flush=True)

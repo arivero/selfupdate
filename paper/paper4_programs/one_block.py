@@ -1,7 +1,7 @@
 """Fine-tune a model with one block of it in memory at any time. Teacher and student are the same model, so one sweep through the model file is enough: with block L in memory,
 the teacher's states (text in the prompt) go through it unchanged, they are the target, the adapters of block L are taught on the student's states (text not in the prompt), the student's states go through the taught block, and the block is dropped.
-usage: one_block.py sweep N STEPS RANK LR | one_block.py equation N | one_block.py whole N STEPS RANK [checkpoint] | one_block.py apart N STEPS RANK LR K
-whole = ordinary end-to-end LoRA training with the same items, to compare memory. apart = all blocks learn at the same time, as if each had its own machine, on recorded inputs; the first are the teacher's states, and they are recorded again K-1 times"""
+usage: one_block.py sweep N STEPS RANK LR | one_block.py equation N | one_block.py apart N STEPS RANK LR K
+apart = all blocks learn at the same time, as if each had its own machine, on recorded inputs; the first are the teacher's states, and they are recorded again K-1 times"""
 import sys, os, json, struct, time, math, resource, random; ARG = sys.argv[1:]; sys.argv = sys.argv[:1]
 import numpy as np, torch
 from transformers import AutoConfig, AutoTokenizer, LlamaForCausalLM
@@ -81,11 +81,5 @@ elif mode == "apart":
         print(f"round {k+1:2d}: error after blocks 5, 10, 15, 20, 25, 30: {' '.join(f'{far[i]:.4f}' for i in (4, 9, 14, 19, 24, 29))}, {time.time()-t0:.0f}s", flush=True)
     out = f"{HERE}one_block_apart{K}_{N}/"; os.makedirs(out, exist_ok=True); [torch.save([p.detach().clone() for p in par[L]], f"{out}{L}.pt") for L in range(n)]
     row = dict(mode=mode, rounds=K, passages=N, steps=STEPS, rank=R, lr=LR, far=[round(x, 5) for x in far], seconds=round(time.time()-t0))
-else:
-    ck = len(ARG) > 4 and ARG[4] == "checkpoint"; m = LlamaForCausalLM.from_pretrained(BASE, dtype=torch.float32); m.requires_grad_(False); par = [p for l in m.model.layers for p in adapt(l)]; opt = torch.optim.Adam(par, lr=LR); m.train()
-    if ck: m.gradient_checkpointing_enable(gradient_checkpointing_kwargs=dict(use_reentrant=False)); m.config.use_cache = False
-    pad = lambda X: torch.nn.utils.rnn.pad_sequence([torch.tensor(x) for x in X], batch_first=True)
-    for s in range(STEPS):
-        b = [(s*MB+i) % N for i in range(MB)]; x = pad([vis[i] for i in b]); lab = pad([[-100]*I[i][2] + vis[i][I[i][2]:] for i in b]); lab[x == 0] = -100; opt.zero_grad(set_to_none=True); loss = m(input_ids=x, labels=lab, use_cache=False).loss; loss.backward(); opt.step(); print(f"step {s}: loss {loss.item():.3f}, peak {peak()-start:.0f} MB, {time.time()-t0:.0f}s", flush=True)
-    row = dict(mode=mode + (" + checkpointing" if ck else ""), passages=N, steps=STEPS, rank=R, peak_MB=round(peak()-start), seconds=round(time.time()-t0))
+else: sys.exit(__doc__)
 print("ONEBLOCK", row, flush=True); open(HERE + "one_block.jsonl", "a").write(json.dumps(row) + "\n")

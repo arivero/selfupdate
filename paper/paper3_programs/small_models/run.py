@@ -1,5 +1,5 @@
 """Run one of this checkout's scripts unchanged on a small model: no chat template to adapt, no Spanish corpus to quiz, and the CUDA-only head cast done on the CPU.
-usage: run.py SCRIPT args...   (paths in the YAML files are relative to the checkout). TREE=/path/to/classic_kd runs the end-to-end control in a checkout of that branch."""
+usage: run.py SCRIPT args...   (paths in the YAML files are relative to the checkout)"""
 import os, runpy, sys, torch
 from common import EOS, REPO
 TREE = os.environ.get("TREE", REPO); SCRIPT = os.path.abspath(sys.argv[1]) if os.path.exists(sys.argv[1]) else sys.argv[1]; os.chdir(TREE); sys.path.insert(0, TREE + "/src")

@@ -1,5 +1,5 @@
 """Block-local training against the equation, on the two small models of equal width: how many facts, by input rule and depth?
-usage: train_small.py LAYERS N RULE(own|teacher|e2e) UPDATES [SEED] [LR] [RANK]        updates on 96 facts each; LoRA on all seven matrices of every block; error of every visible token relative to its own size; no gradient passes between blocks (own, teacher)"""
+usage: train_small.py LAYERS N RULE(own|teacher) UPDATES [SEED] [LR] [RANK]        updates on 96 facts each; LoRA on all seven matrices of every block; error of every visible token relative to its own size; no gradient passes between blocks"""
 import sys; ARG = sys.argv[1:]; sys.argv = sys.argv[:1]
 from places import common, small, WORK; C = common(); import os, random, time, json, math, torch, torch.nn.functional as F
 torch.set_num_threads(int(os.environ.get("T", 1)))
@@ -13,7 +13,6 @@ def step(L, h): o = layers[L](h, attention_mask=None, position_ids=torch.arange(
 with torch.no_grad():
     h = m.model.embed_tokens(full); tch = [h[:, vis]]
     for L in range(n): h = step(L, h); tch.append(h[:, vis])
-    tlog = m.lm_head(m.model.norm(tch[-1][:, s0-1:-1])).log_softmax(-1)
 torch.manual_seed(seed); params = []
 class Lora(torch.nn.Module):
     def __init__(s, lin): super().__init__(); s.lin = lin; s.A = torch.nn.Parameter(torch.randn(lin.in_features, R)/math.sqrt(R)*1.0/ math.sqrt(3)); s.B = torch.nn.Parameter(torch.zeros(R, lin.out_features)); params.extend([s.A, s.B])
@@ -31,10 +30,8 @@ for e in range(passes):
     opt.zero_grad(set_to_none=True); x = x0[b]; loss = 0.0; per = []
     for L in range(n):
         if rule == "teacher": x = y[L]
-        h = step(L, x if rule == "e2e" else x.detach())
-        if rule != "e2e": l = ((h - y[L+1]).square().mean(-1)/z[L+1]).mean(); loss = loss + l; per.append(l.item())
+        h = step(L, x.detach()); l = ((h - y[L+1]).square().mean(-1)/z[L+1]).mean(); loss = loss + l; per.append(l.item())
         x = h
-    if rule == "e2e": loss = F.kl_div(m.lm_head(m.model.norm(x[:, s0-1:-1])).log_softmax(-1), tlog[b], log_target=True, reduction="batchmean")/tlog.shape[1]
     loss.backward(); opt.step(); sched.step()
 a = recall(); row = dict(layers=n, facts=len(ids), rule=rule, updates=passes, seed=seed, lr=lr, rank=R, exact=a[0], tokens_right=a[1], history=hist, loss_last=[round(v, 6) for v in per], seconds=round(time.time()-t0)); open(WORK + "train_small.jsonl", "a").write(json.dumps(row) + "\n")
 print(f"{n} blocks, {len(ids)} facts, {rule:7s} {passes} updates lr {lr}: recited {a[0]} ({a[0]/len(ids):.3f}), tokens {a[1]} | {hist} | {row['seconds']}s", flush=True)

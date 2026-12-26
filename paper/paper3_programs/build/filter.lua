@@ -2,6 +2,12 @@
 local first = true
 local function tex(b) return pandoc.write(pandoc.Pandoc({b}), "latex") end
 local function starts(b, w) return b and b.t == "Para" and b.content[1] and b.content[1].t == "Strong" and pandoc.utils.stringify(b.content[1]):sub(1, #w) == w end
+-- the picture as lines (figs.py writes a PDF beside the PNG) if it is there
+local function drawing(src)
+  local lines = src:gsub("%.png$", ".pdf"); local f = io.open(lines)
+  if f then f:close(); return lines end
+  return src
+end
 function Pandoc(doc)
   doc = doc:walk({CodeBlock = function(c) if c.classes[1] == "math" then return pandoc.Para({pandoc.Math("DisplayMath", c.text)}) end end})
   doc = doc:walk({Link = function(l) if not l.target:match("^https?:") and not l.target:match("^#") then l.target = "https://github.com/arivero/selfupdate/blob/lwteacher/" .. l.target:gsub("^%.%./", ""):gsub("^([^/]+)$", "paper/%1") end return l end})
@@ -27,7 +33,7 @@ function Pandoc(doc)
       out[#out+1] = pandoc.RawBlock("latex", "\\papertable{" .. tex(pandoc.Plain(b.content)) .. "}{" .. t .. "}"); i = i + 2
     elseif (b.t == "Para" or b.t == "Figure") and starts(B[i+1], "Figure") then
       local src; b:walk({Image = function(x) src = x.src end})
-      out[#out+1] = pandoc.RawBlock("latex", "\\paperfigure{" .. src:gsub("%.png$", ".pdf") .. "}{" .. tex(pandoc.Plain(B[i+1].content)) .. "}"); i = i + 2
+      out[#out+1] = pandoc.RawBlock("latex", "\\paperfigure{" .. drawing(src) .. "}{" .. tex(pandoc.Plain(B[i+1].content)) .. "}"); i = i + 2
     else out[#out+1] = b; i = i + 1 end
   end
   doc.blocks = out; return doc

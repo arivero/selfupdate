@@ -1,12 +1,12 @@
 # How Much Fits: Depth, Many Memories, and a Chapter of Don Quijote
 
-**The Pierre Menard Program, paper 4 · 25 December 2026**
+**The Pierre Menard Program, paper 4 · 25 December 2026, revised 26 December**
 
 *Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 3](paper3_recite_then_read.md).*
 
 ## Abstract
 
-Paper 3 moved passages from the prompt of a small model into its weights, with every weight change confined to one transformer block. Here we ask how much such a memory holds, what it does to the model, and what the method is good for. One memory in SmolLM2-135M recites 32 passages ({t32} tokens) word for word. Width and depth both set the limit, and depth pays only if each block is taught on what the blocks below it really produce. Twelve memories, with one switched on at a time, recite {lib_ok} of {lib_n} passages. Two memories recite chapter IX of *Don Quijote*, 1,978 words, without one error and from a single request. A memory is not harmless: while it is on, the model answers none of {ab_r} questions about a passage in its prompt. Switched off, it is the same model bit for bit, and a simple rule kept every memory off for all of {sw_n} ordinary requests. Finally, the teacher is the model itself and every block has its own loss, so one pass over the model file is enough to teach it, with one block in memory at any time. Taught that way, SmolLM2 needed {sw16} MB instead of {e2e_gb} GB and recited {sw_ok} of 16 passages. Blocks taught in complete isolation recited none, because each has to see what the blocks below it really produce. Two things still fail. A question that was never taught does not call up its passage, and a line number is a poor key.
+Paper 3 moved passages from the prompt of a small model into its weights, with every weight change confined to one transformer block. Here we ask how much such a memory holds, what it does to the model, and what the method is good for. One memory in SmolLM2-135M recites 32 passages ({t32} tokens) word for word. Width and depth both set the limit, and depth pays only if each block is taught on what the blocks below it really produce. Twelve memories, with one switched on at a time, recite {lib_ok} of {lib_n} passages. Two memories recite chapter IX of *Don Quijote*, 1,978 words, without one error and from a single request. A memory is not harmless: while it is on, the model answers none of {ab_r} questions about a passage in its prompt. Switched off, it is the same model bit for bit, and a simple rule kept every memory off for all of {sw_n} ordinary requests. Finally, the teacher is the model itself and every block has its own loss, so one pass over the model file is enough to teach it, with one block in memory at any time. Taught that way, SmolLM2 needed {sw16} MB of working memory and recited {sw_ok} of 16 passages. Blocks taught in complete isolation recited none, because each has to see what the blocks below it really produce. Two things still fail. A question that was never taught does not call up its passage, and a line number is a poor key.
 
 ## 1. Three open ends
 
@@ -64,9 +64,9 @@ This only works if a block is taught on the errors that it will meet. With the v
 
 ### 3.4 Training instead of the equation
 
-The equation changes one matrix per block. The project trains LoRA adapters on all seven. We trained the two small models that way (rank 32, Adam, {upd}), again with no gradient between blocks. Table 2 shows the result, with ordinary end-to-end training for comparison.
+The equation changes one matrix per block. The project trains LoRA adapters on all seven. We trained the two small models that way (rank 32, Adam, {upd}), again with no gradient between blocks. Table 2 shows the result.
 
-**Table 2.** Facts recited after training all seven matrices of every block, and by the equation. End-to-end training is the comparison, not a method of this project.
+**Table 2.** Facts recited after training all seven matrices of every block, and by the equation.
 
 {table2}
 
@@ -100,7 +100,7 @@ The {nright} passages hold {lib_tok} tokens, twelve times what one memory takes.
 
 ## 5. What is left of the model
 
-Do the memories lie beside the model's abilities, or do they overwrite them? We asked for things that the model could do before: {ab_r} questions about a passage in its prompt, {ab_k} facts that it knows (capitals, colors, who wrote what), and {ab_c} sentences to copy. The items were chosen so that the untouched model gets every one right. We also took ordinary prose that is in no equation and compared the most likely next word.
+Do the memories lie beside the model's abilities, or do they overwrite them? We asked for things that the model could do before: {ab_r} questions about a passage in its prompt, {ab_k} facts that it knows (capitals, colors, who wrote what), and {ab_c} sentences to copy. The items were chosen so that the untouched model gets every one right. About two fifths of the passages and sentences also stand in the chats that the equation has as ordinary text, as an outside review by GPT-6.3-Astra found on 26 December. Paper 5 repeated two of these memories with the same model and counted the others apart. With weight 1 the memory of 32 passages keeps 66% of the reading questions either way, and 31% of the sentences instead of 42%. The memory of 8 passages keeps 62% instead of 67%, and 78% instead of 83%. We also took ordinary prose that is in no equation and compared the most likely next word.
 
 **Off.** After all twelve memories had been switched on and off, every weight of the model was the same bit for bit, and so was every output. The model itself has not been touched.
 
@@ -110,7 +110,7 @@ Do the memories lie beside the model's abilities, or do they overwrite them? We 
 
 {table_a}
 
-Without ordinary text in the equation nothing remains. Asked for the capital of France, the model says "{paris}" The memory pushes the MLPs as hard on ordinary prose as on its own requests ({pp} and {pr} of their normal output), so it does not sit in an unused corner of the network. Ordinary text in the equation buys abilities back and pays with recitation. No setting kept both, not even for 8 short passages. This is not peculiar to block-local learning: an adapter trained end to end on the same 8 passages does about the same harm. In a model of this size we found no free room.
+Without ordinary text in the equation nothing remains. Asked for the capital of France, the model says "{paris}" The memory pushes the MLPs as hard on ordinary prose as on its own requests ({pp} and {pr} of their normal output), so it does not sit in an unused corner of the network. Ordinary text in the equation buys abilities back and pays with recitation. No setting kept both, not even for 8 short passages. In a model of this size we found no free room.
 
 **Switching without being told.** So a memory must be on only when it is wanted, and the likelihood of the request can decide that too. A memory goes on if it finds the request more likely than the untouched model does, and if its log-probability is at least {lim} per token. This limit was set on the requests of six memories. The other six then came on, each for its own text, at {sw_t} of their 174 requests. None of {sw_n} ordinary requests switched a memory on: 250 SQuAD questions, 134 questions about facts, 100 sentences to copy, 60 everyday requests in several languages, and 100 questions with a passage already in the prompt. All of these go to the untouched model, so its abilities stay whole. The weak spot is a request in the taught form for a text that no memory holds. {sw_u} of 54 of those switched a memory on, and what is then recited is wrong. Without the limit it was {sw_u1} of 54.
 
@@ -172,7 +172,7 @@ This project has two goals: the model teaches itself, and every layer has its ow
 
 The other place is new and close to this project. Dherin et al. [32] proved that, for each token, a prompt acts on a block like a change of its MLP weights. Mazzawi et al. [33] make one change per layer from that, for all tokens, by ridge regression. Attention-Patching [34], of November 2026, does the same for the matrix that writes the attention's output. Both climb from the first layer to the last over the layers already changed, which is the v5 rule with an equation. Online context distillation [35], of December 2026, does it while the model serves requests. One of the methods it compares with, *block replay*, trains rank-32 LoRA adapters in every block alone until the block gives the output it had with the document. That is the idea of this project. On 12 classification tasks it reaches 79.1% in Gemma-2-2B and in Mistral-7B, as good as the prompt itself (78.9% and 79.0%). End-to-end distillation gives 80.3% and 70.2%. In what we could read, these works put instructions and examples into the weights and not whole texts, single facts are still hard for them, and none uses the split to save memory.
 
-*In this project.* Paper 1 had both goals from the start, and the three input rules that Table 9 compares. One of them, `sequential`, taught one block at a time on the finished blocks below it, and `docs/memory.md` plans to stream models of 120 billion parameters that way. In July it trained all weights of Qwen3-0.6B in 1.46 GB, against 9.45 GB end to end, but the model recited no line of the poem.[^july] The code was removed on 20 July. The results below are a reason to bring it back.
+*In this project.* Paper 1 had both goals from the start, and the three input rules that Table 9 compares. One of them, `sequential`, taught one block at a time on the finished blocks below it, and `docs/memory.md` plans to stream models of 120 billion parameters that way. In July it trained all weights of Qwen3-0.6B in 1.46 GB, but the model recited no line of the poem.[^july] The code was removed on 20 July. The results below are a reason to bring it back.
 
 [^july]: `runs/results.md` at commit cace4e5 (runs `lw_seq_0p6b_rag` and `lw_seq_bf16_0p6b_rag`) and `docs/memory.md` at commit 3eff7a1.
 
@@ -225,7 +225,8 @@ Others also train with little memory. A model can be streamed layer by layer thr
 ### 9.5 What this does not give
 
 - **Only what the prompt can teach.** The student learns to act as if a text stood in its prompt. A labelled task fits this form when the answer or a worked example is put into the teacher's prompt, as in [12]. We have not tried it.
-- **Less room than end-to-end training** (Table 2), and no signal from the output that tells a block what matters.
+- **No signal from the output** tells a block which of its errors matter for the words that come out.
+- For comparison we had also trained through the whole model. The project does not count such runs as results, so nothing is reported from them here (since the revision of 26 December 2026).
 - **The harm of Section 5.** The adapters still have to be switched.
 - **Order.** The memory is split completely, the time is not: either the blocks learn one after the other, or they exchange their states many times.
 - **Disk.** The states of all texts have to wait somewhere while the sweep climbs. In Qwen3-32B one state takes about 10 kB in 16 bits. A million tokens take 10 GB for the student, and several times that for the teacher, whose prompt is longer.
@@ -234,7 +235,7 @@ Others also train with little memory. A model can be streamed layer by layer thr
 
 ### 9.6 Other related work
 
-Parametric RAG [3] stores each document in its own LoRA adapter and merges the adapters that a retriever selects; the adapters are trained end to end, and the retriever works on the documents' text. A later variant learns a router that picks the adapters [7]. Context distillation as latent memory management [36] also gives every context its own LoRA adapter, found by retrieval and a gate. Here nothing is trained to pick the memory: the one that finds the request most likely is used. Pletenev et al. [4] measure how many facts a LoRA adapter takes before the model suffers. Allen-Zhu and Li [5] find that language models trained end to end can store about 2 bits of knowledge per parameter. Our memory of 32 passages holds {bits} bits of text (the untouched model needs {bpt} bits per token) in 16 million numbers, less than a thousandth of a bit per number. The equation asks every block to reproduce a state of 576 numbers for every token. That is the price of learning without a signal from the output.
+Parametric RAG [3] stores each document in its own LoRA adapter and merges the adapters that a retriever selects; the adapters are trained end to end, and the retriever works on the documents' text. MEGa [39] also gives every text an adapter of its own. The question itself switches it on, by its likeness to the stored texts, and the model may recall the text before it answers. A later variant learns a router that picks the adapters [7]. Context distillation as latent memory management [36] also gives every context its own LoRA adapter, found by retrieval and a gate. Here nothing is trained to pick the memory: the one that finds the request most likely is used. Pletenev et al. [4] measure how many facts a LoRA adapter takes before the model suffers. Allen-Zhu and Li [5] find that language models trained end to end can store about 2 bits of knowledge per parameter. Our memory of 32 passages holds {bits} bits of text (the untouched model needs {bpt} bits per token) in 16 million numbers, less than a thousandth of a bit per number. The equation asks every block to reproduce a state of 576 numbers for every token. That is the price of learning without a signal from the output.
 
 ## 10. Limits
 
@@ -290,3 +291,4 @@ Parametric RAG [3] stores each document in its own LoRA adapter and merges the a
 36. Context Distillation as Latent Memory Management. 2026. arXiv:2605.28889. (Read in abstract only.)
 37. X. R. Davey, D. Broman. SilverSpoon-KD: A General-Purpose Toolkit for Knowledge Distillation. November 2026. arXiv:2611.22842. (Read in excerpts only.)
 38. B. Yang, J. Fan, Z. Zhu, H. Ma, G. Liu. Training-Free On-Policy Distillation. October 2026. arXiv:2610.22236. (Read in excerpts only.)
+39. X. Pan, E. Hahami, Z. Zhang, H. Sompolinsky. Memorization and Knowledge Injection in Gated LLMs. 2025. arXiv:2504.21239.
