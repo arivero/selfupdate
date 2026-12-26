@@ -72,7 +72,7 @@ M=models/SmolLM2-135M-Instruct
   passages teach almost equally well ([EXPERIMENTS.md](../EXPERIMENTS.md)).
 - `--clock` prints how long the parts of the work on each block take.
 - `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
-  `quick.c`: the same gradients in 56 to 85% of the time on a card, because the numbers travel less between the card and its memory.
+  `quick.c`: the same gradients in 45 to 85% of the time on a card, because the numbers travel less between the card and its memory.
   [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
   about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
@@ -121,6 +121,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `block.c` | one transformer block, there and back, with one MLP or with experts: the page to read first |
 | `quick.c`, `quick.h` | the same training step, made for speed |
 | `quick_cuda.cu`, `quick_cpu.c` | ... its loops on an NVIDIA card, and in plain C with OpenMP |
+| `attend_cuda.cu` | ... its attention in bfloat16, written for the card's tensor cores without NVIDIA's library |
 | `learn.c` | a memory that grows while the model talks |
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
@@ -181,6 +182,8 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
   A second review the same day was about speed. In its view the step with bfloat16 (then 11.6 ms in Qwen3-0.6B with rank 16) is close to what this card can
   do with this arithmetic: 10 ms at best. It named packs of texts whose heights did not suit cuBLAS, which cost 0.3 ms, and places in
   the quick step where unusual sizes or numbers would have gone wrong. They are repaired.
+  In a third one it wrote code: one group of 32 threads for each head in the loops around the attention, and the attention itself on the
+  tensor cores. It could not run anything, and both gave the right numbers at once. The step took 11.8 ms before and 10.5 after them.
 
 Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 tokens) and ordinary text of weight 1:
 

@@ -35,6 +35,17 @@ module blocks
     type(c_ptr) :: grad, to, big
     integer(c_long) :: cols, gu, gv, tu, tv, ld, second
   end type
+  integer, parameter :: AT_ONCE = 64
+  type, bind(C) :: span                                                 ! where a text is: its length, its first row in Z, its place among the cells, and that of its weights
+    integer(c_int) :: rows, first, base, high
+    integer(c_size_t) :: weights
+  end type
+  type, bind(C) :: triangles                                            ! what the attention on the tensor cores needs: see ../c/attend_cuda.cu
+    type(c_ptr) :: Q, K, V, Z, dQ, P, E
+    integer(c_long) :: ldz, heads, groups
+    real(c_float) :: scale
+    type(span) :: text(AT_ONCE)
+  end type
   type pack                                                             ! texts of similar length, side by side in the attention
     integer(c_long) :: first, texts, high
     integer(c_size_t) :: base, offset
@@ -197,6 +208,12 @@ module blocks
       integer(c_long), value :: texts, T, heads
       integer(c_int), value :: brief
     end subroutine
+    integer(c_int) function q_triangles(a, texts, longest, d, back) bind(C)
+      import :: triangles, c_long, c_int
+      type(triangles), intent(in) :: a
+      integer(c_long), value :: texts, longest, d
+      integer(c_int), value :: back
+    end function
     subroutine q_carry(rows_, ld, cells, seats, rows, heads, d, back, brief) bind(C)
       import :: c_ptr, c_long, c_int
       type(c_ptr), value :: rows_, cells, seats
@@ -498,9 +515,11 @@ contains
     integer(c_int), target :: lens(size(len))
     type(pack) :: packs(size(len))
     integer(c_long) :: n, T, all, share, many, out
-    integer(c_size_t) :: base, offset
+    integer(c_size_t) :: base, offset, weights
     integer :: i, j, k, r, text, order(size(len)), brief
     real(sp) :: focus
+    type(triangles), save :: whole
+    logical :: own
     type(c_ptr) :: qp, kp, vp, zp, p, dS, dp, a, bb, z, o, gu, mm, lack
     s => b%q; n = size(c); brief = merge(1, 0, way == 2); share = Hs / Gs; out = HD + 2 * GD; focus = 1 / sqrt(real(d, sp))
     ! who sits where: the longest texts first
@@ -515,7 +534,7 @@ contains
     end do
     if (allocated(seats)) then; if (size(seats) < n) deallocate (seats); end if
     if (.not. allocated(seats)) allocate (seats(n + n / 8))
-    base = 0; offset = 0; i = 1; k = 0
+    base = 0; offset = 0; i = 1; k = 0; weights = 0; own = brief == 1 .and. size(len) <= AT_ONCE .and. mod(s%ldz, 2_c_long) == 0
     do while (i <= size(len))
       T = (len(order(i)) + 7) / 8 * 8; k = k + 1; packs(k) = pack(i - 1, 0, T, base, offset); j = i          ! such heights suit cuBLAS best
       do while (j <= size(len))
@@ -527,7 +546,8 @@ contains
             seats(start(text) + r) = seat(at(l%x, (from(text) - 1 + r) * H), at(l%goal, (from(text) - 1 + r) * H), spot(l%known, (from(text) - 1 + r) * s%ldk), int(base), int(T), r, j - 1)
           end do
         end associate
-        base = base + T; j = j + 1
+        if (own) whole%text(j) = span(len(text), start(text) - 1, int(base), int(T), weights)
+        weights = weights + int(Hs, c_size_t) * len(text) * (len(text) + mod(len(text), 2)); base = base + T; j = j + 1
       end do
       packs(k)%texts = j - i; offset = offset + (j - i) * Hs * T * T; i = j
     end do
@@ -546,13 +566,16 @@ contains
     call q_enter(s%qp(1), s%seats(1), n, H, s%more(1), out, b%normq, cs, Hs, D1, eps, brief)
     call q_enter(s%kp(1), s%seats(1), n, H + HD, spot(s%more(1), HD), out, b%normk, cs, Gs, D1, eps, brief)
     call q_enter(s%vp(1), s%seats(1), n, H + HD + GD, spot(s%more(1), HD + GD), out, c_null_ptr, c_null_ptr, Gs, D1, eps, brief)
-    do i = 1, k
+    whole%Q = s%qp(1); whole%K = s%kp(1); whole%V = s%vp(1); whole%Z = z; whole%dQ = s%zp(1); whole%P = s%p(1); whole%E = s%dp(1)
+    whole%ldz = s%ldz; whole%heads = Hs; whole%groups = Gs; whole%scale = focus
+    if (own) own = q_triangles(whole, size(len, kind=c_long), int(maxval(len), c_long), D1, 0) == 1
+    do i = 1, merge(0, k, own)
       call pointers(packs(i))
       call q_product(way, 0, 1, all, T, D1, focus, qp, D1, all * D1, kp, D1, T * D1, 0.0, dS, T, all * T, 1, many)
       call q_choose(p, dS, spot4(s%len(1), packs(i)%first), packs(i)%texts, T, Hs, brief)
       call q_product(way, 0, 0, all, D1, T, 1.0, p, T, all * T, vp, D1, T * D1, 0.0, zp, D1, all * D1, 0, many)
     end do
-    call q_carry(z, s%ldz, s%zp(1), s%seats(1), n, Hs, D1, 0, brief)
+    if (.not. own) call q_carry(z, s%ldz, s%zp(1), s%seats(1), n, Hs, D1, 0, brief)
     call behind(b, s%g(OUTPUT), n, z, s%ldz); call large(s, s%g(OUTPUT), .false., n, z, s%ldz, 0.0, o, s%ldo)
     ! the residual sum, and the MLP. lack is mid - goal first, and then the block's output less the goal
     call q_middle(s%mid(1), bb, s%ldb, lack, s%s(1), o, s%ldo, s%seats(1), b%norm2, n, H, 1.0, eps, brief)
@@ -567,8 +590,9 @@ contains
     call learned(b, s%g(MLP), n, bb, s%ldb, gu, s%ldg, spot(gu, 2 * M), s%ldg); call large(s, s%g(MLP), .true., n, gu, s%ldg, 0.0, bb, s%ldb)
     call q_middle_back(o, s%ldo, bb, s%ldb, s%mid(1), lack, s%s(1), s%c(1), b%norm2, n, H, 1.0, brief)
     call learned(b, s%g(OUTPUT), n, z, s%ldz, o, s%ldo, spot(o, H), s%ldo); call large(s, s%g(OUTPUT), .true., n, o, s%ldo, 0.0, z, s%ldz)
-    call q_carry(z, s%ldz, s%zp(1), s%seats(1), n, Hs, D1, 1, brief)
-    do i = 1, k
+    if (own) i = q_triangles(whole, size(len, kind=c_long), int(maxval(len), c_long), D1, 1)
+    if (.not. own) call q_carry(z, s%ldz, s%zp(1), s%seats(1), n, Hs, D1, 1, brief)
+    do i = 1, merge(0, k, own)
       call pointers(packs(i))
       call q_product(way, 0, 1, all, T, D1, 1.0, zp, D1, all * D1, vp, D1, T * D1, 0.0, dS, T, all * T, 0, many)
       call q_product(way, 1, 0, T, D1, all, 1.0, p, T, all * T, zp, D1, all * D1, 0.0, vp, D1, T * D1, 0, many)       ! vp is now dv,

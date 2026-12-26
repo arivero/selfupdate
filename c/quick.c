@@ -167,6 +167,19 @@ static long packs_of(const Quick *q, long (*order)[2], long texts, int even, Pac
     }
     return !even || (base <= q->cells && offset <= q->weights) ? packs : 0;
 }
+/* where each text is, for q_triangles; 0 if there are too many of them, or no room */
+static int spans(const Quick *q, Texts *all, long (*order)[2], const Batch *n, const Pack *pack, long packs)
+{
+    size_t used = 0;
+    if (n->texts > TEXTS_AT_ONCE || q->ldz % 2) return 0;
+    for (const Pack *k = pack; k < pack + packs; k++)
+        for (long i = k->first; i < k->first + k->texts; i++) {
+            const long rows = order[i][0];
+            all->text[i] = (Span){rows, n->start[order[i][1]], k->base + (i - k->first) * k->high, k->high, used};
+            used += (size_t)q->b->heads * rows * (rows + rows % 2);
+        }
+    return used <= q->weights;
+}
 void quick_step(Quick *q, const Batch *n, const float *const *x, const float *const *y, const float *const *known, const float *c, float *err)
 {
     const Block *b = q->b;
@@ -200,8 +213,12 @@ void quick_step(Quick *q, const Batch *n, const float *const *x, const float *co
     q_enter(q->qp, seat, rows, H, q->more, out, b->normq, q->cs, heads, d, b->eps, brief);
     q_enter(q->kp, seat, rows, H + hd, AT(q->more, hd), out, b->normk, q->cs, groups, d, b->eps, brief);
     q_enter(q->vp, seat, rows, H + hd + gd, AT(q->more, hd + gd), out, NULL, NULL, groups, d, b->eps, brief);
-    q_attend(q->way, pack, packs, len, q->S, q->p, q->qp, q->kp, q->vp, q->zp, heads, groups, d, b->focus);
-    q_carry(q->z, q->ldz, q->zp, seat, rows, heads, d, 0, brief);
+    Texts all = {q->qp, q->kp, q->vp, q->z, q->zp, q->p, q->dp, q->ldz, heads, groups, b->focus, {{0}}};
+    const int own = brief && spans(q, &all, order, n, pack, packs) && q_triangles(&all, n->texts, order[0][0], d, 0);
+    if (!own) {
+        q_attend(q->way, pack, packs, len, q->S, q->p, q->qp, q->kp, q->vp, q->zp, heads, groups, d, b->focus);
+        q_carry(q->z, q->ldz, q->zp, seat, rows, heads, d, 0, brief);
+    }
     behind(q, &g[OUT], rows, q->z, q->ldz), large(q, &g[OUT], 0, rows, 1, q->z, q->ldz, 0, q->o, q->ldo, 0);
     /* the residual sum, and the MLP. lack is mid - y first, and then the block's output less y */
     q_middle(q->mid, q->b_, q->ldb, q->lack, q->s, q->o, q->ldo, seat, b->norm2, rows, H, b->branch, b->eps, brief);
@@ -218,8 +235,11 @@ void quick_step(Quick *q, const Batch *n, const float *const *x, const float *co
     learned(q, &g[MLP], rows, q->b_, q->ldb, q->gu, q->ldg, NULL, 0), large(q, &g[MLP], 1, rows, 1, q->gu, q->ldg, 0, q->b_, q->ldb, 0);
     q_middle_back(dy, q->ldo, q->b_, q->ldb, q->mid, q->lack, q->s, c, b->norm2, rows, H, b->branch, brief);
     learned(q, &g[OUT], rows, q->z, q->ldz, dy, q->ldo, NULL, 0), large(q, &g[OUT], 1, rows, 1, dy, q->ldo, 0, q->z, q->ldz, 0);
-    q_carry(q->z, q->ldz, q->zp, seat, rows, heads, d, 1, brief);
-    q_attend_back(q->way, pack, packs, len, q->S, q->p, q->dp, q->qp, q->kp, q->vp, q->zp, heads, groups, d, b->focus);        /* zp, kp and vp are now dQ, dK and dV */
+    if (own) q_triangles(&all, n->texts, order[0][0], d, 1);
+    else {
+        q_carry(q->z, q->ldz, q->zp, seat, rows, heads, d, 1, brief);
+        q_attend_back(q->way, pack, packs, len, q->S, q->p, q->dp, q->qp, q->kp, q->vp, q->zp, heads, groups, d, b->focus);
+    }                                                                                          /* zp, kp and vp are now dQ, dK and dV */
     q_enter_back(dq, out, q->zp, seat, rows, H, q->more, out, b->normq, q->cs, heads, d, b->eps, brief);
     q_enter_back(AT(dq, hd), out, q->kp, seat, rows, H + hd, AT(q->more, hd), out, b->normk, q->cs, groups, d, b->eps, brief);
     q_enter_back(AT(dq, hd + gd), out, q->vp, seat, rows, H + hd + gd, AT(q->more, hd + gd), out, NULL, NULL, groups, d, b->eps, brief);

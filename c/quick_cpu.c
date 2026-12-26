@@ -90,6 +90,7 @@ void q_carry(Some *rows_, long ld, Some *cells, const Seat *seat, long rows, lon
 /* Each text for itself, and as few rows of each at a time as fit well into the cache: a row looks only at its own past, so a strip of rows needs only the
  * columns up to its end. */
 enum { STRIP = 28 };
+int q_triangles(const Texts *a, long texts, long longest, long d, int back) { (void)a, (void)texts, (void)longest, (void)d, (void)back; return 0; }
 double q_similar(void) { return 1; }
 long q_even(long rows) { return rows; }
 #define TEXTS _Pragma("omp parallel for collapse(2) schedule(dynamic)") for (long i = 0; i < texts; i++) for (long g = 0; g < groups; g++)

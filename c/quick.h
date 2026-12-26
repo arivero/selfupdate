@@ -62,6 +62,13 @@ void q_attend(int way, const Pack *pack, long packs, const unsigned *len, float 
               long d, float scale);
 void q_attend_back(int way, const Pack *pack, long packs, const unsigned *len, float *S, const Some *p, Some *dp, const Some *Q, Some *K, Some *V, Some *Z, long heads,
                    long groups, long d, float scale);
+/* The same without matrix products of a library and in one go, for bfloat16 on some cards (attend_cuda.cu); 0 if there is nothing for this device or these sizes.
+ * First Z, the sums of the values, and P, the weights of the attention, from Q, K and V. Then, with back = 1, Z holds the gradient at the sums, dQ becomes the
+ * gradient of Q, and K and V are overwritten by theirs. */
+enum { TEXTS_AT_ONCE = 64 };
+typedef struct { int rows, first, base, high; size_t weights; } Span;           /* one text: its rows, the first of them in Z, its seats among the cells (see Seat), and its place in P and E */
+typedef struct { Some *Q, *K, *V, *Z, *dQ, *P, *E; long ldz, heads, groups; float scale; Span text[TEXTS_AT_ONCE]; } Texts;
+int q_triangles(const Texts *a, long texts, long longest, long d, int back);
 void q_choose(Some *p, const float *S, const unsigned *len, long texts, long T, long heads, int brief);  /* scores to weights */
 void q_choose_back(Some *dp, const Some *dS, const Some *p, const unsigned *len, long texts, long T, long heads, int brief);
 void q_carry(Some *rows_, long ld, Some *cells, const Seat *seat, long rows, long heads, long d, int back, int brief);   /* cells to rows, or back */

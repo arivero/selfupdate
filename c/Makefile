@@ -19,11 +19,11 @@ sweep: $(SWEEP) quick_cpu.o ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
 say: say.o learn.o states.o $(MODELS) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
-sweep-cuda: $(SWEEP) quick_cuda.o ops_cuda.o
+sweep-cuda: $(SWEEP) quick_cuda.o attend_cuda.o ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 speed: speed.o block.o quick.o quick_cpu.o ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
-speed-cuda: speed.o block.o quick.o quick_cuda.o ops_cuda.o
+speed-cuda: speed.o block.o quick.o quick_cuda.o attend_cuda.o ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 say-cuda: say.o learn.o states.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
@@ -31,13 +31,14 @@ say-cuda: say.o learn.o states.o $(MODELS) ops_cuda.o
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
 quick_cuda.o: quick_cuda.cu quick.h block.h
+attend_cuda.o: attend_cuda.cu quick.h block.h
 ops_cuda.o: ops_cuda.cu ops.h
-ops_cuda.o quick_cuda.o:
+ops_cuda.o quick_cuda.o attend_cuda.o:
 	$(NVCC) -O3 -arch=$(strip $(ARCH)) -Xcompiler -fPIC -c $< -o $@
 
 libblock_cpu.so: block.o quick.o quick_cpu.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
-libblock_cuda.so: block.o quick.o quick_cuda.o ops_cuda.o
+libblock_cuda.so: block.o quick.o quick_cuda.o attend_cuda.o ops_cuda.o
 	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
 libequation_cpu.so: equation.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
