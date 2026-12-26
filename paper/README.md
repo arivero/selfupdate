@@ -1,0 +1,36 @@
+# The papers, and where to find each experiment
+
+The Pierre Menard Program asks whether a language model can move a text from its prompt into its weights, when every part of
+the model learns only from its own neighbourhood. The model is cut into its transformer blocks. The teacher is the same model with
+the text in its prompt, and each block learns alone to put out the states that the teacher has at the same place.
+
+| Paper | Question | What came out |
+|---|---|---|
+| [1](paper1.md) (July 2026) | Can a text be stored in this way at all? | A 0.6-billion-parameter model recited a poem of 715 lines nearly without error. Its last blocks had been trained on the text itself, though, so the paper now counts these runs as hybrids (see the erratum at its beginning). What it says about the depth at which texts are stored did not depend on that |
+| [2](paper2_what_to_memorize.md) (July 2026) | Which parts of a text are worth storing? | Tools to tell apart what a model does not know from what it only fails to look up. A working paper |
+| [3](paper3_recite_then_read.md) (24 December) | Can looking things up become memory? | Yes for the questions that were taught (30 of 32), no for others about the same passages (0 of 47). A model that learns to *recite* the passage first can then answer from it |
+| [4](paper4_how_much_fits.md) (25 December) | How much fits into one memory, and what does it cost? | 32 passages in the smallest model, a chapter of *Don Quijote* in two memories. While such a memory is on, it ruins other abilities |
+| [5](paper5_room_after_all.md) (25 December) | Do larger models hold more and suffer less? | They do. Training block by block, beside ordinary text, does much less harm than solving equations |
+| [6](paper6_larger_than_the_card.md) (26 December, draft) | Can a model learn that does not even fit on the graphics card? | Qwen3-14B and Qwen3-30B-A3B recite all 32 passages after lessons on a card with 12 GB, the first one from weights rounded to 4 bits |
+
+Papers 3 to 6 are the ones to start with. The dates show how fast this went, and each paper corrects its predecessors where that was
+necessary.
+
+## If you are interested in one experiment
+
+| Experiment | Told in | Programs and data |
+|---|---|---|
+| Questions answered without the passage, and why reciting helps | paper 3, Sections 5 and 6 | [`paper3_programs`](paper3_programs/README.md), [`paper3_data`](paper3_data/README.md) |
+| How many passages fit, in how many blocks | paper 4, Section 3; paper 5, Section 3 | [`paper4_programs`](paper4_programs/README.md), [`paper5_programs`](paper5_programs/README.md) (`capacity.py`) |
+| Chapter IX of *Don Quijote*, word for word | paper 4, Section 7; paper 5, Section 8 | `scripts/recite_text.py`, [`data/quijote`](../data/quijote) |
+| What a memory does to the rest of the model | paper 5, Sections 4, 5 and 7 | `damage.py` in [`paper5_programs`](paper5_programs/README.md), [`data/eval`](../data/eval) |
+| New questions about a taught text | paper 5, Section 9 | `questions.py`, `study_data.py`, `study_test.py` there |
+| Facts told in a conversation, which stay | [EXPERIMENTS.md](../EXPERIMENTS.md), last section | `tell.py`, `tell_test.py` there, `say --learn` in [`c`](../c/README.md), [`data/facts`](../data/facts/README.md) |
+| A system prompt written into the weights | paper 6, Section 6 | `bake_data.py`, `bake_test.py` there |
+| Models larger than the card, 4 bits, learning rates | paper 6 | [`paper6_programs`](paper6_programs/README.md), with every command |
+| C against Fortran against JAX: the same lesson in five programs | [`fortran`](../fortran/README.md#how-fast-is-it) | [`c`](../c/README.md), [`fortran`](../fortran/README.md), [`jax_sweep`](../jax_sweep/README.md) |
+
+## Files
+
+`paperN_data` holds the results behind each paper, one JSON object per line, and `paperN_programs` what produced them; both have a README of
+their own. The figures are in `figs`. `report_campaign_2026-07-04.pdf` is an early version of paper 1.

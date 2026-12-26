@@ -1,0 +1,71 @@
+# Repeating the experiments of paper 6
+
+Can a model learn a text block by block even if it is larger than the graphics card? And what do the weights lose when they are rounded to 4 bits on
+the way? [Paper 6](../paper6_larger_than_the_card.md) has the answers. Here are the commands. Everything ran on one RTX 3060 with 12 GB and 30 GB
+of main memory, with the programs in [`../../c`](../../c/README.md), which need `nvcc`, a C compiler and nothing else. Without a card, `make` builds `sweep` and
+`say` for the processor; the small lesson then takes minutes to hours.
+
+```bash
+cd c && make cuda
+M=/path/to/SmolLM2-135M-Instruct                     # a model folder as Hugging Face has it (config.json, *.safetensors, tokenizer.json)
+T=../data/squad/passages32.jsonl                     # the 32 passages, each with the request that shall bring it back
+P="--texts 32 --brief --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt"
+```
+
+## The small lesson, in half a minute
+
+```bash
+./sweep-cuda $M $T lesson $P --batch 16 --pieces 8 --steps 200 --rate 8e-3
+```
+
+The last lines say how many passages the model recites word for word (32 of 32 here) and how far ordinary text has moved. `lesson/` holds the adapters, which `./say-cuda $M
+--memory lesson` plugs in. Add `--tests ../data/eval/memory_tests_v2.jsonl` to see what else the model still knows.
+
+## Steps and learning rates (Figure 2)
+
+The same work can be cut into few large steps or many small ones. What decides is steps × learning rate.
+
+```bash
+for c in "16 8 400 1e-3" "16 8 400 2e-3" "16 8 400 4e-3" "8 4 800 4e-3" "32 16 200 8e-3"; do set -- $c
+  ./sweep-cuda $M $T rates_$1_$3_$4 $P --batch $1 --pieces $2 --steps $3 --rate $4 | grep recites; done
+```
+
+This is a part of the 56 lessons in [`steps_and_rates.jsonl`](../paper6_data/steps_and_rates.jsonl), which took about an hour. `steps_and_rates.py` draws the figure from them. In
+larger models high rates let single blocks run away: 0.004 is at the limit in Qwen3-0.6B and Qwen3-1.7B.
+
+## Rounding to 4 bits (Tables 2 and 3)
+
+```bash
+for r in plain scales feedback refit; do ./sweep-cuda $M $T bits4_$r $P --batch 8 --pieces 4 --steps 800 --rate 4e-3 --bits 4 --rule $r | grep recites; done
+```
+
+Each block learns in full resolution, is rounded, and the next one learns on what the rounded block puts out. With `refit` the block's last matrix is fitted
+once more after the rounding. SmolLM2 then recites all 32 passages from 4 bits. With the settings of Table 2 (`--batch 16 --pieces 8 --steps 400 --rate 1e-3`) it was 27, and 0 when the
+finished model was rounded at the end.
+
+## Fourteen and thirty billion parameters (Tables 1 and 4)
+
+```bash
+./sweep-cuda /path/to/Qwen3-14B $T qwen14 --texts 32 --brief --steps 800 --blocks 21-40 --bits 4 --rule refit --ridge 0.3 --damp 0.3 --packed qwen14.pack --states ram \
+    --windows 576 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt ../data/quijote/pg2000.txt --similar similar.json
+./say-cuda /path/to/Qwen3-14B --packed qwen14.pack --recite $T --room 420 --together 4
+./sweep-cuda /path/to/Qwen3-30B-A3B $T moe30 $P --steps 800 --blocks 25-48 --states ram --similar similar.json
+```
+
+The 14B took three and a half hours that day, 8.0 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. The training steps have become faster since. `similar.json` holds 600 requests
+that resemble the taught ones, with the untouched model's answers. They protect such requests; `neighbours.py` in [`paper5_programs`](../paper5_programs/README.md) writes them, and
+without `--similar` the lesson works as well but harms more. In the paper, *Don Quijote* had the pieces cut out that the Spanish test uses.
+
+## A system prompt in the weights (Table 5)
+
+`bake_data.py` and `bake_test.py` in [`paper5_programs`](../paper5_programs/README.md) let the model write its own requests, answer them with the system prompt in front, and
+later count how far it follows the prompt's rules without it.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `figs.py` | Figure 1: what tuning needs on the card, from [`needs.json`](../paper6_data/needs.json) and [`runs.jsonl`](../paper6_data/runs.jsonl) |
+| `steps_and_rates.py` | Figure 2 |
+
+The numbers of all runs are in [`paper6_data`](../paper6_data/README.md), the running notes with everything that failed in the last section of [EXPERIMENTS.md](../../EXPERIMENTS.md).

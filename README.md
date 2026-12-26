@@ -38,11 +38,13 @@ can be told facts while it talks and keeps them in its weights.
 gfortran and for NVIDIA's nvfortran, and [`jax_sweep/`](jax_sweep/README.md) has
 it in JAX. All of them first needed the same time, because all of them waited
 for the card's memory. A training step that sends fewer numbers through it takes
-56 to 85% of the time, and the lessons come out the same
+45 to 85% of the time, and the lessons come out the same
 ([how](fortran/README.md#how-fast-is-it)):
 
 ![Milliseconds for one training step in C, Fortran and JAX, by the book and with the quick step](fortran/race.png)
 
+Looking for one particular experiment? [`paper/README.md`](paper/README.md) lists
+them with the place where each is told and the programs and data behind it.
 [EXPERIMENTS.md](EXPERIMENTS.md) (last section) has the goals and the current
 state.
 
