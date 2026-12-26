@@ -490,15 +490,18 @@ limited by the disk.
 The usual methods need the whole model on the card. The two middle columns are the smallest amounts of card memory that
 [Unsloth's documentation](https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md) gives for
 them, by the number of parameters. On 12 GB they stop below 8 billion parameters in full resolution, and near 14 billion on
-4-bit weights. Such runs are not made here (see the standing order in `AGENTS.md`).
+4-bit weights. For Qwen3-30B-A3B the same documentation names [63 GB](https://unsloth.ai/docs/basics/faster-moe.md) in 16
+bits and [17.5 GB](https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune) in 4 bits, and the first of these
+pages advises against the 4-bit way for models with experts. So this model, taught here with 5.7 GB, is the first on the
+ladder that neither usual method reaches on a 12 GB card. Such runs are not made here (see the standing order in `AGENTS.md`).
 
 | Model | Weights in 16 bits | Usual method, 16 bits | Usual method, 4 bits | Block by block, measured | Status |
 |---|---|---|---|---|---|
 | Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
 | Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
 | **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
-| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | next, in the same way |
-| **Qwen3-30B-A3B**, experts | 61 GB | | | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
+| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | running, in the same way |
+| **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
 
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how

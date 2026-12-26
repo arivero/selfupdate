@@ -1,5 +1,5 @@
 """New questions for a model that runs with packed 4-bit weights: the answers come from the C program `say`, so models too large for the Python programs can be asked. usage: ask_packed.py MODEL_FOLDER PACKED PARTS.jsonl ix|machado|squad [N passages]
-PACKED: the file that sweep --packed wrote. The untouched model is asked with its published weights rounded to 4 bits (say --bits 4). Set SAY to the program.
+PACKED: the file that sweep --packed wrote; the untouched model is then asked with its published weights rounded to 4 bits (say --bits 4). Or the folder of an adapter; then both answer in full. Set SAY to the program.
     alone     the bare question
     shown     the untouched model with the text in its prompt
     told      the untouched model in one conversation: the request for the right part, the true part as its answer, then the question
@@ -32,7 +32,7 @@ if __name__ == "__main__":
         for q in Q:                                         # the part that holds the answer inside the evidence
             near = [p for p in P if any(a.lower() in flat(p["text"]).lower() for a in q["answers"])] or P; e = set(q["evidence"].split()); q["part"] = max(near, key=lambda p: len(e & set(flat(p["text"]).split())))
     row = lambda request, system=SYSTEM, limit=48: dict(system=system, request=request, limit=limit); bare = lambda q: about + q["question"] + short; after = lambda q, r: q["part"]["key"] + NEXT.format(r) + q["question"] + short
-    off = ["--bits", "4"]; on = ["--packed", packed]
+    off, on = ([], ["--memory", packed]) if Path(packed).is_dir() else (["--bits", "4"], ["--packed", packed])
     A = dict(alone=say(model, off, [row(bare(q)) for q in Q]), shown=say(model, off, [row(q["question"] + short, shown(q)) for q in Q]), told=say(model, off, [row(after(q, q["part"]["text"])) for q in Q]))
     need = [i for i, q in enumerate(Q) if right(q["answers"], A["shown"][i]) and not right(q["answers"], A["alone"][i])]
     use = list({q["part"]["key"]: q["part"] for q in Q}.values()); R = dict(zip([p["key"] for p in use], say(model, on, [row(p["key"], limit=words(len(p["text"].split()))) for p in use])))
