@@ -69,6 +69,7 @@ later count how far it follows the prompt's rules without it.
 | `figs.py` | Figure 1: what tuning needs on the card, from [`needs.json`](../paper6_data/needs.json) and [`runs.jsonl`](../paper6_data/runs.jsonl) |
 | `steps_and_rates.py` | Figure 2 |
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
+| `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |
 | `parts.py MODEL_FOLDER ADAPTERS ...` | is the change in the attention or in the MLP? For each kind of matrix |
 
 The numbers of all runs are in [`paper6_data`](../paper6_data/README.md), the running notes with everything that failed in the last section of [EXPERIMENTS.md](../../EXPERIMENTS.md).

@@ -824,7 +824,19 @@ layers that are taught (thousandths, 128 passages):
 
 The layers above repair most of it, but they learn this repair on the kind of text that is protected during the lesson. Spanish text, which is not, ends
 about 20% farther from the untouched model in both models. More room above while all layers learn, 32 and 96, keeps the rule and
-holds 108 and 109 passages. All these are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
+holds 108 and 109 passages. All these are single runs.
+
+**Which layer does the harm?** We gave the untouched Qwen3-0.6B the taught change of one single layer and let it read unseen text (divergence of its next words,
+in thousandths, English and Spanish):
+
+| The change of this layer alone | 15 | 16 | 17 | 22 | 26 | 28 | all layers together |
+|---|---|---|---|---|---|---|---|
+| from the lesson for all layers, 128 and 128 | 2, 2 | 1, 1 | 3, 5 | 12, 40 | 8, 54 | 16, 183 | 101, 451 |
+| from the lesson for the upper half, 0 and 128 | 13, 16 | 7, 11 | 6, 9 | 12, 40 | 8, 57 | 16, 329 | 103, 557 |
+
+The first taught layer of the half lesson breaks six to eight times as much as the same layer does when the ones below it have learned as well. The most
+harmful single layer is the last one in both lessons, and nearly only in Spanish, which was not protected. That speaks for protecting more
+kinds of text; the lessons for the large models protect Spanish, too. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
