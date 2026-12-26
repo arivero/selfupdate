@@ -855,42 +855,60 @@ paper 5 were put into the prompt, and the model recited one of them. For every l
 
 - **attention:** how much of it goes from the words of the answer to the text;
 - **missing:** the layer gets the teacher's states, but without the rows of the text, as in the lesson. How far does its output move, relative
-  to its size? This is what the lesson asks of the layer;
+  to its size? This is what the lesson asks of the layer. No word counts more than its own size (see "Giants" below);
 - **learned:** how much of the missing part the taught layer puts out by itself, after lessons for all layers;
 - **hidden:** how sure is the model of each word of the passage if the text is hidden from a layer upwards, or up to a layer?
 
-![Attention to the text, the missing and the learned part, and the text hidden, for each layer of two models](paper/figs/attends.png)
+![Attention to the text, the missing and the learned part, and the text hidden, for each layer of three models](paper/figs/attends.png)
 
-| | SmolLM2-135M | Qwen3-0.6B |
-|---|---|---|
-| Layers | 30 | 28 |
-| Share of the attention that goes to the text, smallest and largest layer | 7%, 73% | 3%, 45% |
-| The five layers that take most from it | 3, 15, 19, 21, 24 | 4, 7, 9, 17, 22 |
-| They hold of all that is missing | 65% | 41% |
-| The lower half of the layers holds | 38% | 48% |
-| Layers that take next to nothing (less than 1 thousandth) | 14, 26 | 28 |
-| Learned of all that is missing | 83% | 86% |
-| Rank correlation: missing and learned | 0.93 | 0.99 |
-| Rank correlation: attention and missing | 0.62 | 0.77 |
-| The text can be hidden from this layer upwards without a loss | 25 | 26 |
-| Recited if the text is hidden in the lower half | 5 of 16, 87% sure of a word | 0 of 9, 61% sure of a word |
-| The single layer that is missed most | 19: 3 of 16 | 7: 7 of 9 |
+| | SmolLM2-135M | Qwen3-0.6B | Qwen3-1.7B |
+|---|---|---|---|
+| Layers | 30 | 28 | 28 |
+| Share of the attention that goes to the text, smallest and largest layer | 7%, 73% | 3%, 45% | 6%, 45% |
+| The five layers that take most from it | 15, 18, 19, 21, 24 | 4, 7, 9, 17, 22 | 4, 7, 17, 19, 22 |
+| They hold of all that is missing | 64% | 41% | 39% |
+| The lower half of the layers holds | 32% | 48% | 46% |
+| Layers that take next to nothing (less than 1 thousandth) | 14, 26 | 28 | none |
+| Learned of all that is missing | 81% | 86% | 83% |
+| Rank correlation: missing and learned | 0.93 | 0.99 | 0.98 |
+| Rank correlation: attention and missing | 0.62 | 0.77 | 0.74 |
+| The text can be hidden from this layer upwards without a loss | 25 | 26 | 26 |
+| Recited if the text is hidden in the lower half | 5 of 16, 87% sure of a word | 0 of 9, 61% sure of a word | 0 of 10, 41% sure of a word |
+| The single layer that is missed most | 19: 3 of 16 | 7: 7 of 9 | 22: 9 of 10 |
 
 **What a layer learns follows what it takes from the text.** Layers 1 to 27 of Qwen3-0.6B learned 68 to 96% of what they were missing. The last
-one misses nothing and learned nothing. In SmolLM2 the layers 26 and 30 learned nothing, and they miss 0.5 and 1.8 thousandths.
+one misses nothing and learned nothing. In Qwen3-1.7B the last layer does miss something, 16 thousandths, and it learned 12 of them. In SmolLM2 the layers
+26 and 30 learned nothing, and they miss 0.5 and 1.8 thousandths.
 
-**In these two models the last layers do not need the text.** It can be hidden from layer 25 upwards in SmolLM2 and from layer 26 upwards in
-Qwen3-0.6B, and every passage is still recited. These layers hold 3% of all that is missing. This is no general rule: the last layer of
-Qwen3-1.7B misses 15 thousandths without the text. The larger models are being measured.
+**At the end the text is no longer needed.** It can be hidden from layer 25 or 26 upwards in these three models, and every passage is still
+recited. These layers hold 3 to 5% of all that is missing.
 
-**The lower half holds a good part of it,** 38% and 48%. If the text is hidden there, SmolLM2 recites 5 of 16 passages and Qwen3-0.6B none of 9.
-Lessons for the upper half only, as in several runs before this evening, leave that out, and the first taught layer has to make up for it. In
-Qwen3-0.6B its error started at 0.36, and at 0.02 when the layers below it had been taught as well. With 32 passages both kinds of lesson end
-with 30 recited.
+**The lower half takes much of it.** In every Qwen3 model it holds about half, 46 to 56%, and 32% in SmolLM2. If the text is hidden there, SmolLM2
+recites 5 of 16 passages and the two Qwen3 models none. If a lesson leaves the lower half out, the first taught layer has to make up for it. In
+Qwen3-0.6B its error started at 0.36, and at 0.02 when the layers below it had been taught as well.
+
+**The larger the model, the more evenly the layers share the text.** The same measurement for models up to 14 billion parameters, one block on the card at a
+time:
+
+![What each layer takes from a text in the prompt, in six models](paper/figs/six_models.png)
+
+| | Layers | The five that take most | They hold | The lower half holds | The last layer misses, thousandths | Giants |
+|---|---|---|---|---|---|---|
+| SmolLM2-135M | 30 | 15, 18, 19, 21, 24 | 64% | 32% | 2 | layer 3 |
+| Qwen3-0.6B | 28 | 4, 7, 9, 17, 22 | 41% | 48% | 0.3 | none |
+| Qwen3-1.7B | 28 | 4, 7, 17, 19, 22 | 39% | 46% | 16 | none |
+| Qwen3-4B | 36 | 14, 16, 18, 21, 36 | 40% | 54% | 113 | layers 2, 17 |
+| Qwen3-8B | 36 | 14, 16, 21, 23, 25 | 28% | 56% | 17 | layers 16, 17 |
+| Qwen3-14B | 40 | 19, 20, 22, 24, 29 | 26% | 49% | 11 | layer 20 |
+
+**Giants.** In a few layers near the middle some words without content grow enormously if the text is missing. In layer 17 of Qwen3-4B a word " the" and a
+single space have the size 0.7 with the text in the prompt and about 100 without it. Such giant states are known as resting places of the
+attention; without the text the model seems to choose others. A handful of them would decide the mean of the whole layer, and so no word counts more
+than its own size here. For the lesson they are real: the taught layer has to stop them.
 
 **Attention alone misleads.** The layers 4 to 9 of SmolLM2 spend 59 to 73% of their attention on the text and take 8 to 16 thousandths from it.
 Layer 19 spends 27% and takes 106. It is also the one layer that this model cannot spare: with the text hidden there and nowhere else, 3 of
-16 passages are recited. Qwen3-0.6B gets by without any single layer (7 of 9 passages at worst).
+16 passages are recited. The two Qwen3 models get by without any single layer (7 of 9 passages at worst).
 
 **Models in which only a few layers see far.** In Gemma 3 270M 3 of 18 layers attend to more than the last 512 tokens, and in Qwen3.5-0.8B 6 of
 24 have full attention. These few take 94% and 92% of what all layers together take from a text nearby, and 100% and 98% if 900 other
