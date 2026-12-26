@@ -70,6 +70,17 @@ M=models/SmolLM2-135M-Instruct
   of 32 passages at the rate 0.001 and 31 or 32 at 0.002 and 0.004. At 0.008 some blocks diverge, and the program repeats them at a lower
   rate. `--batch` and `--pieces` say how many passages and pieces of ordinary text a step has. At the same work and distance, steps of 4 to 32
   passages teach almost equally well ([EXPERIMENTS.md](../EXPERIMENTS.md)).
+- `--polar --follow --rate 0.2 --decay 0.2` takes other steps than Adam's; [`polar.h`](polar.h) explains them. The direction of a step is the momentum
+  with all its singular values made equal, as in Muon. Its length is measured by how far it moves the output of the matrix for 256 stored
+  inputs, and with `--follow` it is a share of the error that is left. In the first block of Qwen3-1.7B the rates 0.1, 0.2 and 0.4 end alike. Without `--follow` the length is the
+  same in every block (0.03 was the best of three rates). That can be more than a block has to learn: in block 2 of Qwen3-1.7B the loss
+  rose, and all blocks above inherited the disturbance. `--decay` lets the adapters shrink a little in every step. **This is an experiment; Adam
+  with 800 steps is the tested way.** Without `--follow` 400 of these steps recite as much as Adam in Qwen3-0.6B and change ordinary text
+  less, and in Qwen3-1.7B they lost ([EXPERIMENTS.md](../EXPERIMENTS.md), "Lessons for all layers"). Whole lessons with `--follow` are still to come. It needs one MLP
+  in each block and does not go together with `--finish`.
+- `--try "0.001,steps800 0.03,polar,decay0.5"` teaches every block once with each of these settings, all from the same start, prints what they
+  leave, and goes on with the best. Such a comparison flatters every setting, because the blocks below have been taught with the best one.
+- `--unseen 8` never learns from one of every eight pieces of ordinary text and prints how far it moves.
 - `--clock` prints how long the parts of the work on each block take.
 - `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
   `quick.c`: the same gradients in 45 to 85% of the time on a card, because the numbers travel less between the card and its memory.
@@ -91,7 +102,8 @@ M=models/SmolLM2-135M-Instruct
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
-- After every block the program compares the loss with the one before. If the training ran away, it repeats the block with a
+- If the loss of a block jumps, or rises for a while to twice its best value, the program goes back to a state from before that and continues with
+  half the rate. After every block it compares the loss with the one before. If the training ran away all the same, it repeats the block with a
   third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
 - `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
   Blocks without an adapter there stay as they are.
@@ -120,6 +132,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `say.c` | greedy answers with a cache for the tokens so far |
 | `block.c` | one transformer block, there and back, with one MLP or with experts: the page to read first |
 | `quick.c`, `quick.h` | the same training step, made for speed |
+| `polar.c`, `polar.h` | the steps of `--polar`, which take the place of Adam's |
 | `quick_cuda.cu`, `quick_cpu.c` | ... its loops on an NVIDIA card, and in plain C with OpenMP |
 | `attend_cuda.cu` | ... its attention in bfloat16, written for the card's tensor cores without NVIDIA's library |
 | `learn.c` | a memory that grows while the model talks |
@@ -135,7 +148,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs the twelve checks in [`test`](test/README.md) on the processor, `make test-cuda` eight of them on the card. They need Python
+`make test` runs the thirteen checks in [`test`](test/README.md) on the processor, `make test-cuda` nine of them on the card. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,

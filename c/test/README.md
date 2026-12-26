@@ -4,12 +4,13 @@ The programs in [`c`](../README.md) contain their own derivatives, solver, round
 without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
 numbers.
 
-## The twelve checks
+## The thirteen checks
 
 | Program | What is compared with what | Passes if |
 |---|---|---|
 | `block_against_torch.py` | one block of a real model: its output, 14 gradients and 40 steps of the optimizer, with PyTorch's automatic derivatives. By the book and by the quick step, exact and with 16-bit products | exact arithmetic: 2 parts in 100,000 |
 | `experts_against_torch.py` | small random blocks with experts, shaped like Qwen3-MoE and Granite-MoE, with the Transformers library | the same |
+| `polar_against_torch.py` | eight steps of `--polar` on a small random block, with the rule written out in PyTorch; each side with its own gradients | losses to 1 in 10,000, adapters to 1 in 100 |
 | `equation_against_numpy.py` | the equation that writes a text into a block without training, with NumPy's solution | fitted values to 1 in 10,000, or 2% for a small rank; the cost at most 1 in a million above the best |
 | `rounding_against_numpy.py` | weights rounded to 2, 3, 4, 5 and 8 bits, with the rule written out in NumPy | at most 20 of 1.28 million numbers differ |
 | `packing_against_numpy.py` | weights packed into 4 bits, and products with them, for 1 to 129 rows at a time | unpacked exactly; products agree up to rounding |
@@ -28,7 +29,7 @@ numbers.
 From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
 
 ```bash
-make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # all twelve on the processor
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # all thirteen on the processor
 make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
 ```
 

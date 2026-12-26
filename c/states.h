@@ -21,6 +21,7 @@ void uses(const Block *b, Tape *t, const States *s, const float *w, float *const
  * the states y that the block should give, also x' lack for the last matrix's inputs x: units x width. No experts here. */
 void grams(const Block *b, Tape *t, const States *s, const States *y, const float *w, float *const used[4], float *const gram[4], float *lack);
 float *importance(Tape *t, const States *y, long H);                    /* every token counts by its error relative to its own size */
+float *importance_of(Tape *t, const States *y, long H, const char *aside);     /* the same, and rows that stand aside do not decide which size is the smallest that counts */
 
 /* What the model says after each state, for one or two sets of `rows` states (on the card; they are changed): the first choice,
  * and if `next` is given the logarithm of the probability of next[r]. For two sets `apart` gets how far the distributions of

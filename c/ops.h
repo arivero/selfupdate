@@ -94,6 +94,10 @@ void agree(float *out, const float *x, const float *y, const float *where, long 
 /* K[r[i]][s[j]] += S[i][j]; the rows of K are ld numbers long, and no place is met twice */
 void deposit(float *K, long ld, const float *S, const float *r, const float *s, long m, long n);
 double inner(const float *a, const float *b, size_t n);         /* sum of a b */
+/* The same without waiting for the card: the sum lands in *to, which lies on the card, and the next two use it there. */
+void inner_later(const float *a, const float *b, size_t n, float *to);
+void to_unit(float *x, const float *square, size_t n);          /* x / sqrt(*square), and 0 if that is 0 */
+void step_along(float *y, const float *x, float h, float most, float far1, const float *square1, float far2, const float *square2, size_t n);     /* y -= h min(most, far1 / sqrt(*square1), far2 / sqrt(*square2)) x; without the last if square2 is NULL */
 void blend(float *y, float a, const float *x, float b, size_t n);       /* y = a x + b y */
 /* y = s x */
 void stretch(float *y, const float *x, float s, size_t n);

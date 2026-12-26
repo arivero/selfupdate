@@ -245,5 +245,6 @@ void quick_step(Quick *q, const Batch *n, const float *const *x, const float *co
     q_enter_back(AT(dq, hd + gd), out, q->vp, seat, rows, H + hd + gd, AT(q->more, hd + gd), out, NULL, NULL, groups, d, b->eps, brief);
     learned(q, &g[QKV], rows, q->a, H + g[QKV].r, dq, out, q->s3, g[QKV].r);
 }
+void quick_refresh(Quick *q) { q_learn(q->b->par, NULL, NULL, NULL, q->piece, q->b->pars, 0, 1, q->brief); }
 void quick_adam(Quick *q, float rate, int step) { q_learn(q->b->par, q->b->mean, q->b->square, NULL, q->piece, q->b->pars, rate, step, q->brief); }
 void quick_gradients(Quick *q) { q_learn(q->b->par, NULL, NULL, q->b->grad, q->piece, q->b->pars, 0, 1, q->brief); }

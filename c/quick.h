@@ -29,6 +29,7 @@ const float *quick_known_of(const Quick *q, const float *known, long row);
 /* The gradients from a batch. Text i has the states x[i], which shall become y[i], and known[i] is about them; c[r] is what row
  * r of the batch counts. err, if given, gets each row's mean square error. */
 void quick_step(Quick *q, const Batch *n, const float *const *x, const float *const *y, const float *const *known, const float *c, float *err);
+void quick_refresh(Quick *q);                           /* the block's adapters have been changed from outside */
 void quick_adam(Quick *q, float rate, int step);        /* the adapters learn from them */
 void quick_gradients(Quick *q);                         /* for tests: writes them to b->grad */
 

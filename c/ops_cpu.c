@@ -486,6 +486,20 @@ double inner(const float *a, const float *b, size_t n)
     free(s);
     return all;
 }
+void inner_later(const float *a, const float *b, size_t n, float *to) { *to = inner(a, b, n); }
+void to_unit(float *x, const float *square, size_t n)
+{
+    const float s = *square > 1e-36f ? 1 / sqrtf(*square) : 0;
+    #pragma omp parallel for simd
+    for (size_t i = 0; i < n; i++) x[i] *= s;
+}
+void step_along(float *y, const float *x, float h, float most, float far1, const float *square1, float far2, const float *square2, size_t n)
+{
+    most = fminf(most, far1 / sqrtf(fmaxf(*square1, 1e-36f)));
+    if (square2) most = fminf(most, far2 / sqrtf(fmaxf(*square2, 1e-36f)));
+    #pragma omp parallel for simd
+    for (size_t i = 0; i < n; i++) y[i] -= h * most * x[i];
+}
 void blend(float *y, float a, const float *x, float b, size_t n)
 {
     if (b == 0) { ALL for (size_t i = 0; i < n; i++) y[i] = a * x[i]; }          /* y may hold anything then */

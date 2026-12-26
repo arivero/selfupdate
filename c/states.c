@@ -134,13 +134,15 @@ void sizes(Tape *t, const States *a, const States *b, long H, float *out)       
     }
 }
 static int up(const void *a, const void *b) { const float x = *(const float *)a, y = *(const float *)b; return (x > y) - (x < y); }
-float *importance(Tape *t, const States *y, long H)      /* every token counts by its error relative to its own size */
+float *importance(Tape *t, const States *y, long H) { return importance_of(t, y, H, NULL); }
+float *importance_of(Tape *t, const States *y, long H, const char *aside)      /* every token counts by its error relative to its own size */
 {
     float *w = malloc((y->rows + 1) * sizeof *w), *s = malloc((y->rows + 1) * sizeof *s);
+    long n = 0;
     sizes(t, y, NULL, H, w);
-    memcpy(s, w, y->rows * sizeof *s);
-    qsort(s, y->rows, sizeof *s, up);
-    const float low = y->rows ? fmaxf(1e-3f * s[(y->rows - 1) / 2], 1e-12f) : 1;
+    for (long r = 0; r < y->rows; r++) if (!aside || !aside[r]) s[n++] = w[r];
+    qsort(s, n, sizeof *s, up);
+    const float low = n ? fmaxf(1e-3f * s[(n - 1) / 2], 1e-12f) : 1;
     for (long r = 0; r < y->rows; r++) w[r] = 1 / fmaxf(w[r], low);
     free(s);
     return w;

@@ -10,7 +10,7 @@ CFLAGS  = -std=c11 -D_GNU_SOURCE -O3 -march=native -ffp-contract=fast -fno-math-
 PYTHON  = python3
 MODEL   = models/SmolLM2-135M-Instruct
 MODELS  = block.o load.o rounding.o equation.o model.o tokenizer.o
-SWEEP   = sweep.o quick.o states.o tests.o $(MODELS)
+SWEEP   = sweep.o polar.o quick.o states.o tests.o $(MODELS)
 CUDALIB = -lcublas -lcudart -lstdc++
 
 cpu: sweep say
@@ -27,7 +27,7 @@ speed-cuda: speed.o block.o quick.o quick_cuda.o attend_cuda.o ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 say-cuda: say.o learn.o states.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-%.o: %.c block.h equation.h learn.h load.h model.h ops.h quick.h rounding.h states.h tests.h
+%.o: %.c block.h equation.h learn.h load.h model.h ops.h polar.h quick.h rounding.h states.h tests.h
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
 quick_cuda.o: quick_cuda.cu quick.h block.h
@@ -36,9 +36,9 @@ ops_cuda.o: ops_cuda.cu ops.h
 ops_cuda.o quick_cuda.o attend_cuda.o:
 	$(NVCC) -O3 -arch=$(strip $(ARCH)) -Xcompiler -fPIC -c $< -o $@
 
-libblock_cpu.so: block.o quick.o quick_cpu.o ops_cpu.o
+libblock_cpu.so: block.o polar.o quick.o quick_cpu.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
-libblock_cuda.so: block.o quick.o quick_cuda.o attend_cuda.o ops_cuda.o
+libblock_cuda.so: block.o polar.o quick.o quick_cuda.o attend_cuda.o ops_cuda.o
 	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
 libequation_cpu.so: equation.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
@@ -57,6 +57,7 @@ liblearn_cuda.so: learn.o states.o $(MODELS) ops_cuda.o
 test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so liblearn_cpu.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cpu.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cpu.so
+	$(PYTHON) test/polar_against_torch.py ./libblock_cpu.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cpu.so
 	$(PYTHON) test/rounding_against_numpy.py ./libload.so
 	$(PYTHON) test/packing_against_numpy.py ./libload.so
@@ -70,6 +71,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 test-cuda: sweep-cuda libblock_cuda.so libequation_cuda.so libload_cuda.so liblearn_cuda.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cuda.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cuda.so
+	$(PYTHON) test/polar_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cuda.so
 	$(PYTHON) test/packing_against_numpy.py ./libload_cuda.so
 	$(PYTHON) test/brief_against_torch.py ./libblock_cuda.so

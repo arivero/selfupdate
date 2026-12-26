@@ -413,6 +413,26 @@ double inner(const float *a, const float *b, size_t n)
     }
     return all;
 }
+void inner_later(const float *a, const float *b, size_t n, float *to)
+{
+    check(cublasSetPointerMode(blas(), CUBLAS_POINTER_MODE_DEVICE), "pointer mode");
+    check(cublasSdot(blas(), n, a, 1, b, 1, to), "inner product");
+    check(cublasSetPointerMode(blas(), CUBLAS_POINTER_MODE_HOST), "pointer mode");
+}
+__global__ void to_unit_k(float *x, const float *square, size_t n) { size_t i = HERE; if (i < n) x[i] = *square > 1e-36f ? x[i] / sqrtf(*square) : 0; }
+void to_unit(float *x, const float *square, size_t n) { to_unit_k<<<PER_NUMBER(n)>>>(x, square, n); }
+__global__ void step_along_k(float *y, const float *x, float h, float most, float far1, const float *square1, float far2, const float *square2, size_t n)
+{
+    size_t i = HERE;
+    if (i >= n) return;
+    most = fminf(most, far1 / sqrtf(fmaxf(*square1, 1e-36f)));
+    if (square2) most = fminf(most, far2 / sqrtf(fmaxf(*square2, 1e-36f)));
+    y[i] -= h * most * x[i];
+}
+void step_along(float *y, const float *x, float h, float most, float far1, const float *square1, float far2, const float *square2, size_t n)
+{
+    step_along_k<<<PER_NUMBER(n)>>>(y, x, h, most, far1, square1, far2, square2, n);
+}
 __global__ void blend_k(float *y, float a, const float *x, float b, size_t n) { size_t i = HERE; if (i < n) y[i] = a * x[i] + (b == 0 ? 0 : b * y[i]); }
 void blend(float *y, float a, const float *x, float b, size_t n) { blend_k<<<PER_NUMBER(n)>>>(y, a, x, b, n); }
 __global__ void stretch_k(float *y, const float *x, float s, size_t n) { size_t i = HERE; if (i < n) y[i] = s * x[i]; }
