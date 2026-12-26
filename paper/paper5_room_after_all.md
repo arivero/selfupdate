@@ -1,6 +1,6 @@
 # Room After All: Larger Models, and Memories That Do Less Harm
 
-**The Pierre Menard Program, paper 5 · 25 December 2026**
+**The Pierre Menard Program, paper 5 · 25 December 2026, revised 26 December**
 
 *Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 4](paper4_how_much_fits.md).*
 
@@ -249,13 +249,15 @@ The programs are in `paper/paper5_programs`, with a README, and the results in `
 | Model, steps per block | Program | Recited | Tokens right | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) | Card |
 |---------|------|------|-------|-------|------|-------|-----|---------|------|
 | SmolLM2-135M, 400 | Python | 22 | 99.5% | 59% | 85% | 72% | 83% | 39.0 (40.7) | |
-| | C | 19 | 99.3% | 66% | 83% | 72% | 82% | 41.0 (40.7) | 0.6 GB |
+| | C | 21 | 99.4% | 59% | 88% | 67% | 83% | 38.7 (40.7) | 0.6 GB |
 | Qwen3-0.6B, 1,000 | Python | 24 | 99.7% | 90% | 95% | 100% | 87% | 43.0 (45.3) | 4.1 GB |
 | | C | 24 | 99.7% | 86% | 92% | 98% | 87% | 45.7 (45.3) | 1.2 GB |
 | Qwen3-1.7B, 800 | Python | 31 | 99.97% | 92% | 98% | 100% | 88% | 52.7 (52.3) | |
 | | C | 32 | 100% | 93% | 95% | 100% | 89% | 52.3 (52.3) | 1.8 GB |
 
-With three seeds each, the C program recites 19, 18 and 18 passages in SmolLM2 and the Python program 22, 21 and 21. The reason is a shortcut of the card. In training the C program lets it round the factors of every product to 10 binary digits. With full products it recites 21, 23 and 20. A third version of the program, in Fortran, gave the clue: it always calculates in full and recites 21 passages with the first seed, with 99.42% of the tokens right, the same as the C program without the shortcut.
+With three seeds each, the Python program recites 22, 21 and 21 passages in SmolLM2 and the C program 21, 23 and 20. In its training steps the C program lets the card round the factors of its products to 10 binary digits. That changes nothing here. In full arithmetic the same seeds give the same numbers of passages, and what is learned differs by a tenth of a per cent. A third version of the program, in Fortran, also recites 21 passages with the first seed and has 99.42% of the tokens right, like the C program.
+
+*Correction, 26 December 2026.* The first edition said here that this rounding costs the C program about three passages. It had compared 19, 18 and 18 passages from a first version of the program with 21, 23 and 20 from a later one. The two versions draw different random numbers. In a lesson as tight as this one, 400 steps for 32 passages in the smallest model, chance moves the result between 18 and 23.
 
 ## References
 

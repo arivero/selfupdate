@@ -172,20 +172,21 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | memory on the card | 4.1 GB | 1.2 GB |
 | **Qwen3-1.7B**, blocks 15 to 28, 800 steps, similar requests protected: recited | 31 | 32 |
 | memory on the card | 6.5 GB | 1.8 GB |
-| **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 19, 18, 18; with `--exact` 21, 23, 20 |
-| tokens right | 99.5%, 99.3%, 99.4% | 99.3%, 99.2%, 99.3% |
-| error left in the last block | 0.0371, 0.0371, 0.0370 | 0.0370, 0.0369, 0.0370 |
-| ordinary text moved | 0.0160, 0.0160, 0.0162 | 0.0159, 0.0158, 0.0158 |
-| kept of reading, facts and copying (first seed) | 59%, 85%, 72% | 66%, 83%, 72% |
-| benchmark, 40.7 untouched (first seed) | 39.0 | 41.0 |
+| **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 21, 23, 20 |
+| tokens right | 99.5%, 99.3%, 99.4% | 99.4%, 99.5%, 99.4% |
+| error left in the last block | 0.0371, 0.0371, 0.0370 | 0.0370, 0.0367, 0.0369 |
+| ordinary text moved | 0.0160, 0.0160, 0.0162 | 0.0158, 0.0158, 0.0158 |
+| kept of reading, facts and copying (first seed) | 59%, 85%, 72% | 59%, 88%, 67% |
+| benchmark, 40.7 untouched (first seed) | 39.0 | 38.7 |
 | memory on the card | 2.6 GB | 0.6 GB |
 | **SmolLM2-135M**, equation of rank 256, no ordinary text: recited | 32 | 32 |
 | rank 256, weight 0.1: recited | 26 | 26 |
 
-With SmolLM2 at 400 steps the C program recites about three passages fewer than the Python program unless it is called with
-`--exact`. In training it lets the card round the factors of its products to 10 binary digits (TF32), which is faster in
-large models. Where a lesson is tight, as here, that costs a few passages. The [Fortran version](../fortran/README.md), which
-always calculates in full, led to this: with the same dice it recites the same 21 passages as `--exact`.
+In training the card rounds the factors of its products to 10 binary digits (TF32), and with `--brief` those of the products with
+the weights to 7. That costs nothing here: with the same random numbers SmolLM2 recites 21, 23 and 20 passages in all three
+arithmetics, also with `--exact`. This page once said that TF32 costs about three passages. That was wrong, because it compared two
+versions of the program that draw different random numbers. Chance moves this tight lesson between 18 and 23. The
+[Fortran version](../fortran/README.md), with the same random numbers, recites the same 21 passages with the first seed.
 
 ## Limits
 
