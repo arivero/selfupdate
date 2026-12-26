@@ -694,6 +694,30 @@ The owner asked for an outside review of the programs and the plan. Its defects 
    earlier recitations stay as they are.
 5. **The baked system prompt must be judged by its answers, too:** "No answer. Vale." would pass all three rules.
 
+### Many small steps teach better than few large ones (26 December)
+
+A token costs the same on the card whether it comes with 1,000 others or with 8,500 ([where the time goes](fortran/README.md#how-fast-is-it)).
+So the same amount of work can be spent on few large training steps or on many small ones. SmolLM2-135M was taught the 32 passages
+of paper 5 four times, always with the same number of tokens in all. Only the size of a step changed:
+
+| Passages and pieces of ordinary text in a step | Steps for each block | Recited, of 32, for three seeds | Words right | Error left in the last block | Ordinary text moved |
+|---|---|---|---|---|---|
+| 32 and 16 | 200 | 0, 0, 0 | 93.9% | 0.071 | 0.0174 |
+| 16 and 8 (all runs until then) | 400 | 21, 23, 20 | 99.4% | 0.037 | 0.0158 |
+| 8 and 4 | 800 | 29, 30, 29 | 99.9% | 0.023 | 0.0138 |
+| 4 and 2 | 1,600 | **31, 32, 32** | **100%** | 0.017 | **0.0124** |
+| for comparison, 2.5 times the work (paper 5): 16 and 8 | 1,000 | 32, one seed | 100% | 0.015 | 0.0121 |
+
+So the small steps reach with two fifths of the work what 1,000 large ones had reached, and they move ordinary text hardly more than those.
+At equal work they move it less. The whole lesson takes 65 seconds with 400 large steps, and 84 with the smallest ones here.
+
+What counts is the number of steps. With 16 passages but only 200 steps nothing is recited (84.5% of the words). With 8 passages and
+400 steps, the same number of passage tokens, it is 12 to 14 passages (98.9%). This looks like a property of the optimizer: Adam makes each step about as
+long as the learning rate says, however many tokens stand behind it.
+
+An idea from the outside review did not work: to count the error at only one token of every two, drawn by chance, which would halve
+the large products. The 400 steps then recite 6, 9 and 5 passages, and with one token of every four none.
+
 ### What a model already knows
 
 Share of the next words that the untouched models guess, in 24 pieces of 60 words from each text:
