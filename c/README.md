@@ -103,8 +103,8 @@ M=models/SmolLM2-135M-Instruct
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
-- If the loss of a block jumps, or rises for a while to twice its best value, the program goes back to a state from before that and continues with
-  half the rate. After every block it compares the loss with the one before. If the training ran away all the same, it repeats the block with a
+- If the loss of a block jumps, or rises for a while to twice its best value, and stays there for three steps in a row, the program goes back to a state
+  from before that and continues with half the rate. A single step says little, because some passages and requests are harder than others. After every block it compares the loss with the one before. If the training ran away all the same, it repeats the block with a
   third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
 - `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
   Blocks without an adapter there stay as they are.

@@ -438,6 +438,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
 {
     const long every = o->steps > 400 ? (o->steps + 39) / 40 : 10;
     double lately = 0, best = INFINITY, start_of_all = before, slower = 1, reach = sqrt(before);
+    int suspect = 0;                    /* so many steps in a row looked as if the lesson ran away */
     const size_t copy = 3 * b->pars;
     Copy safe[2] = {{0}};
     for (int i = 0; i < 2; i++) safe[i].all = copy * 8e-9 < card_free() - 1 ? card(copy) : ram(copy);
@@ -493,7 +494,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 for (long i = 0; i < few; i++) c[r + i] = i == one ? few * c[r + i] : 0;
             }
         }
-        const int look = s % 10 == 9;                   /* at the loss now and then: is it still falling? */
+        const int look = s % 10 == 9 || suspect;        /* at the loss now and then: is it still falling? */
         if (q) quick_step(q, &n, from_, to_, about, c, look ? t->sb : NULL);
         else {
             move(t->c, c, n.rows);
@@ -505,18 +506,22 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             double loss = 0;
             for (long r = 0; r < n.rows; r++) loss += (double)err[r] * c[r];
             const double smooth = s < 10 ? loss : 0.8 * lately + 0.2 * loss;
-            if (s > 10 && slower > 0.01 && (!isfinite(loss) || loss > 2.5 * lately || (s > 50 && smooth > 2 * best))) {   /* it jumps, or it has been rising for a while: back to the last but one good state, and on with half the rate */
+            /* It jumps, or it has been rising for a while? One step alone does not say so, for some passages and requests are harder than others: three in a row do,
+             * or one that is far out. Then back to the last but one good state, and on with half the rate. */
+            const int strange = s > 10 && slower > 0.01 && (!isfinite(loss) || loss > 2.5 * lately || (s > 50 && smooth > 2 * best && loss > 1.5 * best));
+            suspect = strange ? suspect + 1 : 0;
+            if (strange && (suspect == 3 || !isfinite(loss) || loss > 20 * lately)) {
                 slower /= 2, go_back(&safe[0], b), move(safe[1].all, safe[0].all, copy), safe[1].step = safe[0].step, safe[1].lately = safe[0].lately;
                 if (q) quick_refresh(q);
                 printf("    step %ld: the loss rose from %.4f to %.4f; back to step %ld with %g of the rate\n", s + 1, fmin(lately, best), loss, safe[0].step, slower), fflush(stdout);
-                lately = best = safe[0].lately, s = safe[0].step - 1;
+                lately = best = safe[0].lately, s = safe[0].step - 1, suspect = 0;
                 while (diary.count && diary.note[diary.count - 1].step > safe[0].step) diary.count--;
                 continue;
             }
-            lately = smooth;
-            if (lately <= best) {                       /* only while the loss falls: the state that has it, before the next step */
+            if (!strange) lately = smooth;
+            if (!strange && lately < 1.2 * best) {      /* only while the loss falls or stays: the state that has it, before the next step */
                 const Copy older = safe[0];
-                best = lately, safe[0] = safe[1], safe[1] = older, keep_copy(&safe[1], b, s, lately);
+                best = fmin(best, lately), safe[0] = safe[1], safe[1] = older, keep_copy(&safe[1], b, s, lately);
             }
             if (s < 10 && loss > start_of_all) start_of_all = loss;     /* the steps may weigh long and short texts differently from `before` */
             reach = sqrt(fmin(before, best));           /* it never grows, for a rising loss must not lengthen the steps */
