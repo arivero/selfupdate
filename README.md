@@ -25,9 +25,11 @@ similar ordinary requests protected, Qwen3-1.7B recites 31 of 32 passages and
 keeps nearly all its other abilities while the memory is on.
 
 [Paper 6](paper/paper6_larger_than_the_card.md) is a draft and still changes.
-It takes the method to models that are larger than the card: Qwen3-30B-A3B
-(61 GB of weights) taught with 5.7 GB of a 12 GB card, and Qwen3-8B taught in
-full resolution and rounded to 4 bits block by block.
+It takes the method to models that are larger than the 12 GB card. Qwen3-14B
+(29.5 GB of weights) was taught in full resolution and rounded to 4 bits block
+by block. It recites all 32 passages from a file of 7.4 GB, and its benchmark
+is 68.7 (69.3 before). Qwen3-30B-A3B (61 GB) learned them with 5.7 GB of the
+card.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. `say --learn` is a first trial of a model that

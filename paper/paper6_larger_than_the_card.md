@@ -6,7 +6,7 @@
 
 ## Abstract
 
-A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-30B-A3B, 61 GB of weights, to recite 32 of 32 passages with 5.7 GB of the card. The benchmark stayed at 63.3 (63.7 untouched). A model that has to run in 4 bits learns in full resolution too, and its blocks are rounded on the way, so that later blocks repair what rounding does to earlier ones. Qwen3-8B learned 32 passages in this way and recites 29 of them from 4-bit weights; Qwen3-14B is being taught while this is written. The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
+A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-14B in full resolution with 8.0 GB of the card. Its blocks were rounded to 4 bits on the way, so that later blocks repair what rounding does to earlier ones. From these 4-bit weights the model recites all 32 taught passages word for word. Its benchmark is 68.7, against 69.3 before teaching and rounding. Qwen3-30B-A3B, 61 GB of weights, learned the same passages in full resolution with 5.7 GB, and its benchmark stayed at 63.3 (63.7). The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
 
 ## 1. Two walls
 
@@ -38,7 +38,7 @@ The program is written in C and CUDA, about 5,000 lines, and needs no other libr
 
 Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router picks 8 of them for every token. Its weights take 61 GB in 16 bits. Every expert gets adapters of rank 8, the attention rank 64. We taught the upper 24 blocks.
 
-**Table 1.** Three models taught in full resolution on one RTX 3060. "Kept" is the share of right answers that stay the same word for word.
+**Table 1.** Two models taught in full resolution on one RTX 3060. "Kept" is the share of right answers that stay the same word for word.
 
 | Model | Weights | Card memory for the lesson | Time | Passages recited | Facts kept | Benchmark (untouched) |
 |---|---|---|---|---|---|---|
@@ -85,7 +85,11 @@ What does rounding cost a model that has learned nothing? In unseen prose the di
 |---|---|---|---|---|---|
 | Qwen3-8B | scales, 200 steps of repair below | 3.9 GB | 3.8 GB | 29 of 32 (99.86% of the tokens) | 60.0 / not yet measured / 63.0 |
 | Qwen3-8B | last fit | | | *not yet run* | |
-| Qwen3-14B | last fit | | | *running* | |
+| **Qwen3-14B** | last fit | 7.4 GB | 8.0 GB | **32 of 32** (100%) | 68.7 / not yet measured / 69.3 |
+
+**Fourteen billion parameters.** Qwen3-14B has 29.5 GB of weights in 16 bits, more than twice what the card holds. In 4 bits it runs on the card, and it is about the largest dense model that does. We taught its upper 20 blocks in full resolution and rounded all 40. The result is one file of 7.4 GB without any adapter beside it. Beside the 32 passages it still has nearly all that the untouched model has, which runs in 16 bits: 46 of 48 known facts, 29 of 31 answers about a passage in the prompt and 116 of 117 copied sentences come out word for word as before. In unseen English prose 89% of its most likely next words are the same, in Spanish 90%. These differences hold the cost of the teaching and of the rounding together. The whole lesson took about three and a half hours.
+
+Tuning on weights that are already rounded would also fit on this card (Figure 1). It trains adapters on top of a 4-bit model. Here every block learns with its full weights and the rounding comes afterwards, so nothing has to stay in 16 bits beside the packed model.
 
 In the last block of Qwen3-8B the training ran away at first, and nothing could be recited. The program now compares the loss before and after each block. If a block got worse, it is taught again with a third of the learning rate. The second attempt succeeded.
 

@@ -12,7 +12,7 @@ for y, m in enumerate(M):
     for k, (key, color, _) in enumerate(WAY):
         v = ours.get(m["model"]) if key == "ours" else m[key]; z = y + .27 * (1 - k)
         if v is None: a.text(.6, z, "running", va="center", fontsize=8.2, color=INK2); continue
-        a.barh(z, v, height=.23, color=color); a.text(v + .6, z, f"{v:g} GB", va="center", fontsize=8.5, zorder=4, bbox=dict(facecolor="white", edgecolor="none", pad=.8))
+        a.barh(z, v, height=.23, color=color); a.text(v + .6, z, (f"{v:.1f} GB" if key == "ours" else f"{v:g} GB"), va="center", fontsize=8.5, zorder=4, bbox=dict(facecolor="white", edgecolor="none", pad=.8))
 a.axvline(N["card"], color=INK2, lw=1.2, ls=(0, (6, 4)), zorder=3); a.text(N["card"] + .5, len(M) - .42, "this card: 12 GB", fontsize=8.2, color=INK2, va="center")
 a.set_yticks(range(len(M))); a.set_yticklabels([f"{m['model']}\n{m['weights_16_bits']:g} GB of weights" for m in M]); a.set_ylim(-.5, len(M) - .3); a.set_xlim(0, 70); a.set_xticks([])
 f.text(.012, .97, "Card memory for tuning", fontsize=11, va="top", fontweight="medium")
