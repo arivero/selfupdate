@@ -25,5 +25,8 @@ typedef struct Learner Learner;
 Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double heavy, double hold);
 /* n questions about the fact, and the answers that the student shall give without it. Returns the tokens in the equations. */
 long learner_tell(Learner *l, const char *system, const char *fact, char *const *question, char *const *answer, long n);
+/* A nap: everything told so far goes into one common equation for each block, from the bottom to the top, in place of the many
+ * small ones. No fact stands behind another then, and every block sees the final blocks below it. Returns the number of facts. */
+long learner_nap(Learner *l);
 void learner_on(Learner *l, int on);    /* the memory may be switched off and on */
 #endif

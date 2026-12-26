@@ -27,7 +27,8 @@ static const char USAGE[] =
     "  --limit 256      tokens per answer at most\n"
     "  --system TEXT    what the model is told first; You are a helpful assistant. if not given\n"
     "  --learn F        the model can be told things: /tell FACT writes a fact into its weights, within seconds, and every\n"
-    "                   later request is a new conversation. /off and /on switch what it was told. F is ordinary text on\n"
+    "                   later request is a new conversation. /nap puts all that it was told into one common\n"
+    "                   equation for each block, so that no fact stands behind another. /off and /on switch the memory. F is ordinary text on\n"
     "                   which it shall stay as it is; up to 4 files\n"
     "  --diary F        writes down what it was told, with its own questions and answers, as a lesson for sweep: the\n"
     "                   quick memory of the day can be taught slowly at night, with less harm\n"
@@ -271,6 +272,12 @@ static void tell(const Speaker *s, Learner *l, const char *system, const char *f
     for (long i = 0; i < n; i++) free(q[i].ids), free(q[i].answer);
     free(known), fflush(to);
 }
+static void nap(Learner *l, FILE *to)
+{
+    const double since = omp_get_wtime();
+    const long facts = learner_nap(l);
+    fprintf(to, "(all %ld facts in one equation for each block, %.1f s)\n", facts, omp_get_wtime() - since), fflush(to);
+}
 
 int main(int argc, char **argv)
 {
@@ -325,6 +332,7 @@ int main(int argc, char **argv)
         q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
     }
     for (long i = 0, n; i < all; i += n) {
+        if (q[i].tell && !strcmp(q[i].tell, "/nap")) { nap(learner, stderr), n = 1; continue; }
         if (q[i].tell) { tell(&s, learner, system, q[i].tell, stderr, diary), n = 1; continue; }
         for (n = 1; i + n < all && n < 8 * together && !q[i + n].tell;) n++;    /* so many at a time that answers appear on the way */
         answer(&s, q + i, n);
@@ -338,6 +346,7 @@ int main(int argc, char **argv)
     }
     if (recite) printf("%ld of %ld texts recited word for word\n", good, all);
     for (long i = first; i < argc && !file; i++) {
+        if (learner && !strcmp(argv[i], "/nap")) { nap(learner, stdout); continue; }
         if (learner && !strncmp(argv[i], "/tell ", 6)) { tell(&s, learner, system, argv[i] + 6, stdout, diary); continue; }
         char *a = ask(&s, system, argv[i], limit);
         printf("%s\n", a), free(a);
@@ -347,6 +356,7 @@ int main(int argc, char **argv)
             line[strcspn(line, "\n")] = 0;
             if (!*line) continue;
             if (learner && !strncmp(line, "/tell ", 6)) { tell(&s, learner, system, line + 6, stdout, diary); continue; }
+            if (learner && !strcmp(line, "/nap")) { nap(learner, stdout); continue; }
             if (learner && (!strcmp(line, "/off") || !strcmp(line, "/on"))) { learner_on(learner, line[2] == 'n'), printf("(%s)\n", line[2] == 'n' ? "with what it was told" : "without what it was told"); continue; }
             char *a = ask(&s, system, line, limit);
             printf("%s\n", a), free(a);
