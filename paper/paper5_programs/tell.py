@@ -28,7 +28,7 @@ class Listener(Growing):
         T = F.embedding(torch.tensor([ids + [self.net.end] * (n - len(ids)) for _, ids, _, _ in X], device=DEV), E).float(); S = F.embedding(torch.tensor([s + [self.net.end] * (m - len(s)) for s, _, _, _ in X], device=DEV), E).float()
         rows = [torch.arange(self.begin, len(s), device=DEV) for s, _, _, _ in X]; at = [torch.tensor(seen, device=DEV)[r] for (_, _, seen, _), r in zip(X, rows)]
         for L, l in enumerate(self.blocks):
-            T = self.net.step(l, T); k, o = self.net.step(l, S, True); o = o + self.change(L, k); want = torch.cat([T[i, a] for i, a in enumerate(at)]); K = torch.cat([k[i, r] for i, r in enumerate(rows)]); O = torch.cat([o[i, r] for i, r in enumerate(rows)])
+            T = torch.cat([self.net.step(l, x) for x in T.split(24)]); k, o = (torch.cat(x) for x in zip(*[self.net.step(l, x, True) for x in S.split(24)])); o = o + self.change(L, k); want = torch.cat([T[i, a] for i, a in enumerate(at)]); K = torch.cat([k[i, r] for i, r in enumerate(rows)]); O = torch.cat([o[i, r] for i, r in enumerate(rows)])
             w = (heavy * floor(want.square().mean(-1)).reciprocal()).sqrt()[:, None]; K, R = K * w, (want - O) * w; new = torch.zeros_like(self.D[L]); pieces = list(zip(K.split(2048), R.split(2048))); hold = self.hold if len(pieces) == 1 else 1
             for K, R in pieces:                                                         # many rows go one piece after the other, which gives the same as all at once
                 PK = self.P[L] @ K.T; KPK = (K @ PK).double(); one = torch.eye(len(K), device=DEV, dtype=torch.double); new += PK @ torch.cholesky_solve((R - K @ new).double(), torch.linalg.cholesky(one + KPK)).float()

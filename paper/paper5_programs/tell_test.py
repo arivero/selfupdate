@@ -1,9 +1,12 @@
 """Tells the C program `say --learn` facts one after the other and asks other questions about them, each in a new conversation. Everything happens in one run: first all questions with nothing told, then the facts, then all questions again.
-Beside them it asks 132 common facts (data/eval/memory_tests_v2.jsonl): does the model still know what it knew? usage: tell_test.py MODEL_FOLDER [HOW] [N facts] [a nap after so many facts]      HOW: options of `say`, e.g. "--bits 4"; set SAY to the program"""
+Beside them it asks 132 common facts (data/eval/memory_tests_v2.jsonl): does the model still know what it knew? `answered_alike` counts answers that are the same word for word, `common_right` those that hold a right answer. usage: tell_test.py MODEL_FOLDER [HOW] [N facts] [a nap after so many facts]      HOW: options of `say`, e.g. "--bits 4"; set SAY to the program"""
 import json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 from ask_packed import ROOT, SAY, norm, right
+
+src = (ROOT / "paper/paper4_programs/abilities.py").read_text(encoding="utf-8"); exec(src[src.index("FACTS ="):src.index("KNOW =")])          # short answers to common questions
+SHORT = {f"What is the {a}?": b.split("|") for a, b in (x.split("=") for x in FACTS.split(";"))} | {a: b.split("|") for a, b in (x.rsplit("=", 1) for x in OTHER.split(";"))}
 
 if __name__ == "__main__":
     model = sys.argv[1]; how = sys.argv[2].split() if len(sys.argv) > 2 else []; F = [json.loads(l) for l in open(ROOT / "data/facts/told.jsonl", encoding="utf-8")][:int(sys.argv[3]) if len(sys.argv) > 3 else 24]; nap = int(sys.argv[4]) if len(sys.argv) > 4 else 0
@@ -15,6 +18,7 @@ if __name__ == "__main__":
     A = [json.loads(l)["answer"] for l in p.stdout.splitlines()]; n, m = len(Q), len(asked); assert len(A) == 2 * m, (len(A), m); before, after = A[:m], A[m:]
     known = [i for i in range(n, m) if before[i]]; same = sum(norm(before[i]) == norm(after[i]) for i in known); told = re.findall(r"learned from (\d+) questions of its own, (\d+) tokens: ([\d.]+) s for the questions, ([\d.]+) s for the weights", p.stderr); naps = [float(x) for x in re.findall(r"in one equation for each block, ([\d.]+) s", p.stderr)]; mean = lambda k: round(sum(float(x[k]) for x in told) / max(1, len(told)), 2)
     clean = lambda s: norm(s.replace("*", "")); keep = sum(clean(before[i])[:40] == clean(after[i])[:40] for i in known)
-    row = dict(model=Path(model).name, how=" ".join(how), facts=len(F), learned=len(told), questions=n, right_before=sum(right(r, a) for (_, r), a in zip(Q, before)), right_after=sum(right(r, a) for (_, r), a in zip(Q, after)), common_facts=len(known), answered_alike=same, begins_alike=keep, own_questions=mean(0), seconds_questions=mean(2), seconds_weights=mean(3), naps=len(naps), seconds_nap=round(sum(naps) / max(1, len(naps)), 1))
+    row = dict(model=Path(model).name, how=" ".join(how), facts=len(F), learned=len(told), questions=n, right_before=sum(right(r, a) for (_, r), a in zip(Q, before)), right_after=sum(right(r, a) for (_, r), a in zip(Q, after)), common_facts=len(known), answered_alike=same, begins_alike=keep, **{f"common_right_{k}": sum(right(SHORT.get(q, r), a) for (q, r), a in zip(K, x[n:])) for k, x in (("before", before), ("after", after))}, own_questions=mean(0), seconds_questions=mean(2), seconds_weights=mean(3), naps=len(naps), seconds_nap=round(sum(naps) / max(1, len(naps)), 1))
     print("TOLD", json.dumps(row)); f = open(Path(os.environ.get("PAPER5_WORK", ".")) / "tell_test.jsonl", "a", encoding="utf-8"); f.write(json.dumps(row) + "\n")
+    Path(os.environ.get("PAPER5_WORK", "."), f"tell_answers_{Path(model).name}.json").write_text(json.dumps([dict(question=q, wanted=r, before=a, after=b) for (q, r), a, b in zip(Q + K, before, after)], ensure_ascii=False, indent=1), encoding="utf-8")
     for i in range(0, n, 6): print("  ", Q[i][0], "| wanted:", Q[i][1][0], "| before:", before[i][:60].replace("\n", " "), "| after:", after[i][:80].replace("\n", " "))

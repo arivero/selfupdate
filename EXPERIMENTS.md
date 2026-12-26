@@ -654,6 +654,22 @@ A nap brings back what has worn off, mostly of the older facts, at hardly any fu
 0.19 before). After the third one the first, middle and last eight facts keep 12, 14 and 14 of their 24 answers. With all facts in its prompt the model gives 63 of the 72. This is
 one run.
 
+**Larger models learn more this way and forget less.** The table above is from the Python program with weights in 16 bits. The C
+program does the same while it talks (`say MODEL --bits 4 --learn`), with weights in 4 bits and what it learns in 32. It was told
+the 24 facts one after the other, with a nap after every eight. Then it was asked the 72 new questions, and 132 common ones such
+as "What is the capital of France?", which show the harm. An answer counts as right if it contains the short solution.
+
+| Weights in 4 bits | New questions answered right, before and after | Common questions answered right, before and after | Time for a fact | for a nap |
+|---|---|---|---|---|
+| Qwen3-0.6B | 0, 29 of 72 | 119, 81 of 132 | 3 s | 27 s |
+| Qwen3-1.7B | 1, 45 | 127, 115 | 8 s | 87 s |
+| Qwen3-4B | 1, **54** | 130, **124** | 20 s | 296 s |
+
+The model writes 11 to 14 questions of its own about each fact and learns only from its answers to them. The smallest model pays
+for its 29 answers with a third of its common knowledge. The 4B pays with 6 of 130 answers. Each line is one run, with
+[`tell_test.py`](paper/paper5_programs/tell_test.py) (26 December). The matrices that protect earlier knowledge take 13.6 GB for the
+4B. They wait in main memory, and that is why its naps are slow.
+
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
 mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly
 (paper 5, Table 8). For comparison, a method that searches the change with gradients first and then solves for it
