@@ -760,6 +760,37 @@ token of every four. At 0.004 it works: 31, 32 and 32 with every second token (e
 with every fourth (0.021, 0.0143). It brings no advantage over training with half as many texts in all: 400 steps with 8 passages would need the
 same number of products and leave 0.018 and 0.0135. The program does not save any time with it yet, it only leaves the tokens out of the error.
 
+### Lessons for all layers (26 December, evening)
+
+Several lessons before this evening taught the upper half of the layers only, which saves half of the time; paper 5 had recommended it. By the
+owner's rule every lesson now covers all layers, each with its own loss. The first ones, with the 32 passages of paper 5 in full resolution and
+ordinary text at weight 1 (requests that resemble the lesson were not protected):
+
+| Model | Layers taught | Steps for each layer | Recited, of 32 | Error left behind the last layer | Benchmark (untouched) | Common facts kept | Divergence on unseen text, English and Spanish |
+|---|---|---|---|---|---|---|---|
+| Qwen3-0.6B | 15 to 28 | 800, Adam | 30 | 0.0155 | 42.7 (45.0) | 54% | 0.079, 0.342 |
+| Qwen3-0.6B | **all 28** | 800, Adam | 30 | 0.0150 | 45.0 (45.3) | 40% | 0.073, 0.317 |
+| Qwen3-0.6B | 15 to 28 | 400, polar | 30 | 0.0166 | 43.0 (45.0) | 53% | 0.054, 0.131 |
+| Qwen3-0.6B | **all 28** | 400, polar | 30 | 0.0163 | 44.3 (45.0) | 54% | 0.061, 0.152 |
+| Qwen3-1.7B | **all 28** | 800, Adam | **32** | 0.0213 | 51.7 (52.0) | 34% | 0.072, 0.203 |
+| Qwen3-1.7B | **all 28** | 400, polar | 31 | 0.0275 | 48.0 (52.3) | 40% | 0.094, 0.129 |
+
+These are single runs. All counts were confirmed by free writing: given nothing but the requests, the models write as many passages word for word
+as the table says.
+
+With 32 passages the lower half adds nothing to the recitation of Qwen3-0.6B. The benchmark suffers less with it, by 1.3 and 2.3 of 100
+points, which is 4 and 7 of 300 questions and could be chance. Whether the lower layers give more room is being tested with 128 passages. Qwen3-4B, 8B,
+14B and 30B-A3B follow with all layers.
+
+"Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
+singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
+[Ahn and others, 2025](https://arxiv.org/html/2504.05295)), and their length is measured by the change of the layer's output. Layer by layer
+200 of them had looked as good as 800 steps of Adam, because each layer started from the best result below it. In whole lessons it takes 400, and
+in Qwen3-1.7B Adam's lesson is the better one. There the harm began in layer 2. A step has a fixed length, relative to the output of the layer, and
+this layer has so little to learn that every step was larger than the error that was left. Its loss rose from 0.013 to 0.033 before it fell with
+the rate, and all layers above inherited the disturbance. Steps that follow the error that is left are being tried. The large models are taught with
+Adam.
+
 ### Which layers look at the text? (26 December)
 
 The teacher has the text in its prompt, the student has to do without it. So a layer can learn only what the teacher's layer takes from the
@@ -792,8 +823,9 @@ paper 5 were put into the prompt, and the model recited one of them. For every l
 **What a layer learns follows what it takes from the text.** Layers 1 to 27 of Qwen3-0.6B learned 68 to 96% of what they were missing. The last
 one misses nothing and learned nothing. In SmolLM2 the layers 26 and 30 learned nothing, and they miss 0.5 and 1.8 thousandths.
 
-**The last layers do not need the text.** It can be hidden from layer 25 upwards in SmolLM2 and from layer 26 upwards in Qwen3-0.6B, and every
-passage is still recited. These layers hold 3% of all that is missing.
+**In these two models the last layers do not need the text.** It can be hidden from layer 25 upwards in SmolLM2 and from layer 26 upwards in
+Qwen3-0.6B, and every passage is still recited. These layers hold 3% of all that is missing. This is no general rule: the last layer of
+Qwen3-1.7B misses 15 thousandths without the text. The larger models are being measured.
 
 **The lower half holds a good part of it,** 38% and 48%. If the text is hidden there, SmolLM2 recites 5 of 16 passages and Qwen3-0.6B none of 9.
 Lessons for the upper half only, as in several runs before this evening, leave that out, and the first taught layer has to make up for it. In
@@ -820,8 +852,8 @@ best. These are single runs.
 
 **Where the error of the last layer comes from.** The last layer of Qwen3-0.6B misses next to nothing, and yet the largest error is left behind it: 16
 thousandths, against 6 in front of it. It adds as little to an incoming error as any other layer, a factor of 1.25 (layers 2 to 27: 1.18 on
-average). But the state behind it is smaller, and so the same error weighs 2.35 times as much. The layers below have to leave less; the last one
-can hardly repair it.
+average). But the state behind it is smaller, and so the same error weighs 2.35 times as much. In Qwen3-1.7B these factors are 1.19 and 3.71.
+The layers below have to leave less; the last one can hardly repair it.
 
 **Pairs of layers.** The owner proposed to teach blocks of two layers, (1,2) (3,4) ... in one pass and (2,3) (4,5) ... in the next. Every layer
 keeps its own loss, and within a pair it also hears what its errors do to its neighbour. A first test took the last two layers of the
@@ -834,6 +866,16 @@ taught Qwen3-0.6B:
 | 400 more steps as a pair | 0.0130 | 31 |
 
 Most of the gain comes from the additional steps. This is one run; the whole weave over all layers follows.
+
+**What is known, and what seems to be new.** Geva and others ([2023](https://arxiv.org/html/2304.14767)) cut the attention between chosen words
+layer by layer, "attention knockout", to find where a model looks up a fact. Sia and others ([2024](https://arxiv.org/html/2403.04510)) hid the
+prompt "from a certain layer onwards" in translation. As here, the last layers hardly needed it, and the layers that mattered most for the
+task were the best ones to fine-tune. Wu and others ([2024](https://arxiv.org/html/2404.15574)) count "less than 5%" of all heads among those that
+copy from a long text. That attention alone does not say what a layer takes is known from Kobayashi and others
+([2020](https://arxiv.org/html/2004.10102)). With ordinary fine-tuning the picture differs: according to Doimo and others
+([2024](https://arxiv.org/html/2409.03662)) examples in the prompt act mainly "in the first half of the network" and fine-tuning "in the second half".
+We found no work that compares, for the same text, what every layer takes from the prompt with what it learns. That the two agree here is
+partly built into the method: every layer has its own loss, and what it has to supply is what the cut takes away.
 
 The programs are `attends.py`, `amplify.py` and `weave.py` in [`paper5_programs`](paper/paper5_programs/README.md).
 
