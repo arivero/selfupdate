@@ -16,6 +16,10 @@ There is a way around the second wall. Systems such as LoHan [4], SlideFormer [5
 
 Our machine has 12 GB on the card and 30 GB of main memory. The method of papers 3 to 5 suits it, because it never needs two blocks at once, and a block visits the card once for the whole lesson instead of twice for every step. Here we take it to models that fit on the card only when they are rounded, and to one that does not fit at all.
 
+![Card memory for tuning three models](figs/paper6_fig1.png)
+
+**Figure 1.** Card memory for tuning with adapters. With the whole model on the card: the least amounts in Unsloth's documentation [1, 2, 3], in 16 bits and with weights rounded to 4 bits. One block at a time: measured here. The systems of [4, 5, 6] also need less on the card, and 30 to 256 GB of main memory.
+
 ## 2. The sweep
 
 **The law** is that of the earlier papers. The teacher is the model with the text in its prompt, the student is the same model without it. For every block and every token that the student sees, the student's state after the block should equal the teacher's. No gradient passes from one block to another, and no logit enters.
@@ -44,6 +48,8 @@ Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router pick
 The large model kept all of its 18 reading answers and copied all 100 sentences. In unseen English prose 90% of its most likely next words stayed the same. Its Spanish suffered: 65% stayed the same, because the ordinary text of this first run was English only. The later runs have Spanish in it.
 
 The time follows from a simple count. Every training step takes each token forward and back through the parameters that work on it, four operations for each parameter and token. An RTX 3060 delivers about 40% of its peak in this program. For models with experts the time doubles, because many small products use the card badly. The formula gave 156 seconds for a block of Qwen3-30B-A3B, and the measured time was 158.
+
+These runs multiplied in TF32, where the card rounds the factors to 10 binary digits. It is faster still in bfloat16, with 7 digits, the form in which the models are published. For Qwen3-1.7B a training step then takes 43 milliseconds instead of 63, or 97 in full arithmetic. The lesson does not suffer: with three seeds SmolLM2 recites 21, 23 and 19 of 32 passages after such a training, and 21, 23 and 20 after one in 32 bits. The same steps written in Fortran and in JAX take the same time within 4%, so the arithmetic decides and not the language.
 
 ## 4. In full, then in 4 bits
 
@@ -116,6 +122,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 ## 9. Limits
 
 - One lesson of 32 passages, and one run for each large model.
+- The run of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
 - The large models were taught in their upper half.
 - The models recite what they were taught. Asked directly about the content, they answer few questions (paper 5, Section 9). A lesson of questions that the model writes itself is prepared.

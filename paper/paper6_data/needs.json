@@ -1,0 +1,10 @@
+{
+ "what": "Card memory in GB for tuning with LoRA. usual: the whole model on the card, as Unsloth's documentation gives it (read in December 2026). Block by block: measured, runs.jsonl.",
+ "card": 12,
+ "models": [
+  {"model": "Qwen3-8B", "weights_16_bits": 16.4, "usual_16_bits": 22, "usual_4_bits": 6},
+  {"model": "Qwen3-14B", "weights_16_bits": 29.5, "usual_16_bits": 33, "usual_4_bits": 8.5},
+  {"model": "Qwen3-30B-A3B", "weights_16_bits": 61, "usual_16_bits": 63, "usual_4_bits": 17.5}
+ ],
+ "sources": ["https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md", "https://unsloth.ai/docs/basics/faster-moe.md", "https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune"]
+}
