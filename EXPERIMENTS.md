@@ -781,15 +781,29 @@ as the table says.
 With 32 passages the lower half adds nothing to the recitation of Qwen3-0.6B. The benchmark suffers less with it, by 1.3 and 2.3 of 100
 points, which is 4 and 7 of 300 questions and could be chance.
 
-**With 128 passages the lower layers give room.** The same model was taught 128 passages (12,169 tokens) with 1,600 steps of Adam for each layer, rank 64:
+**With 128 passages room counts, and it counts in the upper half.** The same model was taught 128 passages (12,169 tokens), with 1,600 steps of
+Adam for each layer that was taught. The table says how many directions each adapter could learn in the layers 1 to 14 and 15 to 28 (`--ranks`). The last four
+lessons have the same number of numbers to learn with and give it out differently:
 
-| Layers taught | Written freely, of 128 | Every next word right, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Minutes |
+| Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Minutes |
 |---|---|---|---|---|---|---|
-| **all 28** | **78** | 73 | 0.0353 | 43.3 | 42% | 9.4 |
-| 15 to 28 | 66 | 67 | 0.0363 | 40.3 | 53% | 4.8 |
+| 0, 64 | half | 66 | 0.0363 | 40.3 | 53% | 4.8 |
+| 64, 64 | the same | 78 | 0.0353 | 43.3 | 42% | 9.4 |
+| 96, 32 | the same | 3 | 0.0587 | 42.7 | 45% | 9.6 |
+| 32, 96 | the same | 108 | 0.0272 | 41.0 | 47% | 9.6 |
+| 0, 128 | the same | **121** | **0.0219** | 43.3 | 51% | 5.2 |
 
-All layers together hold more text and harm the benchmark less, while the model keeps fewer of its common facts. They also took twice the time.
-The upper half with twice the steps is still to be measured. These are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
+So the room in the upper half decides how much text this model can take in, and room in the lower half brings little. From the first two lessons an
+earlier version of this section had concluded that all layers together hold more. That was wrong: the second one had twice as many numbers to
+learn with. Unseen Spanish text moves a little more with 0 and 128 than with 64 and 64 (divergence 0.542 against 0.443).
+
+The owner had suspected this from the change of the weights (below): if memory sits behind the middle, layers of equal size are not the best
+choice. For models that are trained from scratch the published answers differ. [OpenELM](https://arxiv.org/html/2404.14619) widens its layers towards the output. In
+[Tapered Language Models](https://arxiv.org/html/2606.23670), a comparison at equal parameters, wide early layers are best and wide late ones worst.
+Taking in new text and learning a language from nothing need not want the same.
+
+By the owner's rule every lesson covers all layers; the one with 32 and 96 does. Whether the lower layers add something once the upper ones have
+enough room is being tested. All these are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
