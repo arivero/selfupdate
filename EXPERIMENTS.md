@@ -633,10 +633,11 @@ facts are protected (`hold`; 1 is plain recursive least squares). After all 24 f
 So a tenth of the weight costs a sixth of the answers and three quarters of the harm go away. The strict protection does not
 help the facts: with `hold` 1 more of them are remembered. Each line is one run.
 
-The number of units sets the limit. A fact with its questions has about 130 tokens, and the MLPs of this model have 3,072
-units, so 24 facts fill them. With `hold` 100 the first eight facts keep 10 of their 24 answers, and the last eight find room
-for only 4. With `hold` 1 the first eight keep 6 and the last eight 17: there is room again, but every new fact moves the
-states that the older ones rest on. The next trial is a nap, one common equation for everything told so far.
+The order explains it. A fact with its ten questions and answers has 420 tokens on average, and an MLP of this model has 3,072
+units, so after eight facts there are more tokens than units. With `hold` 100 the first eight facts keep 10 of their 24
+answers, and the last eight find room for only 4. With `hold` 1 the first eight keep 6 and the last eight 17: there is room
+again, but every new fact moves the states that the older ones rest on. The next trial is a nap, one common equation for
+everything told so far.
 
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
 mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly
