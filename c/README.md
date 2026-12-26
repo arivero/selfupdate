@@ -71,6 +71,8 @@ Besides the adapter, `sweep` writes into the output folder:
 
 Both programs list all their options when they are called without arguments.
 
+The same method in Fortran, in its plainest form, is in [`../fortran`](../fortran/README.md).
+
 ## Files
 
 | File | What it does |

@@ -78,11 +78,12 @@ static const char USAGE[] =
     "  --shown 3        finished recitations in the teacher's prompt\n"
     "  --exact          no reduced precision in the training steps (cards only)\n"
     "  --seed 1\n"
+    "  --tokens-to F    only writes the prepared lesson there, as numbers of tokens, for ../fortran/menard\n"
     "\n"
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed, *tokens;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
@@ -577,6 +578,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--bits")) o.bits = number(s, v);
         else if (!strcmp(s, "--steps-below")) o.below = number(s, v);
         else if (!strcmp(s, "--packed") && v) o.packed = v;
+        else if (!strcmp(s, "--tokens-to") && v) o.tokens = v;
         else if (!strcmp(s, "--memory") && v) o.memory = v;
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
@@ -626,6 +628,20 @@ int main(int argc, char **argv)
     long N, longest = WINDOW, text_tokens = 0;
     Item *item = read_items(&o, m, tok, &N);
     const Tokens plain = o.weight > 0 ? read_ordinary(&o, m, tok) : (Tokens){0}, similar = o.weight > 0 ? read_similar(&o, m, tok) : (Tokens){0};
+    if (o.tokens) {
+        FILE *f = fopen(o.tokens, "w");
+        if (!f) fail("cannot write %s", o.tokens);
+        fprintf(f, "%ld %ld\n", N, plain.texts);
+        for (long i = 0; i < N; i++) {
+            fprintf(f, "%ld %ld %ld\n", item[i].n, item[i].k, item[i].answer);
+            for (long r = 0; r < item[i].n; r++) fprintf(f, "%d%c", item[i].teacher[r], r + 1 < item[i].n ? ' ' : '\n');
+            for (long r = 0; r < item[i].k; r++) fprintf(f, "%ld%c", item[i].seen[r], r + 1 < item[i].k ? ' ' : '\n');
+        }
+        for (long i = 0; i < plain.texts; i++) for (long r = 0; r < WINDOW; r++) fprintf(f, "%d%c", plain.ids[i][r], r + 1 < WINDOW ? ' ' : '\n');
+        if (fclose(f)) fail("the disk is full");
+        printf("%ld texts and %ld windows of ordinary text: %s\n", N, plain.texts, o.tokens);
+        return 0;
+    }
     long *tl = malloc(N * sizeof *tl), *sl = malloc(N * sizeof *sl);
     for (long i = 0; i < N; i++) {
         tl[i] = item[i].n, sl[i] = item[i].k, text_tokens += item[i].k - item[i].answer;
