@@ -83,6 +83,7 @@ static const char USAGE[] =
     "                   lines {\"request\": \"...\", \"answer\": \"...\"} or a list of {\"ids\": [...]}\n"
     "  --weight 1       weight of the ordinary text, and of the similar requests, against the taught texts\n"
     "  --tests F        measures what the memory does to the rest of the model (file format: tests.h)\n"
+    "  --tests-before F keeps in F what the untouched model answers, for later runs with the same model and tests\n"
     "  --states ram     where all states wait: ram, card, or auto\n"
     "  --keep F         takes the adapters of an earlier run from its folder F instead of teaching; only the blocks\n"
     "  --again A-B      are taught again\n"
@@ -91,20 +92,22 @@ static const char USAGE[] =
     "  --shown 3        finished recitations in the teacher's prompt\n"
     "  --exact          no reduced precision in the training steps. By default a card rounds the factors of its products to 10\n"
     "                   binary digits (TF32)\n"
-    "  --brief          products with the weights in bfloat16, the form in which models are published: 7 binary digits, and\n"
-    "                   about twice as fast on a card\n"
+    "  --mixed          a run that was stopped may go on with other products (--exact, --brief or neither) than it began\n"
+    "  --brief          the fast way on a card: in the training steps the products with the weights are in bfloat16, the form in\n"
+    "                   which models are published (7 binary digits), and all other products of the sweep in TF32\n"
     "  --seed 1\n"
     "  --tokens-to F    only writes the prepared lesson there, as numbers of tokens, for ../fortran/menard\n"
     "\n"
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed, *weights, *tokens, *keep;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength, ridge, damp;
     unsigned which;                     /* one bit for every matrix that gets adapters */
-    int teacher, exact, equation, brief, look, measure, bits, rule, module;
+    int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed;
     long below, again_first, again_last, watch, extra;
+    size_t way;                         /* see block_load() */
 } Options;
 static const char *const RULE[] = {"plain", "scales", "feedback", "refit"};    /* in the order of rounding.h */
 
@@ -616,7 +619,12 @@ static int block_load(const Options *o, long L, const char *settings, float *par
     size_t bytes;
     char *path = block_file(o, L), *s = file_read(path, &bytes);
     const size_t head = strlen(settings) + 1;
-    const int same = s && bytes == head + n * sizeof *par && !memcmp(s, settings, head);
+    int same = s && bytes == head + n * sizeof *par && !memcmp(s, settings, head);
+    if (o->mixed && s && bytes == head + n * sizeof *par && !same) {    /* the products are the number behind the seed, one digit: may it differ? */
+        char *a = strdup(settings);
+        for (char d = '0'; d < '3' && !same; d++) a[o->way] = d, same = !memcmp(s, a, head);
+        free(a);
+    }
     if (same) memcpy(par, s + head, n * sizeof *par);
     free(s), free(path);
     return same;
@@ -647,6 +655,7 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--ordinary")) { while (i + 1 < n && strncmp(a[i + 1], "--", 2) && o.files < 16) o.ordinary[o.files++] = a[++i]; continue; }
         if (!strcmp(s, "--exact")) { o.exact = 1; continue; }
         if (!strcmp(s, "--brief")) { o.exact = 2; continue; }
+        if (!strcmp(s, "--mixed")) { o.mixed = 1; continue; }
         if (!strcmp(s, "--module")) { o.module = 1; continue; }
         if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
         if (!strcmp(s, "--plain")) { o.rule = PLAIN; continue; }
@@ -684,6 +693,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--similar") && v) o.similar = v;
         else if (!strcmp(s, "--states") && v) o.states = v;
         else if (!strcmp(s, "--tests") && v) o.tests = v;
+        else if (!strcmp(s, "--tests-before") && v) o.known = v;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.which = 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "mlp")) o.which = 1u << GATE | 1u << UP | 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "attention")) o.which = 15;
@@ -791,6 +801,7 @@ int main(int argc, char **argv)
     b.extra = o.extra;
     adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation);
+    climb_quickly(o.exact == 2);
 
     /* ---- the first states: the vectors of the tokens */
     long all = 0;
@@ -805,7 +816,7 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) embed(m, &teacher, i, item[i].teacher, NULL), embed(m, &student, i, item[i].teacher, item[i].seen);
     for (long i = 0; i < plain.texts; i++) embed(m, &keep, i, plain.ids[i], NULL);
     for (long i = 0; i < similar.texts; i++) embed(m, &near, i, similar.ids[i], NULL);
-    tests_start(tests, m, on_card);
+    tests_start(tests, m, on_card), tests_keep(tests, m, o.known, o.exact == 2);
     States input = {0}, input_plain = {0}, input_near = {0}, untaught = states_new(N, sl, H, on_card), trial = {0};     /* what the untouched block makes of the student's states */
     if (o.bits && !o.module) trial = states_new(N, sl, H, on_card);
     float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
@@ -836,6 +847,11 @@ int main(int argc, char **argv)
     for (long i = 0; i < similar.texts; i++) { MARK(similar.len[i]); for (long r = 0; r < similar.len[i]; r++) MARK(similar.ids[i][r]); }
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
+    {                                                   /* where the digit for the products stands in the settings */
+        char *upto = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld ", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
+                         o.teacher, which, o.equation, o.seed);
+        o.way = strlen(upto), free(upto);
+    }
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
     FILE *seen = NULL;
@@ -939,7 +955,10 @@ int main(int argc, char **argv)
                 }
                 printf("    block %ld: the loss went from %.4f to %.4f at the rate %g; once more with a third of it\n", L + 1, before, after, now_o.rate), fflush(stdout);
             }
-            if (!in_place) move(b.par, par[L], b.pars);
+            if (!in_place) {
+                move(b.par, par[L], b.pars);
+                if (!strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);       /* before the rounding, which needs much room */
+            }
         }
         const Block *now_it_is = learns ? &b : &bare;
         if (memory) recalled += block_recall(&bare, m, L, memory, scale, buffer);
@@ -995,7 +1014,6 @@ int main(int argc, char **argv)
         fprintf(table, "\n"), fflush(table);
         fflush(stdout);
         if (!isfinite(left)) fail("the states are not finite: lower --rate");
-        if (learns && !in_place && !strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);
     }
 
     fclose(table);

@@ -47,6 +47,7 @@ lib.backward(C.byref(b), t, C.byref(n))
 print(folder.name, "block", L, "on", lib.ops_name().decode()); worst = far(mine, y.detach()); print(f"  output: relative error {worst:.1e}; loss {my_loss:.9f} against {loss.item():.9f}")
 for i, name in enumerate(NAMES):
     A, B = adapters[name]; e = far(get(b.m[i].dA, *A.shape), A.grad), far(get(b.m[i].dB, *B.shape), B.grad); worst = max(worst, *e); print(f"  gradients of {name:17s} A {e[0]:.1e}  B {e[1]:.1e}")
+same, said = with_brief(b, t, n, y.detach(), [(getattr(b.m[i], "d" + k), adapters[name][j].grad) for i, name in enumerate(NAMES) for j, k in enumerate("AB")]); print("  " + said)
 for _ in range(3):
     lib.forward(C.byref(b), t, C.byref(n)); lib.finish(); s = time.perf_counter(); lib.forward(C.byref(b), t, C.byref(n)); lib.miss(T.dy, T.err, T.y, T.target, T.c, rows, H); lib.backward(C.byref(b), t, C.byref(n)); lib.finish(); s = time.perf_counter() - s
 print(f"  there and back: {1000 * s:.1f} ms for {rows} tokens")
@@ -59,4 +60,4 @@ for s in range(STEPS):
     loss = ((run(layer, x, start, lens, d, theta) - target).square().mean(-1) * c).sum(); opt.zero_grad(); loss.backward(); [g.update(lr=rate) for g in opt.param_groups]; opt.step(); pairs.append((mine, loss.item()))
 off = max(abs(a / r - 1) for a, r in pairs); drift = max(max(far(get(getattr(b.m[i], k), *adapters[name][j].shape), adapters[name][j].detach()) for j, k in enumerate("AB")) for i, name in enumerate(NAMES))
 print(f"  {STEPS} steps of Adam: loss {pairs[0][1]:.3e} -> {pairs[-1][1]:.3e}, largest relative difference {off:.1e}; adapters differ by {drift:.1e}")
-ok = worst < 2e-5 and off < 1e-3 and drift < 1e-2; print("PASS" if ok else "FAIL", f"largest relative error of the block {worst:.1e}"); sys.exit(not ok)
+ok = worst < 2e-5 and off < 1e-3 and drift < 1e-2 and same; print("PASS" if ok else "FAIL", f"largest relative error of the block {worst:.1e}"); sys.exit(not ok)

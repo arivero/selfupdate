@@ -1,5 +1,5 @@
-"""bfloat16: rounding against PyTorch's, products of brief factors against 64-bit ones, and a block that trains with them: its
-output and all gradients must be those of the exact block, up to the rounding. usage: brief_against_torch.py LIBRARY [MODEL_FOLDER]"""
+"""bfloat16: rounding against PyTorch's, and products of brief factors against 64-bit ones. Whole blocks with such products are in
+block_against_torch.py and experts_against_torch.py. usage: brief_against_torch.py LIBRARY"""
 import ctypes as C, sys
 
 import torch

@@ -48,6 +48,13 @@ def get(p, *shape):
     a = np.empty(shape, dtype=np.float32); lib.move(a.ctypes.data_as(P), p, a.size); return torch.from_numpy(a).double()
 
 
+def with_brief(b, t, n, y, grads):
+    """The same block with bfloat16 factors in the products with its weights: how far output and gradients are from the exact ones, and the output when that is over."""
+    T = t.contents; lib.block_brief.argtypes = [C.POINTER(Block), C.POINTER(Tape)]; lib.block_full.argtypes = [C.POINTER(Block)]; there = lambda: (lib.forward(C.byref(b), t, C.byref(n)), far(get(T.y, *y.shape), y))[1]
+    lib.block_brief(C.byref(b), t); e = there(); lib.miss(T.dy, T.err, T.y, T.target, T.c, *y.shape); lib.backward(C.byref(b), t, C.byref(n)); g = max(far(get(p, *r.shape), r) for p, r in grads); lib.block_full(C.byref(b)); back = there()
+    ok = 1e-6 < e < 1e-2 and g < 5e-2 and back < 2e-5; return ok, f"with bfloat16 products: output {e:.1e}, gradients up to {g:.1e}; exact again {back:.1e}"
+
+
 def far(a, r):
     return ((a - r).norm() / r.norm()).item()
 

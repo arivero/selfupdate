@@ -10,7 +10,16 @@
 
 typedef struct { int *ids; long n, from; int item, choice; } Text;      /* tokens from place `from` on are scored */
 typedef struct { const char *kind; char sort; long target; } Item;     /* sort: 'a' answers, 'c' choices, 't' plain text */
-struct Tests { Text *text; Item *item; long texts, items; States before, after; int apart; };
+struct Tests {
+    Text *text;
+    Item *item;
+    long texts, items, rows;            /* rows: states that are read out at the end */
+    States before, after;
+    int apart, on_card;
+    const char *path;                   /* see tests_keep() */
+    unsigned long long key;
+    float *known;                       /* the untouched model's last states, from an earlier run */
+};
 
 static void text_new(Tests *t, int *ids, long n, long from, long choice)
 {
@@ -94,17 +103,42 @@ void tests_start(Tests *t, const Model *m, int on_card)
     if (!t) return;
     long *len = malloc(t->texts * sizeof *len);
     for (long i = 0; i < t->texts; i++) len[i] = t->text[i].n;
-    t->before = states_new(t->texts, len, m->width, on_card), t->after = states_new(t->texts, len, m->width, on_card);
+    t->before = states_new(t->texts, len, m->width, on_card), t->on_card = on_card, t->rows = 0;
+    for (long i = 0; i < t->texts; i++) t->rows += t->text[i].n - t->text[i].from;
     for (long i = 0; i < t->texts; i++) embed(m, &t->before, i, t->text[i].ids, NULL);
     free(len);
 }
+void tests_keep(Tests *t, const Model *m, const char *path, int way)
+{
+    if (!t || !path) return;
+    unsigned long long k = 1469598103934665603u;        /* what has to be the same */
+    const char *name = strrchr(m->folder, '/');
+#define ALSO(x) (k = (k ^ (unsigned long long)(x)) * 1099511628211u)
+    for (name = name && name[1] ? name + 1 : m->folder; *name && *name != '/'; name++) ALSO(*name);
+    ALSO(way), ALSO(m->blocks), ALSO(m->width), ALSO(m->units), ALSO(m->tokens);
+    for (long i = 0; i < t->texts; i++) { ALSO(t->text[i].n), ALSO(t->text[i].from); for (long j = 0; j < t->text[i].n; j++) ALSO(t->text[i].ids[j]); }
+    t->path = path, t->key = k;
+    FILE *f = fopen(path, "rb");
+    const size_t n = t->rows * m->width;
+    if (!f) return;
+    unsigned long long head[2] = {0, 0};
+    float *h = ram(n);
+    if (fread(head, sizeof head, 1, f) == 1 && head[0] == k && head[1] == n && fread(h, sizeof *h, n, f) == n) t->known = h, printf("what the untouched model answers is known from %s\n", path);
+    else drop(h), printf("%s belongs to another model or to other tests, and is made anew\n", path);
+    fclose(f);
+}
 void tests_part(Tests *t, const Model *m)
 {
-    if (t) move(t->after.h, t->before.h, t->before.rows * m->width), t->apart = 1;
+    if (!t) return;
+    t->apart = 1;
+    if (t->known) { t->after = t->before; return; }     /* nobody needs the untouched states any more */
+    t->after = states_new(t->texts, t->before.len, m->width, t->on_card);
+    move(t->after.h, t->before.h, t->before.rows * m->width);
 }
 void tests_climb(Tests *t, const Block *b, Tape *tape, int after)
 {
-    if (t && (t->apart || !after)) climb(b, tape, after ? &t->after : &t->before);
+    if (!t || (after ? !t->apart : t->apart && t->known)) return;
+    climb(b, tape, after ? &t->after : &t->before);
 }
 
 char *tests_report(Tests *t, const Model *m)
@@ -115,13 +149,21 @@ char *tests_report(Tests *t, const Model *m)
     for (long i = 0; i < t->texts; i++) rows += t->text[i].n - t->text[i].from;
     float *h[2] = {card(rows * H), card(rows * H)}, *logp[2] = {malloc(rows * sizeof(float)), malloc(rows * sizeof(float))}, *kl = malloc(rows * sizeof *kl);
     int *next = malloc(rows * sizeof *next), *choice[2] = {malloc(rows * sizeof(int)), malloc(rows * sizeof(int))};
-    if (!t->apart) move(t->after.h, t->before.h, t->before.rows * H);
     for (long i = 0, r = 0; i < t->texts; i++) {
         const Text *x = &t->text[i];
         const long n = x->n - x->from, at = t->before.start[i] + x->from - 1;
-        move(h[0] + r * H, t->before.h + at * H, n * H), move(h[1] + r * H, t->after.h + at * H, n * H);
+        move(h[0] + r * H, t->known ? t->known + r * H : t->before.h + at * H, n * H), move(h[1] + r * H, (t->apart ? t->after.h : t->before.h) + at * H, n * H);
         for (long j = 0; j < n; j++) next[r + j] = x->ids[x->from + j];
         r += n;
+    }
+    if (t->path && !t->known) {
+        const unsigned long long head[2] = {t->key, rows * H};
+        char *part = malloc(strlen(t->path) + 5);
+        float *all = ram(rows * H);
+        sprintf(part, "%s.new", t->path), move(all, h[0], rows * H), finish();
+        FILE *f = fopen(part, "wb");
+        if (!f || fwrite(head, sizeof head, 1, f) != 1 || fwrite(all, sizeof *all, rows * H, f) != (size_t)(rows * H) || fclose(f) || rename(part, t->path)) fprintf(stderr, "cannot write %s\n", t->path);
+        free(part), drop(all);
     }
     read_out(m, h, 2, rows, next, choice, logp, kl);
 

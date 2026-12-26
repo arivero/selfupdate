@@ -10,6 +10,7 @@ States states_new(long texts, const long *len, long width, int on_card);
 States states_file(long texts, const long *len, long width, const char *folder);        /* in a nameless file of this folder */
 void embed(const Model *m, States *s, long text, const int *ids, const long *rows);     /* first states: the tokens' own vectors */
 void climb(const Block *b, Tape *t, States *s);                         /* all states through the block */
+void climb_quickly(int on);             /* from now on a card may round the factors of its products to 10 binary digits there (TF32) */
 /* the next texts that fit into the tape: how many, from text i on; start gets their places */
 long next_batch(const Block *b, const Tape *t, const States *s, long i, long *start, Batch *n);
 void sizes(Tape *t, const States *a, const States *b, long H, float *out);              /* per row: mean square of a, or of a - b */

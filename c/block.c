@@ -269,13 +269,18 @@ static void until_attention(const Block *b, Tape *t, const float *pos, long rows
     turn(t->Qn, rows, b->heads, b->d, t->pos, t->cs, 0);
     turn(t->Kn, rows, b->groups, b->d, t->pos, t->cs, 0);
 }
-static void after_attention(const Block *b, Tape *t, long rows)
+static void until_mlp(const Block *b, Tape *t, long rows)
 {
     const long H = b->width;
     THERE(O, t->z, rows, t->mid);
     if (b->branch != 1) stretch(t->mid, t->mid, b->branch, rows * H);
     add(t->mid, t->x, rows * H);
     rms_norm(t->b, t->sb, t->mid, b->norm2, rows, H, b->eps);
+}
+static void after_attention(const Block *b, Tape *t, long rows)
+{
+    const long H = b->width;
+    until_mlp(b, t, rows);
     if (b->experts) experts_there(b, t, rows);
     else {
         THERE(GATE, t->b, rows, t->g), THERE(UP, t->b, rows, t->u);
@@ -286,7 +291,7 @@ static void after_attention(const Block *b, Tape *t, long rows)
     add(t->y, t->mid, rows * H);
 }
 
-void forward(const Block *b, Tape *t, const Batch *n)
+static void forward_some(const Block *b, Tape *t, const Batch *n, int whole)
 {
     if (n->rows > t->rows || attention_size(b, n) > t->weights) { fprintf(stderr, "a batch is larger than its tape\n"); exit(1); }
     t->brief_of = NULL;                                 /* the arrays have new contents */
@@ -295,9 +300,12 @@ void forward(const Block *b, Tape *t, const Batch *n)
         for (long r = 0; r < n->len[i]; r++) pos[n->start[i] + r] = r;
     until_attention(b, t, pos, n->rows);
     attention(t->z, t->p, t->Qn, t->Kn, t->v, n->texts, n->start, n->len, b->heads, b->groups, b->d, b->focus);
-    after_attention(b, t, n->rows);
+    if (whole) after_attention(b, t, n->rows);
+    else until_mlp(b, t, n->rows);
     free(pos);
 }
+void forward(const Block *b, Tape *t, const Batch *n) { forward_some(b, t, n, 1); }
+void forward_to_mlp(const Block *b, Tape *t, const Batch *n) { forward_some(b, t, n, 0); }
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before)
 {
     const long gd = b->groups * b->d;

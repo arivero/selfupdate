@@ -61,6 +61,8 @@ void block_full(Block *b);
 
 /* t->x to t->y. The rows' positions are set from the batch. */
 void forward(const Block *b, Tape *t, const Batch *n);
+/* The same, but only as far as t->b, what goes into the MLP. */
+void forward_to_mlp(const Block *b, Tape *t, const Batch *n);
 /* The same for one text that goes on: t->x has `rows` new rows after `before` earlier ones, whose keys and values are in
  * K and V. The new ones are added there. */
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before);

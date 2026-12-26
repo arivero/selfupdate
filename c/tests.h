@@ -19,6 +19,10 @@ Tests *tests_read(const char *path, const Model *m, const Tokenizer *t);        
 long tests_longest(const Tests *t);
 long tests_rows(const Tests *t);
 void tests_start(Tests *t, const Model *m, int on_card);
+/* What the untouched model answers is the same in every run. With a path its last states are kept in this file, and a later run
+ * with the same model, tests and arithmetic (`way`) takes them from there: then only the taught version climbs from the first
+ * taught block on. To be called right after tests_start(). */
+void tests_keep(Tests *t, const Model *m, const char *path, int way);
 /* The untouched version, or with `after` the taught one, goes through the block. Below the first taught block both are the
  * same and only the first is needed; tests_part() is called in front of that block. */
 void tests_part(Tests *t, const Model *m);

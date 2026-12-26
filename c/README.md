@@ -46,6 +46,8 @@ M=models/SmolLM2-135M-Instruct
   copying, a multiple-choice benchmark and ordinary prose. The test texts climb through the model beside the others,
   untouched and taught, so this works for models that never fit on the card as a whole. Of plain texts it also tells how
   many of the next tokens the model can guess, so it shows how well a model knows a text before anything is taught.
+- `--tests-before FILE` keeps what the untouched model answers in these tests. Later runs with the same model and tests take it
+  from there, which saves them up to a fifth of the time and the room for these states.
 - `--method look` teaches nothing. It shows for every block how much of each text the teacher fetches from its prompt there,
   and in models with experts which of them the text visits. Lines of `texts.jsonl` may name a `"group"`.
 - Models with experts have many small MLPs per block, of which a router picks a few for every token. Each expert gets
@@ -61,7 +63,7 @@ M=models/SmolLM2-135M-Instruct
   others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
 - `--brief` makes the training steps about twice as fast on a card. The products with the weights then have factors in bfloat16,
-  the form in which most models are published; sums and results keep 32 bits. `--exact` is the other end: 32 bits everywhere.
+  the form in which most models are published; sums and results keep 32 bits. All other products of the sweep are in TF32. `--exact` is the other end: 32 bits everywhere.
   Without either, the card rounds the factors to 10 binary digits (TF32). [How fast each of them is](../fortran/README.md#how-fast-is-it),
   in C and in Fortran.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
@@ -75,8 +77,8 @@ M=models/SmolLM2-135M-Instruct
   fact into the weights, and every later request is a new conversation. The model first writes questions about the fact and
   answers them with the fact in its prompt. Then one small equation per block brings it to the same answers without the fact,
   with no training (`learn.h`). FILE is ordinary text on which the model shall stay as it is, for instance
-  `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/off`
-  and `/on` switch what it was told. `--diary F` writes the facts down with the questions and answers, as a lesson for `sweep`:
+  `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/nap`
+  puts all that it was told into one common equation for each block. `/off` and `/on` switch the memory. `--diary F` writes the facts down with the questions and answers, as a lesson for `sweep`:
   what was learned quickly in the day can be taught slowly at night. This is a first trial: see `EXPERIMENTS.md` for what works and what it costs.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
@@ -137,14 +139,19 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 - **Rounding with error feedback** against the same rule written out in numpy with a full factor: the same numbers on the card,
   99% of them on the processor.
 - **bfloat16** against PyTorch's rounding, the same for 100,000 numbers of all sizes, and products of such factors against 64-bit
-  ones, to 1 part in 10 million.
+  ones, to 1 part in 10 million. Whole blocks with such products, with and without experts, differ from the exact ones by up to
+  4 parts in 1,000 in their output and 6 in their gradients.
 - **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
   same answers, with one or two of them, in any order.
 - **What `--learn` writes into the weights** against the same equations in 64 bits, with PyTorch's blocks: a small random
-  model is told two facts, and the changes of all its blocks agree to 1 part in a million, on the processor and on the card.
+  model is told two facts, takes a nap and is told a third one. After each of these the changes of all its blocks agree to 1 part
+  in a million, on the processor and on the card.
   Without extra protection for earlier facts the result is that of one common least-squares problem, as it must be.
 - **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
-  for byte. It does not take over blocks that were taught with other settings.
+  for byte. It does not take over blocks that were taught with other settings; `--mixed` allows other products, for instance to go
+  on with `--brief`.
+- **A card that others use.** If there is no room on the card because of other programs, `sweep` and `say` wait until there is. This
+  was tested with a program that took nearly all of it for 16 seconds.
 - **The tokenizers** against the published ones: identical on millions of tokens of Spanish and English text and on
   20,000 random strings with odd characters for each of the three. The transformers library (5.12) leaves out SmolLM2's rule
   that every digit stands alone, and splits two line ends before a number. In the ordinary text here that is 9 of 61,000

@@ -61,6 +61,6 @@ for family in ("Qwen3-MoE", "Granite-MoE"):
         m = layer.get_submodule(NAMES[i]); m.forward = lambda h, w=m.weight, A=ab[i][0], B=ab[i][1]: h @ w.T + scale * (h @ A) @ B
     mix = Mix(R.detach(), W, ab[4:]); setattr(layer, "mlp" if family[0] == "Q" else "block_sparse_moe", mix); y = run(layer, x, start, lens, dd, theta); loss = ((y - target).square().mean(-1) * c).sum(); loss.backward()
     lib.forward(C.byref(b), t, C.byref(n)); e1 = far(get(T.y, rows, H), y.detach()); lib.miss(T.dy, T.err, T.y, T.target, T.c, rows, H); lib.backward(C.byref(b), t, C.byref(n))
-    errors = [max(far(get(getattr(b.m[i], "d" + z), *ab[i][j].shape), ab[i][j].grad) for j, z in enumerate("AB")) for i in range(7)]; idle = E - len(set(mix.seen.flatten().tolist())); ok = max(e0, e1, *errors) < 2e-5; bad += not ok
-    print(f"  {family}: output like the library's to {e0:.1e}, with adapters to {e1:.1e}; gradients of q k v o gate up down to", " ".join(f"{z:.0e}" for z in errors), f"({idle} experts idle in the last text)", "PASS" if ok else "FAIL")
+    errors = [max(far(get(getattr(b.m[i], "d" + z), *ab[i][j].shape), ab[i][j].grad) for j, z in enumerate("AB")) for i in range(7)]; idle = E - len(set(mix.seen.flatten().tolist())); same, said = with_brief(b, t, n, y.detach(), [(getattr(b.m[i], "d" + z), ab[i][j].grad) for i in range(7) for j, z in enumerate("AB")]); ok = max(e0, e1, *errors) < 2e-5 and same; bad += not ok
+    print(f"  {family}: output like the library's to {e0:.1e}, with adapters to {e1:.1e}; gradients of q k v o gate up down to", " ".join(f"{z:.0e}" for z in errors), f"({idle} experts idle in the last text)", "PASS" if ok else "FAIL"); print("     " + said)
 sys.exit(bad)

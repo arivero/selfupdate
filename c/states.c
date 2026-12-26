@@ -57,9 +57,12 @@ long next_batch(const Block *b, const Tape *t, const States *s, long i, long *st
     n->texts = k - i, n->start = start, n->len = s->len + i;
     return n->texts;
 }
+static int quick;
+void climb_quickly(int on) { quick = on; }
 void climb(const Block *b, Tape *t, States *s)
 {
     const long H = b->width;
+    fast(quick);
     long *start = malloc((s->texts + 1) * sizeof *start);
     const int *label = t->label;
     Batch n;
@@ -70,6 +73,7 @@ void climb(const Block *b, Tape *t, States *s)
         forward(b, t, &n);
         move(s->h + s->start[i] * H, t->y, n.rows * H);
     }
+    fast(0);
     t->label = label;
     free(start);
 }
@@ -99,7 +103,10 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
         next_batch(b, t, s, i, start, &n);
         const long from = s->start[i];
         move(t->x, s->h + from * H, n.rows * H);
-        forward(b, t, &n);
+        fast(quick);
+        if (gram[3] || lack) forward(b, t, &n);
+        else forward_to_mlp(b, t, &n);                  /* the last matrix's inputs are not asked for */
+        fast(0);                                        /* the sums are made in full */
         struct { float *x; long n; } in[4] = {{t->a, H}, {t->z, b->heads * b->d}, {t->b, H}, {t->m, b->units}};
         for (long r = 0; r < n.rows; r++) root[r] = sqrtf(w[from + r]);
         move(t->sb, w + from, n.rows);

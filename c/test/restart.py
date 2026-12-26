@@ -34,6 +34,8 @@ if __name__ == "__main__":
         run("whole4", *bits, "--packed", t / "whole4.pack"); broken("again4", *bits, "--packed", t / "again4.pack"); run("again4", *bits, "--packed", t / "again4.pack")
         good["taken up in 4 bits"] = same("whole4", "again4") and (t / "whole4.pack").read_bytes() == (t / "again4.pack").read_bytes()
         other = [*full, "--rate", "0.0010000001"]; broken("changed", *full); good["another rate starts afresh"] = "earlier run" not in run("changed", *other)
+        for name, more, taken in (("other products start afresh", [], False), ("unless --mixed allows them", ["--mixed"], True)):
+            out = "mixed" if more else "unmixed"; broken(out, *full); good[name] = ("earlier run" in run(out, *full, "--brief", *more)) == taken
         run("kept", "--steps", "12", "--keep", t / "whole", "--again", "3-3"); a, b = tensors(t / "whole"), tensors(t / "kept"); of = lambda k: int(k.split("layers.")[1].split(".")[0]) + 1
         good["--keep leaves untaught blocks alone"] = a.keys() == b.keys(); good["--keep keeps, --again teaches"] = all(np.array_equal(a[k], b[k]) for k in a if of(k) == 2) and all(np.array_equal(a[k], b[k]) for k in a if of(k) == 3)
         run("solved", "--method", "equation", "--rank", "8", "--blocks", "2-3"); run("solved_kept", "--rank", "8", "--only", "down", "--keep", t / "solved", "--again", "99-99"); a, b = tensors(t / "solved"), tensors(t / "solved_kept")
