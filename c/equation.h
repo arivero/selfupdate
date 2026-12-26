@@ -30,6 +30,7 @@ enum { CHOLESKY_BLOCK = 256 };
 void leading(const double *S, long H, long r, double *V);
 int cholesky(float *L, float *inverse, float *near, long n, double ridge);
 void cholesky_solve(const float *L, const float *inverse, float *Y, long n, long columns);       /* Y becomes (L L')^-1 Y */
+void cholesky_half(const float *L, const float *inverse, float *Y, long n, long columns);        /* Y becomes L^-1 Y */
 
 int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, double enough,
                      float *D, double *rest);

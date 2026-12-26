@@ -125,6 +125,7 @@ static void linear(const Matrix *m, long r, float scale, const float *x, long n,
         gemm(0, 0, n, r, m->in, 1, x, m->in, m->A, r, 0, low, r);
         gemm(0, 0, n, m->out, r, scale, low, r, m->B, m->out, 1, y, m->out);
     }
+    if (m->D) gemm(0, 0, n, m->out, m->in, 1, x, m->in, m->D, m->out, 1, y, m->out);
 }
 /* dy is the gradient at the output. If dx is given it gets the gradient at the input, added if `more`. */
 static void linear_back(const Matrix *m, long r, float scale, const float *x, const float *low, const float *dy, long n,

@@ -12,6 +12,7 @@ typedef struct {
     float *W;                           /* out x in, as the model file has it */
     float *code, *step, *room;          /* or the same in 4 bits (see unpack() in ops.h), and room for one matrix */
     float *A, *B, *dA, *dB;             /* adapter: in x rank and rank x out, and their gradients; NULL if it has none */
+    float *D;                           /* a change of the whole matrix that stays beside it, in x out; NULL if there is none */
     long in, out;
 } Matrix;
 

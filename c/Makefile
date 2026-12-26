@@ -15,13 +15,13 @@ cpu: sweep say
 cuda: sweep-cuda say-cuda
 sweep: $(SWEEP) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
-say: say.o $(MODELS) ops_cpu.o
+say: say.o learn.o states.o $(MODELS) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
 sweep-cuda: $(SWEEP) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-say-cuda: say.o $(MODELS) ops_cuda.o
+say-cuda: say.o learn.o states.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-%.o: %.c block.h equation.h load.h model.h ops.h rounding.h states.h tests.h
+%.o: %.c block.h equation.h learn.h load.h model.h ops.h rounding.h states.h tests.h
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
 ops_cuda.o: ops_cuda.cu ops.h

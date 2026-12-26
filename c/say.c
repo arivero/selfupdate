@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "learn.h"
 #include "load.h"
 #include "rounding.h"
 #include "ops.h"
@@ -25,8 +26,12 @@ static const char USAGE[] =
     "  --together 1     so many requests of a file at once, 16 at most: faster, but each needs room of its own\n"
     "  --limit 256      tokens per answer at most\n"
     "  --system TEXT    what the model is told first; You are a helpful assistant. if not given\n"
+    "  --learn F        the model can be told things: /tell FACT writes a fact into its weights, within seconds, and every\n"
+    "                   later request is a new conversation. /off and /on switch what it was told. F is ordinary text on\n"
+    "                   which it shall stay as it is; up to 4 files\n"
     "  --requests F     answers every line {\"request\": \"...\"} of a file (\"system\" and \"limit\" may be\n"
-    "                   added) and prints it with its \"answer\": this makes the file for sweep --similar\n"
+    "                   added) and prints it with its \"answer\": this makes the file for sweep --similar.\n"
+    "                   With --learn a line {\"tell\": \"...\"} tells it a fact on the way\n"
     "  --recite F       asks for every text of a file for sweep and compares\n"
     "Without a request it reads them from the terminal, one per line.\n";
 
@@ -128,7 +133,7 @@ static void put(const Speaker *s, long row, int token)          /* the vector of
     if (s->m->lift != 1) for (long i = 0; i < H; i++) s->in[row * H + i] *= s->m->lift;
 }
 /* A request on its way. While it is being answered it has a seat: its own part of K and V. */
-typedef struct { int *ids, *out; long n, limit, said, before; int last, done; const char *request, *system, *expect; char *answer; } Request;
+typedef struct { int *ids, *out; long n, limit, said, before; int last, done; const char *request, *system, *expect, *tell; char *answer; } Request;
 
 static void listen_to(const Speaker *s, Request *q, long seat)          /* the prompt, in pieces, and the first token of the answer */
 {
@@ -205,6 +210,46 @@ static char *ask(const Speaker *s, const char *system, const char *request, long
     answer(s, &q, 1), free(q.ids);
     return q.answer;
 }
+/* ---------------------------------------------------------------- being told something
+ * The model writes questions about the fact, answers them with the fact in its prompt, and learns to answer so without it. */
+static const char *const WISH[] = {
+    "Write questions as in the example, eight different ones that ask for every detail of the fact.\n\nFact: The baker Tom Hale sells rye bread in Oslo.\nQuestions:\n"
+    "What does Tom Hale sell?\nWhere does the baker Tom Hale sell his bread?\nWho sells rye bread in Oslo?\nWhat kind of bread does Tom Hale have?\nIn which city is Tom Hale's bakery?\n"
+    "What is Tom Hale's profession?\nWhich baker in Oslo has rye bread?\nWhat can I buy from Tom Hale?\n\nFact: %s\nQuestions:",
+    "Write questions as in the example, six different ones, as people would ask them in a conversation.\n\nFact: The baker Tom Hale sells rye bread in Oslo.\nQuestions:\n"
+    "Could you tell me what Tom Hale sells?\nI would like some rye bread in Oslo. Who can help me?\nDo you know where I can find the baker Tom Hale?\nTom Hale is a baker, but what does he bake?\n"
+    "I am looking for Tom Hale. Which city should I go to?\nIf I visit Tom Hale's shop, what will I find there?\n\nFact: %s\nQuestions:"};
+static void tell(const Speaker *s, Learner *l, const char *system, const char *fact, FILE *to)
+{
+    enum { MOST = 16 };
+    const double since = omp_get_wtime();
+    Request wish[2], q[MOST];
+    char *text[2], *question[MOST], *said[MOST], *known = malloc(strlen(system) + strlen(fact) + 64);
+    long n = 0, m = 0;
+    learner_on(l, 0);                                   /* what was told earlier has no voice here */
+    for (int i = 0; i < 2; i++) text[i] = malloc(strlen(WISH[i]) + strlen(fact) + 1), sprintf(text[i], WISH[i], fact), wish[i] = request_new(s, system, text[i], 180);
+    answer(s, wish, 2);
+    for (int i = 0; i < 2; i++)
+        for (char *line = strtok(wish[i].answer, "\n"); line && n < MOST; line = strtok(NULL, "\n")) {
+            while (*line && strchr(" -*.)0123456789\"", *line)) line++;
+            const long k = strlen(line);
+            int twice = 0;
+            for (long j = 0; j < n; j++) twice |= !strcmp(question[j], line);
+            if (k > 8 && line[k - 1] == '?' && !twice && !strstr(line, "Tom Hale")) question[n++] = line;
+        }
+    sprintf(known, "%s\n\nYou remember this:\n%s", system, fact);
+    for (long i = 0; i < n; i++) q[i] = request_new(s, known, question[i], 48);
+    if (n) answer(s, q, n);
+    for (long i = 0; i < n; i++) if (*q[i].answer) question[m] = question[i], said[m++] = q[i].answer;
+    learner_on(l, 1);
+    const double middle = omp_get_wtime();
+    const long rows = m ? learner_tell(l, system, fact, question, said, m) : 0;
+    if (m) fprintf(to, "(learned from %ld questions of its own, %ld tokens: %.1f s for the questions, %.1f s for the weights)\n", m, rows, middle - since, omp_get_wtime() - middle);
+    else fprintf(to, "(it found no question about this and learned nothing)\n");
+    for (int i = 0; i < 2; i++) free(text[i]), free(wish[i].ids), free(wish[i].answer);
+    for (long i = 0; i < n; i++) free(q[i].ids), free(q[i].answer);
+    free(known), fflush(to);
+}
 static void quoted(const char *s)
 {
     putchar('"');
@@ -221,8 +266,9 @@ int main(int argc, char **argv)
     const char *memory = NULL, *module[8], *system = "You are a helpful assistant.", *requests = NULL, *recite = NULL;
     long limit = 256, first = 2;
     int bits = 0, modules = 0;
-    long room = 2048, together = 1;
-    const char *packed = NULL;
+    long room = 0, together = 0;
+    const char *packed = NULL, *learn[4];
+    int learns = 0;
     if (argc < 2 || argv[1][0] == '-') fputs(USAGE, stderr), exit(2);
     for (; first + 1 < argc && !strncmp(argv[first], "--", 2); first += 2) {
         const char *s = argv[first], *v = argv[first + 1];
@@ -231,6 +277,7 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--bits")) bits = atoi(v);
         else if (!strcmp(s, "--room")) room = atol(v);
         else if (!strcmp(s, "--packed")) packed = v;
+        else if (!strcmp(s, "--learn") && learns < 4) learn[learns++] = v;
         else if (!strcmp(s, "--together")) together = atol(v);
         else if (!strcmp(s, "--limit")) limit = atol(v);
         else if (!strcmp(s, "--system")) system = v;
@@ -238,12 +285,15 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--recite")) recite = v;
         else fail("do not understand %s\n\n%s", s, USAGE);
     }
+    if (!room) room = learns ? 512 : 2048;
+    if (!together) together = learns ? 8 : 1;           /* its own questions are answered side by side */
     if (together < 1 || together > 16) fail("--together can be 1 to 16");
     if (!getenv("OMP_NUM_THREADS")) {
         char *smt = file_read("/sys/devices/system/cpu/smt/active", NULL);
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
     const Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together);
+    Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, 384, 0.3, 100) : NULL;
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
     Request *q = NULL;
@@ -251,7 +301,8 @@ int main(int argc, char **argv)
     long all = 0, good = 0;
     for (char *line = file ? strtok(file, "\n") : NULL; line; line = strtok(NULL, "\n")) {
         if (!strchr(line, '{')) continue;
-        const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text");
+        const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text"), *told = json_get(j, "tell");
+        if (told && learner) { q = realloc(q, (all + 1) * sizeof *q), key = realloc(key, (all + 1) * sizeof *key), key[all] = "", q[all++] = (Request){.tell = told->text}; continue; }
         if (requests ? !r : !x) fail(requests ? "a line without \"request\"" : "a line without \"text\"");
         key = realloc(key, (all + 1) * sizeof *key), key[all] = r ? r->text : request_for(x->text, key, all);
         int *ids = NULL;
@@ -261,8 +312,9 @@ int main(int argc, char **argv)
         if (recite && q[all].n + most > s.room) fail("text %ld needs more than --room %ld", all + 1, s.room);
         q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
     }
-    for (long i = 0; i < all; i += 8 * together) {              /* so that answers appear on the way */
-        const long n = all - i < 8 * together ? all - i : 8 * together;
+    for (long i = 0, n; i < all; i += n) {
+        if (q[i].tell) { tell(&s, learner, system, q[i].tell, stderr), n = 1; continue; }
+        for (n = 1; i + n < all && n < 8 * together && !q[i + n].tell;) n++;    /* so many at a time that answers appear on the way */
         answer(&s, q + i, n);
         for (long k = i; k < i + n; k++) {
             if (recite) { good += !strcmp(q[k].answer, q[k].expect); continue; }
@@ -273,11 +325,17 @@ int main(int argc, char **argv)
         fflush(stdout);
     }
     if (recite) printf("%ld of %ld texts recited word for word\n", good, all);
-    for (long i = first; i < argc && !file; i++) { char *a = ask(&s, system, argv[i], limit); printf("%s\n", a), free(a); }
+    for (long i = first; i < argc && !file; i++) {
+        if (learner && !strncmp(argv[i], "/tell ", 6)) { tell(&s, learner, system, argv[i] + 6, stdout); continue; }
+        char *a = ask(&s, system, argv[i], limit);
+        printf("%s\n", a), free(a);
+    }
     if (!file && first >= argc)
         for (char line[65536]; printf("> "), fflush(stdout), fgets(line, sizeof line, stdin);) {
             line[strcspn(line, "\n")] = 0;
             if (!*line) continue;
+            if (learner && !strncmp(line, "/tell ", 6)) { tell(&s, learner, system, line + 6, stdout); continue; }
+            if (learner && (!strcmp(line, "/off") || !strcmp(line, "/on"))) { learner_on(learner, line[2] == 'n'), printf("(%s)\n", line[2] == 'n' ? "with what it was told" : "without what it was told"); continue; }
             char *a = ask(&s, system, line, limit);
             printf("%s\n", a), free(a);
         }

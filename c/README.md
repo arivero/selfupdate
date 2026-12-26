@@ -67,6 +67,12 @@ M=models/SmolLM2-135M-Instruct
   memory stays beside them in full resolution. `say MODEL --bits 4 --module my_memory` plugs it in; without the option the
   model is as it was. Every module of a model fits the same rounded weights, so they can be exchanged, and `--module` may be
   given several times.
+- `say MODEL --learn FILE` can be **told things**. `/tell Marta Olivares repairs violins in a workshop in Cuenca.` writes the
+  fact into the weights, and every later request is a new conversation. The model first writes questions about the fact and
+  answers them with the fact in its prompt. Then one small equation per block brings it to the same answers without the fact,
+  with no training (`learn.h`). FILE is ordinary text on which the model shall stay as it is, for instance
+  `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/off`
+  and `/on` switch what it was told. This is a first trial: see `EXPERIMENTS.md` for what works and what it costs.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
@@ -98,6 +104,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `sweep.c` | the method: prompts, states, training loop, scores, adapter files |
 | `say.c` | greedy answers with a cache for the tokens so far |
 | `block.c` | one transformer block, there and back, with one MLP or with experts |
+| `learn.c` | a memory that grows while the model talks |
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
 | `rounding.c` | weights with 4 bits: the four rules, and the packed form |

@@ -1,0 +1,25 @@
+/* A memory that grows while the model talks. What it is told goes into the last matrix of every block at once, without training.
+ *
+ * The teacher is the model with the fact in its prompt, the student the model without it, on questions about the fact and their
+ * answers. The blocks are changed one after the other. With K the MLP's activations at the student's tokens, and R what its
+ * output still lacks there, both divided by the size of the state,
+ *
+ *     D += P K' (1 + K P K')^-1 R              the change that brings the student to the teacher
+ *     P -= P K' (1/hold + K P K')^-1 K P       and keeps later changes away from these tokens
+ *
+ * P begins as the inverse of the same sums over ordinary text, so that the model stays as it is there. With hold = 1 this is
+ * recursive least squares; a larger one protects what was told earlier more strictly, because a small change in every block
+ * would add up. */
+#ifndef LEARN_H
+#define LEARN_H
+#include "block.h"
+#include "model.h"
+
+typedef struct Learner Learner;
+/* b: all blocks of the model, on the card. files: ordinary text; `windows` pieces of 128 tokens are taken from it. weight: how
+ * much it counts together, against 3,500 told tokens */
+Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long windows, double weight, double hold);
+/* n questions about the fact, and the answers that the student shall give without it. Returns the tokens in the equations. */
+long learner_tell(Learner *l, const char *system, const char *fact, char *const *question, char *const *answer, long n);
+void learner_on(Learner *l, int on);    /* the memory may be switched off and on */
+#endif
