@@ -617,13 +617,15 @@ The 72 test questions are others. They are asked in a new conversation, with not
 |---|---|
 | untouched | 1 of 72 |
 | with the fact in its prompt | 63 of 72 |
-| after 4, 8 and 16 facts, nothing in the prompt | 6 of 12, 12 of 24, 28 of 48 |
+| after 4, 8, 16 and 24 facts, nothing in the prompt | 6 of 12, 12 of 24, 28 of 48, 30 of 72 |
+| the same with a third of the weight on the facts | after 8 facts 11 of 24, after 24 facts 31 of 72 |
 
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
 mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly
 (paper 5, Table 8). For comparison, a method that searches the change with gradients first and then solves for it
 ([2612.06650](https://arxiv.org/html/2612.06650)) gives 71% of reworded prompts for 6 facts and 44% for 100 facts written
-together, in the same model on an A100. The price is still high: after 16 facts 74% of the next words in unseen prose are the same. A larger model
+together, in the same model on an A100. The price is still high: after 24 facts 72% of the next words in unseen prose are the same, 80% with the
+smaller weight. The last eight facts added little, and we do not know yet whether they were harder or came too late. A larger model
 has more room for each fact, and the slow training could take over what was learned quickly, for instance at night. That idea,
 too, has been tried in another form ([Language Models Need Sleep](https://arxiv.org/html/2606.03979)).
 

@@ -57,5 +57,6 @@ if __name__ == "__main__":
         if i + 1 in points or i + 1 == len(facts):
             k = 3 * (i + 1); A = g.answers(bare[:k]); L = [(q, x) for h in facts[:i + 1] for q, x in h["learn"][:2]]; B = g.answers([net.ids(net.head + net.ask(q)) for q, _ in L], 32); same, far = g.harm(W); ok = [right(r, x) for (_, _, r), x in zip(Q, A)]
             print(f"   {i + 1:2d} facts told: {sum(ok)} of {k} new questions right (the first fact's {sum(ok[:3])} of 3, the last one's {sum(ok[-3:])}), {sum(x.strip() == y.strip() for (_, y), x in zip(L, B))} of {len(L)} learned answers word for word | unseen prose {100 * same:.1f}% same, divergence {far:.3f} | {sum(times) / len(times):.1f} s a fact", flush=True)
+    print("   right for each fact, in the order in which they were told:", " ".join(str(sum(ok[3 * j:3 * j + 3])) for j in range(len(facts))), flush=True)
     note("tell.jsonl", dict(model=net.name, mu=mu, hold=hold, weight=heavy, facts=len(facts), questions=len(Q), before=score(before), prompt=score(prompt), after=sum(ok), learned=len(L), same=round(same, 4), kl=round(far, 4), seconds=round(sum(times) / len(times), 2)))
     for i in range(0, len(Q), 4): print("  ", Q[i][1], "| wanted:", Q[i][2][0], "| before:", before[i][:60].replace("\n", " "), "| after:", A[i][:80].replace("\n", " "))
