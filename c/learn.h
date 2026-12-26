@@ -9,7 +9,10 @@
  *
  * P begins as the inverse of the same sums over ordinary text, so that the model stays as it is there. With hold = 1 this is
  * recursive least squares; a larger one protects what was told earlier more strictly, because a small change in every block
- * would add up. */
+ * would add up.
+ *
+ * The parts are known: least squares for facts from MEMIT (arXiv:2210.07229), its recursive form from RLSEdit (2601.15686), P
+ * from orthogonal weight modification (1810.01256), and a prompt as the target of every layer from Mazzawi et al. (2510.08734). */
 #ifndef LEARN_H
 #define LEARN_H
 #include "block.h"
