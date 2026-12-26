@@ -120,6 +120,15 @@ contains
     call mul('T', 'N', 1.0, m%A, t, 1.0, dx)
   end subroutine
 
+  ! 1 / (1 + exp(-x)), exp to 2 parts in 10 million; written out so that the compiler can use its vectors
+  elemental real(sp) function gate_of(x) result(y)
+    real(sp), intent(in) :: x
+    real(sp) :: z, n, r
+    z = max(-87.0, min(87.0, -x)); n = aint(z * 1.44269504 + sign(0.5, z)); r = z - n * 0.693359375 + n * 2.12194440e-4
+    y = ((((1.9875691500e-4 * r + 1.3981999507e-3) * r + 8.3334519073e-3) * r + 4.1665795894e-2) * r + 1.6666665459e-1) * r + 5.0000001201e-1
+    y = 1 / (1 + (y * r * r + r + 1) * transfer(ishft(int(n) + 127, 23), 1.0))
+  end function
+
   ! rotary positions; every text begins at position 0
   subroutine turn(x, many, start, len, way)
     real(sp), intent(inout) :: x(:, :)                  ! (d * many, tokens)
@@ -173,11 +182,11 @@ contains
     real(sp), intent(in) :: dz(:, :)
     real(sp), intent(out) :: dq(:, :), dk(:, :), dv(:, :)
     integer, intent(in) :: start(:), len(:)
-    real(sp), allocatable :: s(:, :)
+    real(sp), allocatable :: s(:, :), r(:, :)           ! r: something transposed. matmul(a, transpose(b)) in one go is far slower in gfortran 15
     integer :: i, h, g, t, f, l, share
     share = heads / groups
     dk = 0; dv = 0
-    !$omp parallel do collapse(2) private(s, h, t, f, l) schedule(dynamic)
+    !$omp parallel do collapse(2) private(s, r, h, t, f, l) schedule(dynamic)
     do i = 1, size(start)
       do g = 0, groups - 1
         f = start(i); l = f + len(i) - 1
@@ -185,13 +194,13 @@ contains
           associate (p => b%p(i)%w(:, :, h + 1), zh => dz(h * d + 1:(h + 1) * d, f:l), kh => b%kn(g * d + 1:(g + 1) * d, f:l), &
                      qh => b%qn(h * d + 1:(h + 1) * d, f:l), vh => b%vx(g * d + 1:(g + 1) * d, f:l))
             s = matmul(transpose(vh), zh)               ! gradient of the weights, then of the scores
-            dv(g * d + 1:(g + 1) * d, f:l) = dv(g * d + 1:(g + 1) * d, f:l) + matmul(zh, transpose(p))
+            r = transpose(p); dv(g * d + 1:(g + 1) * d, f:l) = dv(g * d + 1:(g + 1) * d, f:l) + matmul(zh, r)
             do t = 1, len(i)
               s(:t, t) = p(:t, t) * (s(:t, t) - dot_product(p(:t, t), s(:t, t))) / sqrt(real(d, sp))
               s(t + 1:, t) = 0
             end do
             dq(h * d + 1:(h + 1) * d, f:l) = matmul(kh, s)
-            dk(g * d + 1:(g + 1) * d, f:l) = dk(g * d + 1:(g + 1) * d, f:l) + matmul(qh, transpose(s))
+            r = transpose(s); dk(g * d + 1:(g + 1) * d, f:l) = dk(g * d + 1:(g + 1) * d, f:l) + matmul(qh, r)
           end associate
         end do
       end do
@@ -207,7 +216,7 @@ contains
     real(sp), allocatable :: one(:)
     real(sp), pointer, contiguous :: h(:, :)
     real(sp), allocatable :: hn(:, :)
-    integer :: n
+    integer :: n, r
     n = size(x, 2)
     call norm(x, b%norm1, b%a, one)
     call linear(b%m(Q), b%scale, b%a, b%qx); call linear(b%m(K), b%scale, b%a, b%kx); call linear(b%m(V), b%scale, b%a, b%vx)
@@ -225,9 +234,8 @@ contains
     call norm(b%mid, b%norm2, b%b, b%sb)
     call linear(b%m(GATE), b%scale, b%b, b%g); call linear(b%m(UP), b%scale, b%b, b%u)
     call room(b%mm, units, n)
-    !$omp parallel workshare
-    b%mm = b%g / (1 + exp(-b%g)) * b%u
-    !$omp end parallel workshare
+    !$omp parallel do
+    do r = 1, n; b%mm(:, r) = b%g(:, r) * gate_of(b%g(:, r)) * b%u(:, r); end do                       ! silu(g) u
     call linear(b%m(DOWN), b%scale, b%mm, y)
     y = y + b%mid
   end subroutine
@@ -268,16 +276,17 @@ contains
     integer, intent(in) :: start(:), len(:)
     real(sp), allocatable, dimension(:, :), target :: dm, dg, du, db, dz, dq, dk, dv, hd, kd
     real(sp), pointer, contiguous :: h(:, :), x(:, :)
-    integer :: n
+    real(sp) :: s(units)
+    integer :: n, r
     n = size(dy, 2)
     allocate (dm(units, n), db(wide, n), dz(heads * d, n), dq(heads * d, n), dk(groups * d, n), dv(groups * d, n))
     call linear_back(b%m(DOWN), b%scale, b%mm, dy, dm)
     allocate (dg, du, mold=dm)
-    !$omp parallel workshare
-    dg = 1 / (1 + exp(-b%g))
-    du = dm * b%g * dg
-    dg = dm * b%u * dg * (1 + b%g * (1 - dg))
-    !$omp end parallel workshare
+    !$omp parallel do private(s)
+    do r = 1, n
+      s = gate_of(b%g(:, r))
+      dg(:, r) = dm(:, r) * b%u(:, r) * s * (1 + b%g(:, r) * (1 - s)); du(:, r) = dm(:, r) * b%g(:, r) * s
+    end do
     call linear_back(b%m(GATE), b%scale, b%b, dg, db)
     call linear_back(b%m(UP), b%scale, b%b, du, db, .true.)
     call norm_back(db, b%mid, b%sb, b%norm2, dy, .true.)                ! dy is the gradient at mid from here on
@@ -334,8 +343,8 @@ contains
     integer, intent(in) :: step
     real(sp) :: a, s
     a = real(rate / (1 - 0.9_dp**step), sp); s = real(1 / sqrt(1 - 0.999_dp**step), sp)
-    m = 0.9 * m + (1 - 0.9) * g
-    v = 0.999 * v + (1 - 0.999) * g * g
+    m = 0.9 * m + 0.1 * g
+    v = 0.999 * v + 0.001 * g * g
     p = p - a * m / (sqrt(v) * s + 1e-8)
   end subroutine
 end module blocks

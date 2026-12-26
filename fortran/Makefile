@@ -14,14 +14,14 @@ menard: basics.f90 block.f90 menard.f90
 	$(FC) $(FLAGS) $^ $(BLAS) -o $@
 NVFLAGS = -O3 -cuda -gpu=ccall -Mextend
 card: menard-card
-menard-card: basics.f90 block_card.cuf menard.f90
+menard-card: basics.f90 block_card.cuf card_step.inc menard.f90
 	mkdir -p card && cd card && nvfortran $(NVFLAGS) -c ../basics.f90 && nvfortran $(NVFLAGS) -c ../block_card.cuf && \
 	nvfortran $(NVFLAGS) -c ../menard.f90 && nvfortran $(NVFLAGS) -cudalib=cublas basics.o block_card.o menard.o -lblas -o ../$@
 cu: menard-cu
-menard-cu: basics.f90 block_cu.f90 menard.f90 ../c/ops_cuda.o
+menard-cu: basics.f90 block_cu.f90 menard.f90 ../c/ops_cuda.o ../c/quick_cuda.o
 	mkdir -p cu && cd cu && $(FC) $(FLAGS) $(addprefix ../,$^) -lcublas -lcudart -lstdc++ $(BLAS) -o ../$@      # in a folder of its own: other versions have other .mod files
-../c/ops_cuda.o:
-	$(MAKE) -C ../c ops_cuda.o
+../c/ops_cuda.o ../c/quick_cuda.o:
+	$(MAKE) -C ../c $(notdir $@)
 LESSON = $(MODEL) $(TEXTS) out/none --texts 6 --windows 32 --ordinary $(PLAIN) --tokens-to out/lesson.txt
 SAME   = $(MODEL) $(TEXTS) out/c --texts 6 --steps 5 --windows 32 --blocks 2-4 --ordinary $(PLAIN)
 test: menard

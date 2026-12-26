@@ -36,10 +36,12 @@ card.
 can be told facts while it talks and keeps them in its weights.
 [`fortran/`](fortran/README.md) has the same method in its plainest form, for
 gfortran and for NVIDIA's nvfortran, and [`jax_sweep/`](jax_sweep/README.md) has
-it in JAX. On the card all of them are equally fast within 4%; what counts is
-the arithmetic, not the language:
+it in JAX. All of them first needed the same time, because all of them waited
+for the card's memory. A training step that sends fewer numbers through it takes
+56 to 85% of the time, and the lessons come out the same
+([how](fortran/README.md#how-fast-is-it)):
 
-![Milliseconds for one training step in C, Fortran and JAX](fortran/race.png)
+![Milliseconds for one training step in C, Fortran and JAX, by the book and with the quick step](fortran/race.png)
 
 [EXPERIMENTS.md](EXPERIMENTS.md) (last section) has the goals and the current
 state.

@@ -1,68 +1,251 @@
 ! One transformer block, there and back, on an NVIDIA card: CUDA Fortran, for nvfortran. The same as block.f90, with the same
-! routines for the rest of the program. Matrix products go to cuBLAS. Most loops become kernels by one line (!$cuf kernel do);
+! routines for the rest of the program. Matrix products go to cuBLAS. Simple loops become kernels by one line (!$cuf kernel do);
 ! where a whole row has to be added up, a kernel written out is up to five times as fast (sum_up and below).
+!
+! States climb through the block in forward(), written as in block.f90. The training step is made for speed: card_step.inc.
 !
 ! Copies between main memory and the card are written out, too. An assignment such as x(:, 1:n) = y, with x on the card, moves
 ! all of x to main memory and back: that alone took a third of the time.
-module blocks
-  use basics, cpu_mul => mul, cpu_sgemm => sgemm
-  use files
+module card                                                             ! what both formats of numbers need
+  use basics, only: sp, dp, i2, fail
+  use files, only: d, eps, theta
+  use iso_c_binding
   use cudafor
-  use cudadevice
+  use cudadevice, only: __shfl_xor
   use cublas_v2
   implicit none
-  private
-  public :: block, load, there, prepare, learn, adapters, improve, give, fast          ! what the rest of the program needs
-
   type matrix
     real(sp), device, allocatable :: W(:, :)                            ! (in, out), as the file has it
     real(sp), device, allocatable :: A(:, :), B(:, :)                   ! (rank, in) and (out, rank)
-    real(sp), device, allocatable :: dA(:, :), dB(:, :), mA(:, :), mB(:, :), vA(:, :), vB(:, :)
-    real(sp), device, allocatable :: low(:, :), t(:, :)                 ! A x, and B' dy
-    integer(i2), device, allocatable :: S(:)                            ! W in bfloat16, for training steps with brief products
-  end type
-  type lesson                                                           ! states that enter the block, and those that shall leave it
-    real(sp), device, allocatable :: x(:, :), goal(:, :)
-  end type
-  type block
-    type(matrix) :: m(7)
-    type(lesson) :: from(2)                                             ! the taught texts, and the ordinary ones
-    real(sp), device, allocatable :: norm1(:), norm2(:), normq(:), normk(:)
-    real(sp) :: scale = 2
-    real(sp), device, allocatable, dimension(:, :) :: x, y, a, qx, kx, qn, kn, vx, z, mid, b, g, u, mm
-    real(sp), device, allocatable, dimension(:, :) :: dy, db, dm, dz, dq, dk, dv, tq, tk
-    real(sp), device, allocatable :: one(:), sq(:), sk(:), sb(:), c(:), goal(:, :)
-    ! attention: all texts of a batch side by side, as if all were as long as the longest: (d, T, heads, texts), p: (T, T, heads, texts)
-    real(sp), device, allocatable, dimension(:) :: p, dp, qp, kp, vp, zp, dqp, dkp, dvp
-    integer, device, allocatable :: pos(:), start(:), len(:)
-    integer :: rows = 0, cells = 0, squares = 0, T = 0, texts = 0       ! the room that there is; and the shape of the batch
-    integer :: back = 0, back_cells = 0, back_squares = 0               ! the room for the way back
+    real(sp), device, allocatable :: mA(:, :), mB(:, :), vA(:, :), vB(:, :)     ! Adam's averages
+    real(sp), device, allocatable :: low(:, :)                          ! A x
   end type
   type(cublasHandle), save :: lib
   integer(kind=cuda_stream_kind), save :: queue
-  logical, save :: ready = .false.
   integer, save :: way = 0                                              ! of the products: 0 in 32 bits, 1 TF32, 2 brief
-  integer(i2), device, allocatable, save :: short(:)                    ! the brief form of what goes into a product
-  interface                                                             ! a product of bfloat16 factors with a result in 32 bits
+  integer, parameter :: LONGEST = 4096, CREW = 128                      ! CREW: threads that share one row
+  real(sp), device, allocatable, save :: cs(:, :), sn(:, :)             ! rotary positions: (d / 2, 0:LONGEST - 1)
+  integer, parameter, private :: BFLOAT16 = 14, FLOAT = 0, SUMS_IN_32_BITS = 68, DEFAULT = -1  ! from library_types.h and cublas_api.h
+  interface                                                             ! products of all kinds of numbers
     integer(c_int) function gemm_ex(lib, ta, tb, m, n, k, alpha, a, kind_a, lda, b, kind_b, ldb, beta, c, kind_c, ldc, sums, plan) bind(C, name='cublasGemmEx')
       use iso_c_binding
+      use cudafor, only: c_devptr
       use cublas_v2, only: cublasHandle
-      import :: i2
       type(cublasHandle), value :: lib
       integer(c_int), value :: ta, tb, m, n, k, kind_a, lda, kind_b, ldb, kind_c, ldc, sums, plan
       real(c_float), intent(in) :: alpha, beta
-      integer(i2), device :: a(*), b(*)
-      real(c_float), device :: c(*)
+      type(c_devptr), value :: a, b, c
+    end function
+    integer(c_int) function gemms_ex(lib, ta, tb, m, n, k, alpha, a, kind_a, lda, sa, b, kind_b, ldb, sb, beta, c, kind_c, ldc, sc, many, sums, plan) &
+        bind(C, name='cublasGemmStridedBatchedEx')
+      use iso_c_binding
+      use cudafor, only: c_devptr
+      use cublas_v2, only: cublasHandle
+      type(cublasHandle), value :: lib
+      integer(c_int), value :: ta, tb, m, n, k, kind_a, lda, kind_b, ldb, kind_c, ldc, many, sums, plan
+      integer(c_long_long), value :: sa, sb, sc
+      real(c_float), intent(in) :: alpha, beta
+      type(c_devptr), value :: a, b, c
+    end function
+    integer(c_int) function set_bytes(p, v, n) bind(C, name='cudaMemset')
+      use iso_c_binding
+      use cudafor, only: c_devptr
+      type(c_devptr), value :: p
+      integer(c_int), value :: v
+      integer(c_size_t), value :: n
     end function
   end interface
-  integer, parameter :: LONGEST = 4096, CREW = 128                      ! CREW: threads that share one row
-  real(sp), device, allocatable, save :: cs(:, :), sn(:, :)             ! rotary positions
+  interface get                                                         ! a number from an array on the card. The two bytes of a real(2) hold bfloat16, the
+    module procedure get4, get2                                         ! upper half of a 32-bit number
+  end interface
+  interface put
+    module procedure put4, put2
+  end interface
 
 contains
+  attributes(device) real(sp) function get4(x)
+    real(sp), intent(in) :: x
+    get4 = x
+  end function
+  attributes(device) real(sp) function get2(x)
+    real(2), intent(in) :: x
+    integer(i2) :: s
+    integer :: u
+    s = transfer(x, 1_i2); u = s; get2 = transfer(ishft(u, 16), 1.0)
+  end function
+  attributes(device) subroutine put4(x, v)
+    real(sp), intent(out) :: x
+    real(sp), value :: v
+    x = v
+  end subroutine
+  attributes(device) subroutine put2(x, v)                              ! rounded to the nearest: 7 binary digits after the point
+    real(2), intent(out) :: x
+    real(sp), value :: v
+    integer(i2) :: s
+    integer :: u
+    u = transfer(v, 1)
+    if (iand(u, huge(1)) > 2139095040) then; u = 32704; else; u = ishft(u + 32767 + iand(ishft(u, -16), 1), -16); end if         ! what is no number stays none
+    s = merge(u - 65536, u, u > 32767); x = transfer(s, 1.0_2)
+  end subroutine
+  attributes(device) real(sp) function rounded(v)                       ! the same rounding, in 32 bits
+    real(sp), value :: v
+    integer :: u
+    u = transfer(v, 1); rounded = transfer(iand(u + 32767 + iand(ishft(u, -16), 1), not(65535)), 1.0)
+  end function
   subroutine check(e)
     integer, intent(in) :: e
     if (e /= 0) call fail('cuBLAS reports an error')
   end subroutine
+  ! what the threads of a crew have, added up: first in groups of 32, where partners swap their sums, then over the groups
+  attributes(device) real(sp) function sum_up(q)
+    real(sp), value :: q
+    integer :: k
+    k = 1
+    do while (k < 32); q = q + __shfl_xor(q, k); k = 2 * k; end do
+    sum_up = q
+  end function
+  attributes(global) subroutine norm_crew(x, w, y, s, m, n, e)
+    integer, value :: m, n
+    real(sp), value :: e
+    real(sp), device :: x(m, n), w(m), y(m, n), s(n)
+    real(sp), shared :: pool(CREW / 32)
+    real(sp) :: q
+    integer :: r, j, me
+    r = blockidx%x; me = threadidx%x; q = 0
+    do j = me, m, CREW; q = q + x(j, r)**2; end do
+    q = sum_up(q)
+    if (mod(me, 32) == 1) pool(me / 32 + 1) = q
+    call syncthreads()
+    q = 1 / sqrt((pool(1) + pool(2) + pool(3) + pool(4)) / m + e)
+    if (me == 1) s(r) = q
+    do j = me, m, CREW; y(j, r) = w(j) * x(j, r) * q; end do
+  end subroutine
+  subroutine norm_k(x, w, y, s, m, n)
+    integer, intent(in) :: m, n
+    real(sp), device :: x(m, n), w(m), y(m, n), s(n)
+    call norm_crew<<<n, CREW, 0, queue>>>(x, w, y, s, m, n, eps)
+  end subroutine
+  attributes(global) subroutine look_crew(no, x, n)
+    integer, value :: n
+    integer, device :: no(1)
+    real(sp), device :: x(*)
+    integer :: i
+    i = (blockidx%x - 1) * blockdim%x + threadidx%x
+    if (i > n) return
+    if (iand(transfer(x(i), 1), 65535) /= 0) i = atomicor(no(1), 1)
+  end subroutine
+  logical function is_brief(x, n)                                       ! are all numbers such that bfloat16 can hold them?
+    integer, intent(in) :: n
+    real(sp), device :: x(*)
+    integer, device :: no(1)
+    integer :: answer(1)
+    no = 0; call look_crew<<<(n + 255) / 256, 256>>>(no, x, n); answer = no; is_brief = answer(1) == 0
+  end function
+
+  ! ---- matrix products of columns: c = alpha op(a) op(b) + beta c. The numbers are what `way` says; full: c has 32 bits in any case
+  subroutine product(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc, full)
+    character, intent(in) :: ta, tb
+    integer, intent(in) :: m, n, k, lda, ldb, ldc
+    real(sp), intent(in) :: alpha, beta
+    type(c_devptr), intent(in) :: a, b, c
+    logical, intent(in) :: full
+    integer :: kind
+    kind = merge(BFLOAT16, FLOAT, way == 2)
+    call check(gemm_ex(lib, op(ta), op(tb), m, n, k, alpha, a, kind, lda, b, kind, ldb, beta, c, merge(FLOAT, kind, full), ldc, SUMS_IN_32_BITS, DEFAULT))
+  end subroutine
+  subroutine product_brief(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)        ! brief factors, and c in 32 bits
+    character, intent(in) :: ta, tb
+    integer, intent(in) :: m, n, k, lda, ldb, ldc
+    real(sp), intent(in) :: alpha, beta
+    type(c_devptr), intent(in) :: a, b, c
+    call check(gemm_ex(lib, op(ta), op(tb), m, n, k, alpha, a, BFLOAT16, lda, b, BFLOAT16, ldb, beta, c, FLOAT, ldc, SUMS_IN_32_BITS, DEFAULT))
+  end subroutine
+  subroutine products(ta, tb, m, n, k, alpha, a, lda, b, ldb, c, ldc, full, many)       ! for `many` pairs, one behind the other
+    character, intent(in) :: ta, tb
+    integer, intent(in) :: m, n, k, lda, ldb, ldc, many
+    real(sp), intent(in) :: alpha
+    type(c_devptr), intent(in) :: a, b, c
+    logical, intent(in) :: full
+    integer :: kind
+    kind = merge(BFLOAT16, FLOAT, way == 2)
+    call check(gemms_ex(lib, op(ta), op(tb), m, n, k, alpha, a, kind, lda, int(lda * merge(m, k, ta == 'T'), c_long_long), b, kind, ldb, &
+                        int(ldb * merge(k, n, tb == 'T'), c_long_long), 0.0, c, merge(FLOAT, kind, full), ldc, int(ldc * n, c_long_long), many, SUMS_IN_32_BITS, DEFAULT))
+  end subroutine
+  integer function op(t)
+    character, intent(in) :: t
+    op = merge(CUBLAS_OP_T, CUBLAS_OP_N, t == 'T')
+  end function
+
+  ! ---- between main memory and the card
+  subroutine clear(p, bytes)
+    type(c_devptr), intent(in) :: p
+    integer, intent(in) :: bytes
+    call check(set_bytes(p, 0, int(bytes, c_size_t)))
+  end subroutine
+  subroutine send(to, from, n)                                            ! n numbers go to the card, and no more
+    integer, intent(in) :: n
+    real(sp), device :: to(n)
+    real(sp), intent(in) :: from(n)
+    call check(cudaMemcpy(to, from, n))
+  end subroutine
+  subroutine send_i(to, from, n)
+    integer, intent(in) :: n
+    integer, device :: to(n)
+    integer, intent(in) :: from(n)
+    call check(cudaMemcpy(to, from, n))
+  end subroutine
+  subroutine fetch(to, from, n)                                          ! and back
+    integer, intent(in) :: n
+    real(sp), intent(out) :: to(n)
+    real(sp), device :: from(n)
+    call check(cudaMemcpy(to, from, n))
+  end subroutine
+end module card
+
+module steps_in_32_bits
+  use basics, only: sp, dp
+  use files, only: wide, units, heads, groups, d, eps
+  use card
+  implicit none
+  integer, parameter, private :: SOME = 4
+  include 'card_step.inc'
+end module
+module steps_in_bfloat16
+  use basics, only: sp, dp
+  use files, only: wide, units, heads, groups, d, eps
+  use card
+  implicit none
+  integer, parameter, private :: SOME = 2
+  include 'card_step.inc'
+end module
+
+module blocks
+  use basics, cpu_mul => mul, cpu_sgemm => sgemm
+  use files
+  use cudafor
+  use cublas_v2
+  use card, only: matrix, lib, queue, way, cs, sn, LONGEST, CREW, check, sum_up, norm_k, send, send_i, fetch, op
+  use steps_in_32_bits, only: prepare_4 => prepare, learn_4 => learn, improve_4 => improve
+  use steps_in_bfloat16, only: prepare_2 => prepare, learn_2 => learn, improve_2 => improve
+  implicit none
+  private
+  public :: block, load, there, prepare, learn, adapters, improve, give, fast          ! what the rest of the program needs
+
+  type block
+    type(matrix) :: m(7)
+    integer :: taught = 0                                               ! so many states are of the taught texts
+    real(sp), device, allocatable :: norm1(:), norm2(:), normq(:), normk(:)
+    real(sp) :: scale = 2
+    real(sp), device, allocatable, dimension(:, :) :: x, y, a, qx, kx, qn, kn, vx, z, mid, b, g, u, mm
+    real(sp), device, allocatable :: one(:), sq(:), sk(:), sb(:)
+    ! attention: all texts of a batch side by side, as if all were as long as the longest: (d, T, heads, texts), p: (T, T, heads, texts)
+    real(sp), device, allocatable, dimension(:) :: p, qp, kp, vp, zp
+    integer, device, allocatable :: pos(:), start(:), len(:)
+    integer :: rows = 0, cells = 0, squares = 0, T = 0, texts = 0       ! the room that there is; and the shape of the batch
+  end type
+  logical, save :: ready = .false.
+
+contains
   subroutine load(b, L)
     type(block), intent(inout) :: b
     integer, intent(in) :: L
@@ -103,11 +286,10 @@ contains
     end subroutine
   end subroutine
 
-  ! room on the card for n tokens and their attention; the way back needs more, and only `learns` asks for it
-  subroutine make_room(b, n, learns)
+  ! room on the card for n tokens and their attention
+  subroutine make_room(b, n)
     type(block), intent(inout) :: b
     integer, intent(in) :: n
-    logical, intent(in) :: learns
     integer :: r, i, cells, squares
     r = n + n / 8; cells = d * b%T * heads * b%texts; squares = b%T**2 * heads * b%texts
     if (n > b%rows) then
@@ -116,7 +298,7 @@ contains
       allocate (b%kx(groups * d, r), b%kn(groups * d, r), b%vx(groups * d, r), b%g(units, r), b%u(units, r), b%mm(units, r))
       allocate (b%one(r), b%sq(heads * r), b%sk(groups * r), b%sb(r), b%pos(r), b%start(r), b%len(r))
       do i = 1, 7
-        if (allocated(b%m(i)%low)) deallocate (b%m(i)%low, b%m(i)%t)
+        if (allocated(b%m(i)%low)) deallocate (b%m(i)%low)
       end do
       b%rows = r
     end if
@@ -128,79 +310,9 @@ contains
       if (b%squares > 0) deallocate (b%p)
       allocate (b%p(squares)); b%squares = squares
     end if
-    if (.not. learns) return
-    if (n > b%back) then
-      if (b%back > 0) deallocate (b%dy, b%db, b%dm, b%dz, b%dq, b%dk, b%dv, b%tq, b%tk, b%c, b%goal)
-      allocate (b%dy(wide, r), b%db(wide, r), b%goal(wide, r), b%dm(units, r), b%dz(heads * d, r), b%dq(heads * d, r), b%tq(heads * d, r))
-      allocate (b%dk(groups * d, r), b%dv(groups * d, r), b%tk(groups * d, r), b%c(r)); b%back = r
-      if (allocated(short)) deallocate (short)
-      allocate (short(max(units, heads * d, wide) * r))
-    end if
-    if (cells > b%back_cells) then
-      if (b%back_cells > 0) deallocate (b%dqp, b%dkp, b%dvp)
-      allocate (b%dqp(cells), b%dkp(cells), b%dvp(cells)); b%back_cells = cells
-    end if
-    if (squares > b%back_squares) then
-      if (b%back_squares > 0) deallocate (b%dp)
-      allocate (b%dp(squares)); b%back_squares = squares
-    end if
   end subroutine
 
   ! ---- loops that become kernels
-  ! what the threads of a crew have, added up: first in groups of 32, where partners swap their sums, then over the groups
-  attributes(device) real(sp) function sum_up(q)
-    real(sp), value :: q
-    integer :: k
-    k = 1
-    do while (k < 32); q = q + __shfl_xor(q, k); k = 2 * k; end do
-    sum_up = q
-  end function
-  attributes(global) subroutine norm_crew(x, w, y, s, m, n, e)
-    integer, value :: m, n
-    real(sp), value :: e
-    real(sp), device :: x(m, n), w(m), y(m, n), s(n)
-    real(sp), shared :: pool(CREW / 32)
-    real(sp) :: q
-    integer :: r, j, me
-    r = blockidx%x; me = threadidx%x; q = 0
-    do j = me, m, CREW; q = q + x(j, r)**2; end do
-    q = sum_up(q)
-    if (mod(me, 32) == 1) pool(me / 32 + 1) = q
-    call syncthreads()
-    q = 1 / sqrt((pool(1) + pool(2) + pool(3) + pool(4)) / m + e)
-    if (me == 1) s(r) = q
-    do j = me, m, CREW; y(j, r) = w(j) * x(j, r) * q; end do
-  end subroutine
-  subroutine norm_k(x, w, y, s, m, n)
-    integer, intent(in) :: m, n
-    real(sp), device :: x(m, n), w(m), y(m, n), s(n)
-    call norm_crew<<<n, CREW, 0, queue>>>(x, w, y, s, m, n, eps)
-  end subroutine
-  attributes(global) subroutine norm_back_crew(dy, x, s, w, dx, m, n, keep)
-    integer, value :: m, n
-    real(sp), value :: keep
-    real(sp), device :: dy(m, n), x(m, n), s(n), w(m), dx(m, n)
-    real(sp), shared :: pool(CREW / 32)
-    real(sp) :: q, c
-    integer :: r, j, me
-    r = blockidx%x; me = threadidx%x; q = 0; c = s(r)
-    do j = me, m, CREW; q = q + w(j) * dy(j, r) * x(j, r); end do
-    q = sum_up(q)
-    if (mod(me, 32) == 1) pool(me / 32 + 1) = q
-    call syncthreads()
-    q = (pool(1) + pool(2) + pool(3) + pool(4)) * c**3 / m
-    if (keep == 0) then
-      do j = me, m, CREW; dx(j, r) = w(j) * dy(j, r) * c - x(j, r) * q; end do
-    else
-      do j = me, m, CREW; dx(j, r) = dx(j, r) + w(j) * dy(j, r) * c - x(j, r) * q; end do
-    end if
-  end subroutine
-  subroutine norm_back_k(dy, x, s, w, dx, m, n, keep)
-    integer, intent(in) :: m, n
-    real(sp), device :: dy(m, n), x(m, n), s(n), w(m), dx(m, n)
-    real(sp), intent(in) :: keep                                        ! 1: dx is added to, 0: it is new
-    call norm_back_crew<<<n, CREW, 0, queue>>>(dy, x, s, w, dx, m, n, keep)
-  end subroutine
   subroutine turn_k(x, many, n, pos, way)
     integer, intent(in) :: many, n, way
     real(sp), device :: x(d, many, n)
@@ -238,19 +350,6 @@ contains
     integer :: i, r
     !$cuf kernel do(2) <<<*, *, stream=queue>>>
     do r = 1, n; do i = 1, m; mm(i, r) = g(i, r) / (1 + exp(-g(i, r))) * u(i, r); end do; end do
-  end subroutine
-  subroutine silu_back_k(g, u, dm, m, n)                                ! g and u become their own gradients
-    integer, intent(in) :: m, n
-    real(sp), device :: g(m, n), u(m, n), dm(m, n)
-    real(sp) :: s, x
-    integer :: i, r
-    !$cuf kernel do(2) <<<*, *, stream=queue>>>
-    do r = 1, n
-      do i = 1, m
-        x = g(i, r); s = 1 / (1 + exp(-x))
-        g(i, r) = dm(i, r) * u(i, r) * s * (1 + x * (1 - s)); u(i, r) = dm(i, r) * x * s
-      end do
-    end do
   end subroutine
   subroutine spread_k(to, x, many, n, T, texts, start, len)             ! x(d, many, tokens) to (d, T, heads, texts); heads share groups
     integer, intent(in) :: many, n, T, texts
@@ -322,50 +421,6 @@ contains
     integer, device :: len(*)
     call softmax_crew<<<T * heads * texts, CREW, 0, queue>>>(p, T, heads, len)
   end subroutine
-  attributes(global) subroutine softmax_back_crew(dp, p, T)
-    integer, value :: T
-    real(sp), device :: dp(T, *), p(T, *)
-    real(sp), shared :: pool(CREW / 32)
-    real(sp) :: mean
-    integer :: c, j, k, me
-    c = blockidx%x; me = threadidx%x; j = mod(c - 1, T) + 1; mean = 0
-    do k = me, j, CREW; mean = mean + p(k, c) * dp(k, c); end do
-    mean = sum_up(mean)
-    if (mod(me, 32) == 1) pool(me / 32 + 1) = mean
-    call syncthreads()
-    mean = pool(1) + pool(2) + pool(3) + pool(4)
-    do k = me, T, CREW
-      if (k <= j) then; dp(k, c) = p(k, c) * (dp(k, c) - mean); else; dp(k, c) = 0; end if
-    end do
-  end subroutine
-  subroutine softmax_back_k(dp, p, T, texts)
-    integer, intent(in) :: T, texts
-    real(sp), device :: dp(*), p(*)
-    call softmax_back_crew<<<T * heads * texts, CREW, 0, queue>>>(dp, p, T)
-  end subroutine
-  subroutine miss_k(dy, y, goal, c, m, n)                               ! the gradient of the sum of c (mean square of y - goal)
-    integer, intent(in) :: m, n
-    real(sp), device :: dy(m, n), y(m, n), goal(m, n), c(n)
-    integer :: i, r
-    !$cuf kernel do(2) <<<*, *, stream=queue>>>
-    do r = 1, n; do i = 1, m; dy(i, r) = 2 * c(r) / m * (y(i, r) - goal(i, r)); end do; end do
-  end subroutine
-  subroutine adam_k(p, m, v, g, n1, n2, rate, step)
-    integer, intent(in) :: n1, n2, step
-    real(sp), device :: p(n1, n2), m(n1, n2), v(n1, n2), g(n1, n2)
-    real(sp), intent(in) :: rate
-    real(sp) :: a, s
-    integer :: i, j
-    a = real(rate / (1 - 0.9_dp**step), sp); s = real(1 / sqrt(1 - 0.999_dp**step), sp)
-    !$cuf kernel do(2) <<<*, *, stream=queue>>>
-    do j = 1, n2
-      do i = 1, n1
-        m(i, j) = 0.9 * m(i, j) + (1 - 0.9) * g(i, j)
-        v(i, j) = 0.999 * v(i, j) + (1 - 0.999) * g(i, j) * g(i, j)
-        p(i, j) = p(i, j) - a * m(i, j) / (sqrt(v(i, j)) * s + 1e-8)
-      end do
-    end do
-  end subroutine
 
   ! ---- matrix products
   subroutine mul(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
@@ -375,31 +430,6 @@ contains
     real(sp), device :: a(lda, *), b(ldb, *), c(ldc, *)
     call check(cublasSgemm(lib, op(ta), op(tb), m, n, k, alpha, a, lda, b, ldb, beta, c, ldc))
   end subroutine
-  ! the upper half of each 32-bit number, rounded to the nearest: 7 binary digits after the point
-  subroutine brief_k(to, from, n)
-    integer, intent(in) :: n
-    integer(i2), device :: to(n)
-    real(sp), device :: from(n)
-    integer :: i, v
-    !$cuf kernel do(1) <<<*, *, stream=queue>>>
-    do i = 1, n
-      v = transfer(from(i), v); v = ishft(v + 32767 + iand(ishft(v, -16), 1), -16)
-      to(i) = merge(v - 65536, v, v > 32767)
-    end do
-  end subroutine
-  subroutine mul_brief(ta, m, n, k, a, lda, b, ldb, beta, c, ldc)       ! c = op(a) b + beta c
-    character, intent(in) :: ta
-    integer, intent(in) :: m, n, k, lda, ldb, ldc
-    real(sp), intent(in) :: beta
-    integer(i2), device :: a(*), b(*)
-    real(sp), device :: c(ldc, *)
-    integer, parameter :: BFLOAT16 = 14, FLOAT = 0, SUMS_IN_32_BITS = 68, DEFAULT = -1       ! from library_types.h and cublas_api.h
-    call check(gemm_ex(lib, op(ta), op('N'), m, n, k, 1.0, a, BFLOAT16, lda, b, BFLOAT16, ldb, beta, c, FLOAT, ldc, SUMS_IN_32_BITS, DEFAULT))
-  end subroutine
-  integer function op(t)
-    character, intent(in) :: t
-    op = merge(CUBLAS_OP_T, CUBLAS_OP_N, t == 'T')
-  end function
   ! the same for `many` pairs of matrices, one behind the other: c = alpha op(a) op(b)
   subroutine products(ta, tb, m, n, k, alpha, a, lda, b, ldb, c, ldc, many)
     character, intent(in) :: ta, tb
@@ -409,73 +439,22 @@ contains
     call check(cublasSgemmStridedBatched(lib, op(ta), op(tb), m, n, k, alpha, a, lda, lda * merge(m, k, ta == 'T'), b, ldb, &
                                          ldb * merge(k, n, tb == 'T'), 0.0, c, ldc, ldc * n, many))
   end subroutine
-  subroutine linear(m, s, x, y, n, rows, again)                         ! y = (W' + s B A) x
+  subroutine linear(m, s, x, y, n, rows)                                ! y = (W' + s B A) x
     type(matrix), intent(inout) :: m
     real(sp), intent(in) :: s
     integer, intent(in) :: n, rows
     real(sp), device :: x(:, :), y(:, :)
-    logical, intent(in), optional :: again                              ! x is the same as in the call before
     integer :: in, out, r
     in = size(m%W, 1); out = size(m%W, 2)
-    if (way == 2 .and. allocated(m%A)) then
-      if (.not. present(again)) call brief_k(short, x, in * n)
-      call mul_brief('T', out, n, in, m%S, in, short, in, 0.0, y, out)
-    else
-      call mul('T', 'N', out, n, in, 1.0, m%W, in, x, in, 0.0, y, out)
-    end if
+    call mul('T', 'N', out, n, in, 1.0, m%W, in, x, in, 0.0, y, out)
     if (.not. allocated(m%A)) return
     r = size(m%A, 1)
-    if (.not. allocated(m%low)) allocate (m%low(r, rows), m%t(r, rows))
+    if (.not. allocated(m%low)) allocate (m%low(r, rows))
     call mul('N', 'N', r, n, in, 1.0, m%A, r, x, in, 0.0, m%low, r)
     call mul('N', 'N', out, n, r, s, m%B, out, m%low, r, 1.0, y, out)
   end subroutine
-  subroutine linear_back(m, s, x, dy, n, dx, keep)
-    type(matrix), intent(inout) :: m
-    real(sp), intent(in) :: s
-    integer, intent(in) :: n
-    real(sp), device :: x(:, :), dy(:, :)
-    real(sp), device, optional :: dx(:, :)
-    real(sp), intent(in), optional :: keep
-    integer :: in, out, r
-    in = size(m%W, 1); out = size(m%W, 2); r = size(m%A, 1)
-    call mul('N', 'T', out, r, n, s, dy, out, m%low, r, 0.0, m%dB, out)
-    call mul('T', 'N', r, n, out, s, m%B, out, dy, out, 0.0, m%t, r)
-    call mul('N', 'T', r, in, n, 1.0, m%t, r, x, in, 0.0, m%dA, r)
-    if (.not. present(dx)) return
-    if (way == 2) then
-      call brief_k(short, dy, out * n)
-      call mul_brief('N', in, n, out, m%S, in, short, out, keep, dx, in)
-    else
-      call mul('N', 'N', in, n, out, 1.0, m%W, in, dy, out, keep, dx, in)
-    end if
-    call mul('T', 'N', in, n, r, 1.0, m%A, r, m%t, r, 1.0, dx, in)
-  end subroutine
 
   ! ---- the block
-  subroutine send(to, from, n)                                            ! n numbers go to the card, and no more
-    integer, intent(in) :: n
-    real(sp), device :: to(n)
-    real(sp), intent(in) :: from(n)
-    call check(cudaMemcpy(to, from, n))
-  end subroutine
-  subroutine send_i(to, from, n)
-    integer, intent(in) :: n
-    integer, device :: to(n)
-    integer, intent(in) :: from(n)
-    call check(cudaMemcpy(to, from, n))
-  end subroutine
-  subroutine fetch(to, from, n)                                          ! and back
-    integer, intent(in) :: n
-    real(sp), intent(out) :: to(n)
-    real(sp), device :: from(n)
-    call check(cudaMemcpy(to, from, n))
-  end subroutine
-  subroutine over(to, from, n)                                          ! from one place on the card to another
-    integer, intent(in) :: n
-    real(sp), device :: to(n), from(n)
-    call check(cudaMemcpyAsync(to, from, n, queue))
-  end subroutine
-
   subroutine there(b, x, start, len, y)
     type(block), intent(inout) :: b
     real(sp), intent(in), contiguous :: x(:, :)
@@ -485,7 +464,7 @@ contains
     n = size(x, 2)
     if (allocated(y)) then; if (size(y, 2) /= n .or. size(y, 1) /= wide) deallocate (y); end if
     if (.not. allocated(y)) allocate (y(wide, n))
-    call seat(b, start, len, n, .false.)
+    call seat(b, start, len, n)
     call send(b%x, x, wide * n)
     call forward(b, n)
     call check(cudaStreamSynchronize(queue))
@@ -494,51 +473,34 @@ contains
   subroutine prepare(b, x, goal, px, pgoal)                             ! what the steps are taken from goes to the card
     type(block), intent(inout) :: b
     real(sp), intent(in), contiguous :: x(:, :), goal(:, :), px(:, :), pgoal(:, :)
-    integer :: i
-    call put(b%from(1), x, goal); call put(b%from(2), px, pgoal)
-    do i = 1, 7
-      if (way /= 2) exit
-      if (.not. allocated(b%m(i)%S)) allocate (b%m(i)%S(size(b%m(i)%W)))
-      call brief_k(b%m(i)%S, b%m(i)%W, size(b%m(i)%W))
-    end do
-  contains
-    subroutine put(l, x, goal)
-      type(lesson), intent(inout) :: l
-      real(sp), intent(in), contiguous :: x(:, :), goal(:, :)
-      if (allocated(l%x)) then; if (size(l%x, 2) /= size(x, 2)) deallocate (l%x, l%goal); end if
-      if (.not. allocated(l%x)) allocate (l%x(wide, size(x, 2)), l%goal(wide, size(x, 2)))
-      if (size(x) > 0) then; call send(l%x, x, size(x)); call send(l%goal, goal, size(x)); end if
-    end subroutine
+    b%taught = size(x, 2)
+    if (way == 2) then; call prepare_2(b%m, b%norm1, x, goal, px, pgoal); else; call prepare_4(b%m, b%norm1, x, goal, px, pgoal); end if
   end subroutine
   subroutine learn(b, part, from, start, len, c)                        ! there and back: the gradients of all adapters
     type(block), intent(inout) :: b
     integer, intent(in) :: part(:), from(:), start(:), len(:)           ! text j of the step: which states, from which column on,
     real(sp), intent(in), contiguous :: c(:)                            ! and where it goes; how much each token counts
-    integer :: n, j
-    n = size(c)
-    call seat(b, start, len, n, .true.)
-    do j = 1, size(len)
-      call over(b%x(1, start(j)), b%from(part(j))%x(1, from(j)), wide * len(j))
-      call over(b%goal(1, start(j)), b%from(part(j))%goal(1, from(j)), wide * len(j))
-    end do
-    call send(b%c, c, n)
-    call forward(b, n)
-    call miss_k(b%dy, b%y, b%goal, b%c, wide, n)
-    call backward(b, n)
+    if (way == 2) then; call learn_2(b%norm2, b%normq, b%normk, b%scale, from + merge(0, b%taught, part == 1), start, len, c)
+    else; call learn_4(b%norm2, b%normq, b%normk, b%scale, from + merge(0, b%taught, part == 1), start, len, c); end if
+  end subroutine
+  subroutine improve(b, rate, step)
+    type(block), intent(inout) :: b
+    real(sp), intent(in) :: rate
+    integer, intent(in) :: step
+    if (way == 2) then; call improve_2(b%m, rate, step); else; call improve_4(b%m, rate, step); end if
   end subroutine
   subroutine fast(how)                                                  ! what training steps may round: see `way`
     integer, intent(in) :: how
     way = how; call check(cublasSetMathMode(lib, merge(3, 0, how > 0))) ! CUBLAS_TF32_TENSOR_OP_MATH, CUBLAS_DEFAULT_MATH
   end subroutine
 
-  subroutine seat(b, start, len, n, learns)                             ! where the texts of a batch lie, and room for them
+  subroutine seat(b, start, len, n)                                     ! where the texts of a batch lie, and room for them
     type(block), intent(inout) :: b
     integer, intent(in) :: start(:), len(:), n
-    logical, intent(in) :: learns
     integer :: i, r, pos(n)
     b%T = maxval(len); b%texts = size(len)
     call check(cudaStreamSynchronize(queue))
-    call make_room(b, n, learns)
+    call make_room(b, n)
     do i = 1, size(len); do r = 0, len(i) - 1; pos(start(i) + r) = r; end do; end do
     call send_i(b%pos, pos, n); call send_i(b%start, start, size(len)); call send_i(b%len, len, size(len))
   end subroutine
@@ -548,8 +510,8 @@ contains
     integer :: T, many, hn, gn
     T = b%T; many = b%texts; hn = heads * n; gn = groups * n
     call norm_k(b%x, b%norm1, b%a, b%one, wide, n)
-    call linear(b%m(Q), b%scale, b%a, b%qx, n, b%rows); call linear(b%m(K), b%scale, b%a, b%kx, n, b%rows, .true.)
-    call linear(b%m(V), b%scale, b%a, b%vx, n, b%rows, .true.)
+    call linear(b%m(Q), b%scale, b%a, b%qx, n, b%rows); call linear(b%m(K), b%scale, b%a, b%kx, n, b%rows)
+    call linear(b%m(V), b%scale, b%a, b%vx, n, b%rows)
     if (allocated(b%normq)) then
       call norm_k(b%qx, b%normq, b%qn, b%sq, d, hn); call norm_k(b%kx, b%normk, b%kn, b%sk, d, gn)
     else
@@ -565,39 +527,10 @@ contains
     call linear(b%m(O), b%scale, b%z, b%mid, n, b%rows)
     call add_k(b%mid, b%x, wide, n)
     call norm_k(b%mid, b%norm2, b%b, b%sb, wide, n)
-    call linear(b%m(GATE), b%scale, b%b, b%g, n, b%rows); call linear(b%m(UP), b%scale, b%b, b%u, n, b%rows, .true.)
+    call linear(b%m(GATE), b%scale, b%b, b%g, n, b%rows); call linear(b%m(UP), b%scale, b%b, b%u, n, b%rows)
     call silu_k(b%g, b%u, b%mm, units, n)
     call linear(b%m(DOWN), b%scale, b%mm, b%y, n, b%rows)
     call add_k(b%y, b%mid, wide, n)
-  end subroutine
-
-  subroutine backward(b, n)
-    type(block), intent(inout) :: b
-    integer, intent(in) :: n
-    integer :: T, many, hn, gn
-    T = b%T; many = b%texts; hn = heads * n; gn = groups * n
-    call linear_back(b%m(DOWN), b%scale, b%mm, b%dy, n, b%dm, 0.0)
-    call silu_back_k(b%g, b%u, b%dm, units, n)
-    call linear_back(b%m(GATE), b%scale, b%b, b%g, n, b%db, 0.0)
-    call linear_back(b%m(UP), b%scale, b%b, b%u, n, b%db, 1.0)
-    call norm_back_k(b%db, b%mid, b%sb, b%norm2, b%dy, wide, n, 1.0)
-    call linear_back(b%m(O), b%scale, b%z, b%dy, n, b%dz, 0.0)
-    call spread_k(b%zp, b%dz, heads, n, T, many, b%start, b%len)
-    call products('T', 'N', T, T, d, 1.0, b%vp, d, b%zp, d, b%dp, T, heads * many)                      ! dp = v' dz
-    call products('N', 'T', d, T, T, 1.0, b%zp, d, b%p, T, b%dvp, d, heads * many)                      ! dv = dz p'
-    call softmax_back_k(b%dp, b%p, T, many)
-    call products('N', 'N', d, T, T, 1 / sqrt(real(d, sp)), b%kp, d, b%dp, T, b%dqp, d, heads * many)   ! dq = k dp
-    call products('N', 'T', d, T, T, 1 / sqrt(real(d, sp)), b%qp, d, b%dp, T, b%dkp, d, heads * many)   ! dk = q dp'
-    call collect_k(b%dq, b%dqp, heads, n, T, many, b%start, b%len); call collect_k(b%dk, b%dkp, groups, n, T, many, b%start, b%len)
-    call collect_k(b%dv, b%dvp, groups, n, T, many, b%start, b%len)
-    call turn_k(b%dq, heads, n, b%pos, -1); call turn_k(b%dk, groups, n, b%pos, -1)
-    if (allocated(b%normq)) then
-      call norm_back_k(b%dq, b%qx, b%sq, b%normq, b%tq, d, hn, 0.0); call norm_back_k(b%dk, b%kx, b%sk, b%normk, b%tk, d, gn, 0.0)
-      call linear_back(b%m(Q), b%scale, b%a, b%tq, n); call linear_back(b%m(K), b%scale, b%a, b%tk, n)
-    else
-      call linear_back(b%m(Q), b%scale, b%a, b%dq, n); call linear_back(b%m(K), b%scale, b%a, b%dk, n)
-    end if
-    call linear_back(b%m(V), b%scale, b%a, b%dv, n)
   end subroutine
 
   ! ---- the adapters
@@ -612,20 +545,10 @@ contains
       do j = 1, in
         do r = 1, rank; A(r, j) = real(normal() / sqrt(3.0_dp * rank), sp); end do
       end do
-      if (.not. allocated(b%m(i)%A)) allocate (b%m(i)%A(rank, in), b%m(i)%B(out, rank), b%m(i)%dA(rank, in), b%m(i)%dB(out, rank), &
+      if (.not. allocated(b%m(i)%A)) allocate (b%m(i)%A(rank, in), b%m(i)%B(out, rank), &
                                                b%m(i)%mA(rank, in), b%m(i)%mB(out, rank), b%m(i)%vA(rank, in), b%m(i)%vB(out, rank))
       b%m(i)%A = A; b%m(i)%B = 0; b%m(i)%mA = 0; b%m(i)%mB = 0; b%m(i)%vA = 0; b%m(i)%vB = 0
       deallocate (A)
-    end do
-  end subroutine
-  subroutine improve(b, rate, step)
-    type(block), intent(inout) :: b
-    real(sp), intent(in) :: rate
-    integer, intent(in) :: step
-    integer :: i
-    do i = 1, 7
-      call adam_k(b%m(i)%A, b%m(i)%mA, b%m(i)%vA, b%m(i)%dA, size(b%m(i)%A, 1), size(b%m(i)%A, 2), rate, step)
-      call adam_k(b%m(i)%B, b%m(i)%mB, b%m(i)%vB, b%m(i)%dB, size(b%m(i)%B, 1), size(b%m(i)%B, 2), rate, step)
     end do
   end subroutine
   subroutine give(b, i, A, C)
@@ -635,6 +558,6 @@ contains
     call check(cudaStreamSynchronize(queue))
     allocate (A(size(b%m(i)%A, 1), size(b%m(i)%A, 2)), C(size(b%m(i)%B, 1), size(b%m(i)%B, 2)))
     A = b%m(i)%A; C = b%m(i)%B
-    deallocate (b%m(i)%A, b%m(i)%B, b%m(i)%dA, b%m(i)%dB, b%m(i)%mA, b%m(i)%mB, b%m(i)%vA, b%m(i)%vB)
+    deallocate (b%m(i)%A, b%m(i)%B, b%m(i)%mA, b%m(i)%mB, b%m(i)%vA, b%m(i)%vB)
   end subroutine
 end module blocks

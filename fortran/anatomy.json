@@ -1,0 +1,44 @@
+{
+ "32 bits, by the book": {
+  "products with the weights": 21.34,
+  "products with the adapters": 5.64,
+  "products of the attention": 3.42,
+  "loops between them": 6.18,
+  "copies and waiting": 0.46
+ },
+ "32 bits, quick": {
+  "loops between them": 5.22,
+  "products of the attention": 2.93,
+  "products with the weights": 14.1,
+  "products with the adapters": 3.84,
+  "copies and waiting": 0.12
+ },
+ "TF32, by the book": {
+  "products with the weights": 14.19,
+  "products with the adapters": 4.72,
+  "products of the attention": 2.34,
+  "loops between them": 5.92,
+  "copies and waiting": 0.42
+ },
+ "TF32, quick": {
+  "loops between them": 3.9,
+  "products of the attention": 1.94,
+  "products with the weights": 12.83,
+  "products with the adapters": 2.69,
+  "copies and waiting": 0.14
+ },
+ "bfloat16, by the book": {
+  "products with the weights": 7.15,
+  "products with the adapters": 4.61,
+  "products of the attention": 2.31,
+  "loops between them": 6.85,
+  "copies and waiting": 0.42
+ },
+ "bfloat16, quick": {
+  "loops between them": 2.92,
+  "products of the attention": 1.13,
+  "products with the weights": 6.6,
+  "products with the adapters": 1.4,
+  "copies and waiting": 0.08
+ }
+}

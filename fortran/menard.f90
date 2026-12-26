@@ -231,7 +231,7 @@ program menard
 contains
   function word(id) result(v)                           ! tokens are counted from 0
     integer, intent(in) :: id
-    real(sp) :: v(wide)
+    real(sp), allocatable :: v(:)                       ! v(wide) makes nvfortran 26.11 stumble
     v = embed(int(id, i8) * wide + 1:int(id + 1, i8) * wide)
   end function
   real(dp) function mean_error(s)
