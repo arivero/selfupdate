@@ -92,11 +92,82 @@ long block_recall(Block *b, const Model *m, long L, const Model *memory, double 
             const Tensor *B = model_find(memory, name);
             if (!A || !B) continue;
             const long in = b->m[i].in, out = b->m[i].out, r = A->shape[0];
+            if (A->count != r * in || B->count != out * r) { fprintf(stderr, "%s has another size than here\n", name); exit(1); }
             float *a = card(A->count), *c = card(B->count);
             tensor_read(A, 0, A->count, room), move(a, room, A->count), tensor_read(B, 0, B->count, room), move(c, room, B->count);
             gemm(0, 0, out, in, r, scale, c, r, a, in, 1, b->m[i].W + e * in * out, in);
             finish(), drop(a), drop(c), used++;
         }
+    return used;
+}
+/* A memory's factors go to p, which is in the order of b->par. They take the places from first[0] on among the block's ranks,
+ * from first[1] on for experts, and B is multiplied by scale. Gives the number of matrices that the memory has here. */
+static long factors(const Block *b, const Model *m, long L, const Model *memory, double scale, const long first[2], float *p)
+{
+    long found = 0;
+    for (int i = 0; i < SEVEN; i++) {
+        if (!b->m[i].A) continue;
+        const int small = b->experts && i >= GATE;
+        const long E = small ? b->experts : 1, R = small ? b->rank_experts : b->rank, in = b->m[i].in, out = b->m[i].out;
+        for (long e = 0; e < E; e++) {
+            char name[256];
+            adapter_name(name, sizeof name, m, L, i, e, 'A');
+            const Tensor *A = model_find(memory, name);
+            adapter_name(name, sizeof name, m, L, i, e, 'B');
+            const Tensor *B = model_find(memory, name);
+            if (!A || !B) continue;
+            const long r = A->shape[0], at = first[small];
+            if (A->count != r * in || B->count != out * r || at + r > R) { fprintf(stderr, "%s has another size than here\n", name); exit(1); }
+            float *q = malloc((in > out ? in : out) * r * sizeof *q), *to = p + e * R * in, *too = p + E * R * in + e * R * out;
+            tensor_read(A, 0, A->count, q);             /* the file has rank x in and out x rank, the block both the other way round */
+            for (long j = 0; j < in; j++) for (long c = 0; c < r; c++) to[j * R + at + c] = q[c * in + j];
+            tensor_read(B, 0, B->count, q);
+            for (long j = 0; j < out; j++) for (long c = 0; c < r; c++) too[(at + c) * out + j] = scale * q[j * r + c];
+            free(q), found++;
+        }
+        p += E * R * (in + out);
+    }
+    return found;
+}
+long block_factors(const Block *b, const Model *m, long L, const Model *memory, double scale, float *p)
+{
+    memset(p, 0, b->pars * sizeof *p);
+    return factors(b, m, L, memory, scale, (const long[2]){0, 0}, p);
+}
+unsigned memory_has(const Model *memory, const Model *m, long L)
+{
+    unsigned which = 0;
+    for (int i = 0; i < SEVEN; i++) {
+        char name[256];
+        adapter_name(name, sizeof name, m, L, i, 0, 'A');
+        if (model_find(memory, name)) which |= 1u << i;
+    }
+    return which;
+}
+long block_plug(Block *b, const Model *m, long L, const Model *const *memory, const double *scale, int memories)
+{
+    unsigned which = 0;
+    long first[2] = {0, 0}, (*rank)[2] = calloc(memories, sizeof *rank), used = 0;
+    for (int k = 0; k < memories; k++) {
+        for (int i = 0; i < SEVEN; i++) {
+            char name[256];
+            adapter_name(name, sizeof name, m, L, i, 0, 'A');
+            const Tensor *A = model_find(memory[k], name);
+            const int small = m->experts && i >= GATE;
+            if (A && A->shape[0] > rank[k][small]) rank[k][small] = A->shape[0];
+        }
+        which |= memory_has(memory[k], m, L);
+        first[0] += rank[k][0], first[1] += rank[k][1];
+    }
+    if (which) {
+        adapters_new(b, first[0], first[1], 1, which);
+        drop(b->grad), drop(b->mean), drop(b->square), b->grad = b->mean = b->square = NULL;       /* nothing will be learned */
+        float *p = ram(b->pars);
+        memset(p, 0, b->pars * sizeof *p), first[0] = first[1] = 0;
+        for (int k = 0; k < memories; k++) used += factors(b, m, L, memory[k], scale[k], first, p), first[0] += rank[k][0], first[1] += rank[k][1];
+        move(b->par, p, b->pars), finish(), drop(p);
+    }
+    free(rank);
     return used;
 }
 void block_merge(Block *b)
@@ -108,110 +179,6 @@ void block_merge(Block *b)
             gemm(1, 1, x.out, x.in, r, b->scale, x.B, x.out, x.A, r, 1, x.W, x.in);
         }
     finish();
-}
-/* One group of n <= 32 weights: whole numbers q from 0 to 2^bits - 1 and a scale, x = (q - half) scale. Without `use` this is
- * the plain rule of Q4_0: the weight that is farthest from zero gets the lowest number. With it, 19 scales near that one
- * are tried, and the one with the smallest error counts, where every weight's error is multiplied by its column's use. */
-static float round_group(const float *x, const float *use, int n, int bits, unsigned char *q)
-{
-    const int half = 1 << (bits - 1), top = 2 * half - 1;
-    float far = 0, most = 0;
-    for (int j = 0; j < n; j++) if (fabsf(x[j]) > far) far = fabsf(x[j]), most = x[j];
-    if (!far) { memset(q, half, n); return 0; }
-    float best = -1, pick = -half / most, scale = most / -half;
-    for (int s = use ? -9 : 0; s <= (use ? 9 : 0) && use; s++) {
-        const float id = -(half + 0.1f * s) / most;
-        float xq = 0, qq = 0;
-        for (int j = 0; j < n; j++) {
-            float k = floorf(x[j] * id + 0.5f);
-            k = k < -half ? -half : k > half - 1 ? half - 1 : k;
-            xq += use[j] * x[j] * k, qq += use[j] * k * k;
-        }
-        if (qq > 0 && xq * xq > best * qq) best = xq * xq / qq, pick = id, scale = xq / qq;
-    }
-    for (int j = 0; j < n; j++) {
-        const int k = (int)floorf(x[j] * pick + (half + 0.5f));
-        q[j] = k < 0 ? 0 : k > top ? top : k;
-    }
-    return (float)(_Float16)scale;
-}
-void round_weights(float *w, const float *use, long n, int bits)
-{
-    unsigned char q[32];
-    for (long i = 0; i < n; i += 32) {
-        const int k = n - i < 32 ? n - i : 32;
-        const float s = round_group(w + i, use ? use + i : NULL, k, bits, q);
-        for (int j = 0; j < k; j++) w[i + j] = (q[j] - (1 << (bits - 1))) * s;
-    }
-}
-void pack_weights(const float *w, const float *use, long rows, long n, unsigned *code, _Float16 *step)
-{
-#pragma omp parallel for schedule(static)
-    for (long r = 0; r < rows; r++)
-        for (long i = 0; i < n; i += 32) {
-            const long g = (r * n + i) / 32;
-            unsigned char q[32];
-            step[g] = round_group(w + r * n + i, use ? use + i : NULL, 32, 4, q);
-            for (int k = 0; k < 4; k++) {
-                unsigned all = 0;
-                for (int j = 0; j < 8; j++) all |= (unsigned)q[8 * k + j] << 4 * j;
-                code[4 * g + k] = all;
-            }
-        }
-}
-static const int INPUT[SEVEN] = {0, 0, 0, 1, 2, 2, 3};          /* which of the four inputs in uses() each matrix has */
-static void check_packing(const Matrix *m)
-{
-    if (m->in % 32 || m->in * m->out % 64) { fprintf(stderr, "a matrix with rows of %ld weights cannot be packed\n", m->in); exit(1); }
-}
-void block_pack(Block *b, float *buffer, float *room, FILE *from)
-{
-    for (int i = 0; i < SEVEN; i++) {
-        Matrix *m = &b->m[i];
-        const long one = m->in * m->out, n = b->experts && i >= GATE ? b->experts : 1;
-        check_packing(m);
-        m->code = card(n * one / 8), m->step = card(n * one / 64), m->room = room;
-        float *code = ram(one / 8), *step = ram(one / 64);
-        for (long e = 0; e < n; e++) {
-            if (!from) move(buffer, m->W + e * one, one), finish(), pack_weights(buffer, NULL, m->out, m->in, (unsigned *)code, (_Float16 *)step);
-            else if (fread(code, 4, one / 8, from) != (size_t)one / 8 || fread(step, 4, one / 64, from) != (size_t)one / 64) { fprintf(stderr, "the packed file is too short for this model\n"); exit(1); }
-            move(m->code + e * one / 8, code, one / 8), move(m->step + e * one / 64, step, one / 64), finish();
-        }
-        drop(code), drop(step), drop(m->W), m->W = NULL;
-    }
-}
-double block_round(Block *b, int bits, float *room, float *const used[4], FILE *to)
-{
-    double cut = 0, all = 0;
-    for (int i = 0; i < SEVEN; i++) {
-        const long in = b->m[i].in, out = b->m[i].out, one = in * out;
-        float *use = NULL, *code = NULL, *step = NULL;
-        if (used) {                                     /* a column that is hardly used still counts a little */
-            use = ram(in), move(use, used[INPUT[i]], in), finish();
-            double mean = 0;
-            for (long j = 0; j < in; j++) mean += use[j] / in;
-            for (long j = 0; j < in; j++) use[j] = mean > 0 ? use[j] / mean + 0.01f : 1;
-        }
-        if (to) check_packing(&b->m[i]), code = ram(one / 8), step = ram(one / 64);
-        for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
-            float *W = b->m[i].W + e * one;
-            move(room, W, one), finish();
-            if (to) {
-                pack_weights(room, use, out, in, (unsigned *)code, (_Float16 *)step);
-                if (fwrite(code, 4, one / 8, to) != (size_t)one / 8 || fwrite(step, 4, one / 64, to) != (size_t)one / 64) { fprintf(stderr, "the disk is full\n"); exit(1); }
-            }
-#pragma omp parallel for schedule(static) reduction(+ : cut, all)
-            for (long o = 0; o < out; o++) {
-                float was[in], *w = room + o * in;
-                memcpy(was, w, sizeof was);
-                round_weights(w, use, in, bits);
-                for (long j = 0; j < in; j++) cut += (double)(w[j] - was[j]) * (w[j] - was[j]), all += (double)was[j] * was[j];
-            }
-            move(W, room, one), finish();
-        }
-        drop(use), drop(code), drop(step);
-    }
-    return cut / all;
 }
 void adapter_name(char *name, size_t size, const Model *m, long L, int i, long e, char side)
 {

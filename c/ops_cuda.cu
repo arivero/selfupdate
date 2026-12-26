@@ -202,28 +202,74 @@ __global__ void unpack_k(float *W, const uint4 *code, const __half *step, size_t
     const float s = __half2float(step[g]);
     for (int j = 0; j < 32; j++) W[32 * g + j] = s * weight_of(c, j);
 }
-enum { FEW = 16 };
-__global__ void thin_k(float *y, const float *x, long rows, const uint4 *code, const __half *step, long out, long in)
+/* Products with a packed matrix, for up to R rows of x. A thread takes eight neighbouring columns, which are one word of the
+ * code. It reads their inputs once and keeps them in registers while it goes down TALL rows of the matrix. The numbers 0 to 15
+ * become floats without a conversion: put into the first digits of a float between 1 and 2 they are 1 + n / 16, and what
+ * that adds to the sum is known beforehand. */
+enum { TALL = 32 };
+template <int R, int MOST> __global__ __launch_bounds__(MOST)
+void thin_k(float *y, const float *x, int rows, const unsigned *code, const __half *step, int out, int in, int from, int more)
 {
-    __shared__ float pool[FEW][CREW];
-    const long o = blockIdx.x, groups = in / 32;
-    const int me = threadIdx.x, crew = blockDim.x;
-    float sum[FEW] = {0};
-    for (long g = me; g < groups; g += crew) {
-        const uint4 c = code[o * groups + g];
-        const float s = __half2float(step[o * groups + g]);
-        for (int j = 0; j < 32; j++) {
-            const float w = s * weight_of(c, j);
-            for (long r = 0; r < rows; r++) sum[r] += w * x[r * in + 32 * g + j];
+    __shared__ float part[TALL][R][MOST / 32];
+    const int me = threadIdx.x, lane = me & 31, column = from + 8 * me, top = blockIdx.x * TALL;
+    const int here = column < in;
+    const size_t word = (size_t)top * (in / 8) + column / 8, group = (size_t)top * (in / 32) + column / 32;
+    float v[R][8], known[R];
+#pragma unroll
+    for (int r = 0; r < R; r++) {
+        float4 a = make_float4(0, 0, 0, 0), b = a;
+        if (here && r < rows) { const float4 *p = (const float4 *)(x + (size_t)r * in + column); a = p[0], b = p[1]; }
+        v[r][0] = a.x, v[r][1] = a.y, v[r][2] = a.z, v[r][3] = a.w, v[r][4] = b.x, v[r][5] = b.y, v[r][6] = b.z, v[r][7] = b.w;
+        known[r] = 1.5f * (a.x + a.y + a.z + a.w + b.x + b.y + b.z + b.w);
+    }
+    unsigned c = 0;
+    float s = 0;
+    if (here && top < out) c = code[word], s = 16 * __half2float(step[group]);
+    for (int k = 0; k < TALL; k++) {
+        const int another = here && k + 1 < TALL && top + k + 1 < out;
+        unsigned next = 0;                              /* is already on its way while this row is calculated */
+        float next_s = 0, sum[R];
+        if (another) next = code[word + (size_t)(k + 1) * (in / 8)], next_s = 16 * __half2float(step[group + (size_t)(k + 1) * (in / 32)]);
+#pragma unroll
+        for (int r = 0; r < R; r++) sum[r] = -known[r];
+#pragma unroll
+        for (int j = 0; j < 8; j++) {
+            const float f = __uint_as_float((c >> 4 * j & 15) << 19 | 0x3f800000u);
+#pragma unroll
+            for (int r = 0; r < R; r++) sum[r] += f * v[r][j];
         }
+#pragma unroll
+        for (int r = 0; r < R; r++) sum[r] *= s;
+        /* the 32 threads of a warp add up: partners share the work, each keeps half of the rows, until every thread has one */
+#pragma unroll
+        for (int half = R / 2; half > 0; half /= 2)
+#pragma unroll
+            for (int r = 0; r < half; r++) {
+                const float keep = lane & half ? sum[r + half] : sum[r], give = lane & half ? sum[r] : sum[r + half];
+                sum[r] = keep + __shfl_xor_sync(0xffffffffu, give, half);
+            }
+#pragma unroll
+        for (int far = R; far < 32; far *= 2) sum[0] += __shfl_xor_sync(0xffffffffu, sum[0], far);
+        if (lane < R) part[k][lane][me / 32] = sum[0];
+        c = next, s = next_s;
     }
-    for (long r = 0; r < rows; r++) pool[r][me] = sum[r];
     __syncthreads();
-    for (int n = crew / 2; n > 0; n >>= 1) {
-        if (me < n) for (long r = 0; r < rows; r++) pool[r][me] += pool[r][me + n];
-        __syncthreads();
+    for (int i = me; i < TALL * R; i += blockDim.x) {
+        const int o = top + i / R, r = i % R;
+        if (o >= out || r >= rows) continue;
+        float all = 0;
+        for (int w = 0; w < (int)blockDim.x / 32; w++) all += part[i / R][r][w];
+        float *to = &y[(size_t)r * out + o];
+        *to = more ? *to + all : all;
     }
-    if (me < rows) y[me * out + o] = pool[me][0];
+}
+template <int R> static void thin_rows(float *y, const float *x, long rows, const float *code, const float *step, long out, long in)
+{
+    enum { MOST = R > 8 ? 256 : R > 4 ? 512 : 1024 };   /* so many threads have room for their registers */
+    for (long from = 0; from < in; from += 8 * MOST) {
+        const long wide = in - from < 8 * MOST ? in - from : 8 * MOST;
+        thin_k<R, MOST><<<(out + TALL - 1) / TALL, (wide / 8 + 31) / 32 * 32>>>(y, x, rows, (const unsigned *)code, (const __half *)step, out, in, from, from > 0);
+    }
 }
 __global__ void squares_k(float *sum, const float *x, const float *w, const float *from, long rows, long d)
 {
@@ -243,15 +289,13 @@ void unpack(float *W, const float *code, const float *step, size_t groups)
 }
 void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room)
 {
-    if (rows > FEW) {
+    if (rows > 48) {                                    /* many rows: then it pays to write the matrix out */
         unpack(room, code, step, in * out / 32);
         gemm(0, 1, rows, out, in, 1, x, in, room, in, 0, y, out);
         return;
     }
-    int crew = CREW;
-    while (crew > in / 32) crew /= 2;
-    if (crew < rows) crew = FEW;
-    thin_k<<<out, crew>>>(y, x, rows, (const uint4 *)code, (const __half *)step, out, in);
+    for (; rows > 0; rows -= 16, x += 16 * in, y += 16 * out)
+        (rows > 8 ? thin_rows<16> : rows > 4 ? thin_rows<8> : rows > 2 ? thin_rows<4> : rows > 1 ? thin_rows<2> : thin_rows<1>)(y, x, rows < 16 ? rows : 16, code, step, out, in);
 }
 /* rows that visit several places */
 __global__ void pick_k(float *y, const float *x, const float *from, const float *s, size_t n, long d)
@@ -485,6 +529,7 @@ static long packs(long texts, const long *start, const long *len, long heads, lo
         offset += (k - i) * heads * T * T;
         if ((size_t)((k - i) * heads * T * d) > most) most = (k - i) * heads * T * d;
     }
+    if (most > 0xffffffffu) { fprintf(stderr, "the texts of one step are too long together\n"); exit(1); }
     if (most > size) {
         size = most;
         for (int i = 0; i < 3; i++) drop(room[i]), room[i] = card(size);
@@ -602,4 +647,39 @@ void attention_on(float *z, float *p, const float *Q, const float *K, const floa
     choose_on_k<<<heads * rows, CREW>>>(p, rows, before);
     for (long s = 0; s < share; s++)
         gemms(0, 0, rows, d, T, 1, p + s * one, T, share * one, V, gd, d, 0, z + s * d, hd, share * d, groups);
+}
+__global__ void settle_k(float *K, float *V, const float *k, const float *v, const float *at, long room, long gd)
+{
+    const long i = blockIdx.x;
+    ALONG(c, gd) {
+        const long to = (i * room + (long)at[i]) * gd + c;
+        K[to] = k[i * gd + c], V[to] = v[i * gd + c];
+    }
+}
+__global__ void attention_each_k(float *z, float *p, const float *Q, const float *K, const float *V, const float *at, long room, long heads, long share, long gd, long d, float scale)
+{
+    __shared__ float pool[CREW];
+    const long i = blockIdx.x / heads, h = blockIdx.x % heads, n = (long)at[i] + 1, from = i * room * gd + h / share * d;
+    const float *q = Q + (i * heads + h) * d;
+    float *a = p + blockIdx.x * room, high = -INFINITY, sum = 0;
+    K += from, V += from, z += (i * heads + h) * d;
+    ALONG(j, n) {
+        float s = 0;
+        for (long c = 0; c < d; c++) s += q[c] * K[j * gd + c];
+        a[j] = s * scale, high = fmaxf(high, a[j]);
+    }
+    high = highest(high, pool);
+    ALONG(j, n) sum += a[j] = expf(a[j] - high);
+    sum = total(sum, pool);
+    ALONG(c, d) {
+        float s = 0;
+        for (long j = 0; j < n; j++) s += a[j] * V[j * gd + c];
+        z[c] = s / sum;
+    }
+}
+void attention_each(float *z, float *p, const float *Q, const float *k, const float *v, float *K, float *V, const float *at,
+                    long room, long texts, long heads, long groups, long d, float scale)
+{
+    settle_k<<<texts, CREW>>>(K, V, k, v, at, room, groups * d);
+    attention_each_k<<<texts * heads, CREW>>>(z, p, Q, K, V, at, room, heads, heads / groups, groups * d, d, scale);
 }

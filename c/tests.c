@@ -53,21 +53,25 @@ Tests *tests_read(const char *path, const Model *m, const Tokenizer *tok)
                 for (const Json *x = cut ? open ? open->first : NULL : list ? list->first : NULL; x; x = x->next, i++) {
                     long n = tokenizer_ids(tok, x->text, x->bytes, &a);
                     a = realloc(a, (n + 1) * sizeof *a);
-                    if (cut) n--;                       /* the last token of a beginning may be a piece of a longer one */
+                    if (cut && --n < 1) { fprintf(stderr, "%s: a beginning of an answer is too short\n", path); exit(1); }     /* its last token may be a piece of a longer one */
                     else a[n++] = end;
                     text_new(t, joined(ask, nh + nt, a, n), nh + nt + n, nh + nt, i), free(a);
                 }
             free(ask);
         } else {
-            const long from = tokenizer_ids(tok, p->text, p->bytes, &a);
-            free(a);
+            const long whole = tokenizer_ids(tok, p->text, p->bytes, &b);
             long i = 0;
             for (const Json *x = list->first; x; x = x->next, i++) {
                 char *all = malloc(p->bytes + x->bytes + 1);
                 memcpy(all, p->text, p->bytes), memcpy(all + p->bytes, x->text, x->bytes + 1);
                 const long n = tokenizer_ids(tok, all, p->bytes + x->bytes, &a);
+                long from = 0;                          /* the prompt's last token may have joined with the choice */
+                while (from < whole && from < n && a[from] == b[from]) from++;
+                if (from < 1 || from == n) { fprintf(stderr, "%s: a choice without a prompt or without a text\n", path); exit(1); }
+                if (from < whole && getenv("TESTS_SHOW")) fprintf(stderr, "joined: item %ld, choice %ld\n", t->items, i);
                 text_new(t, a, n, from, i), free(all);
             }
+            free(b);
         }
     }
     return t;
@@ -118,10 +122,7 @@ char *tests_report(Tests *t, const Model *m)
         for (long j = 0; j < n; j++) next[r + j] = x->ids[x->from + j];
         r += n;
     }
-    float *copy = card(rows * H);                       /* read_out changes its states, and the taught ones are needed twice */
-    move(copy, h[1], rows * H);
-    read_out(m, h[0], rows, next, choice[0], logp[0], h[1], kl);
-    read_out(m, copy, rows, next, choice[1], logp[1], NULL, NULL);
+    read_out(m, h, 2, rows, next, choice, logp, kl);
 
     char *json = malloc(room), *p = json;
     p += sprintf(p, "{");
@@ -175,7 +176,7 @@ char *tests_report(Tests *t, const Model *m)
         p += sprintf(p, ", \"benchmark\": {\"before\": %.2f, \"after\": %.2f}", macro[0] / tasks, macro[1] / tasks);
     }
     sprintf(p, "}");
-    drop(h[0]), drop(h[1]), drop(copy);
+    drop(h[0]), drop(h[1]);
     for (int v = 0; v < 2; v++) free(logp[v]), free(choice[v]);
     free(kl), free(next);
     return json;

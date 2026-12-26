@@ -180,6 +180,7 @@ static void route(const Block *b, Tape *t, long rows)
     move(t->from, from, rows * k), move(t->share, by_visit, rows * k), move(t->where, place, rows * k), move(t->mix, share, rows * k);
     drop(from), drop(by_visit), free(next);
 }
+#define LOW(i) (t->low[i] ? t->low[i] + at * r : NULL)               /* what the adapters have between their factors, if there are any */
 static void experts_there(const Block *b, Tape *t, long rows)
 {
     const long H = b->width, M = b->units, r = b->rank_experts, k = b->active;
@@ -187,13 +188,13 @@ static void experts_there(const Block *b, Tape *t, long rows)
     pick(t->bx, t->b, t->from, NULL, rows * k, H);
     VISITED(e, at, n) {
         const Matrix g = expert(b, GATE, e), u = expert(b, UP, e);
-        linear(&g, r, b->scale, t->bx + at * H, n, t->low[GATE] + at * r, t->g + at * M);
-        linear(&u, r, b->scale, t->bx + at * H, n, t->low[UP] + at * r, t->u + at * M);
+        linear(&g, r, b->scale, t->bx + at * H, n, LOW(GATE), t->g + at * M);
+        linear(&u, r, b->scale, t->bx + at * H, n, LOW(UP), t->u + at * M);
     }
     silu(t->m, t->g, t->u, rows * k * M);
     VISITED(e, at, n) {
         const Matrix d = expert(b, DOWN, e);
-        linear(&d, r, b->scale, t->m + at * M, n, t->low[DOWN] + at * r, t->yx + at * H);
+        linear(&d, r, b->scale, t->m + at * M, n, LOW(DOWN), t->yx + at * H);
     }
     gather(t->y, t->yx, t->where, t->mix, rows, k, H, 0);
 }
@@ -205,13 +206,13 @@ static void experts_back(const Block *b, Tape *t, long rows, const float *dy, in
     pick(t->yx, dy, t->from, t->share, rows * k, H);            /* yx is now the gradient of each expert's output */
     VISITED(e, at, n) {
         const Matrix d = expert(b, DOWN, e);
-        linear_back(&d, r, b->scale, t->m + at * M, t->low[DOWN] + at * r, t->yx + at * H, n, t->t, t->dm + at * M, 0);
+        linear_back(&d, r, b->scale, t->m + at * M, LOW(DOWN), t->yx + at * H, n, t->t, t->dm + at * M, 0);
     }
     silu_back(t->g, t->u, t->dm, rows * k * M);
     VISITED(e, at, n) {
         const Matrix g = expert(b, GATE, e), u = expert(b, UP, e);
-        linear_back(&g, r, b->scale, t->bx + at * H, t->low[GATE] + at * r, t->g + at * M, n, t->t, more ? t->dbx + at * H : NULL, 0);
-        linear_back(&u, r, b->scale, t->bx + at * H, t->low[UP] + at * r, t->u + at * M, n, t->t, more ? t->dbx + at * H : NULL, 1);
+        linear_back(&g, r, b->scale, t->bx + at * H, LOW(GATE), t->g + at * M, n, t->t, more ? t->dbx + at * H : NULL, 0);
+        linear_back(&u, r, b->scale, t->bx + at * H, LOW(UP), t->u + at * M, n, t->t, more ? t->dbx + at * H : NULL, 1);
     }
     if (!more) return;
     gather(t->db, t->dbx, t->where, NULL, rows, k, H, 0);
@@ -288,15 +289,10 @@ void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long bef
 
 void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long texts, const long *before)
 {
-    const long gd = b->groups * b->d, hd = b->heads * b->d;
     float *pos = calloc(texts + 1, sizeof *pos);
     for (long i = 0; i < texts; i++) pos[i] = before[i];
     until_attention(b, t, pos, texts);
-    for (long i = 0; i < texts; i++) {
-        float *k = K + i * room * gd, *v = V + i * room * gd;
-        move(k + before[i] * gd, t->Kn + i * gd, gd), move(v + before[i] * gd, t->v + i * gd, gd);
-        attention_on(t->z + i * hd, t->p, t->Qn + i * hd, k, v, 1, before[i], b->heads, b->groups, b->d, b->focus);
-    }
+    attention_each(t->z, t->p, t->Qn, t->Kn, t->v, K, V, t->pos, room, texts, b->heads, b->groups, b->d, b->focus);
     after_attention(b, t, texts);
     free(pos);
 }

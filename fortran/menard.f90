@@ -73,7 +73,7 @@ contains
     real(sp), intent(in) :: w(:), pw(:), rate
     real(dp), intent(in) :: weight
     integer, intent(in) :: steps, batch
-    integer :: N, each, s, part, j, i, left, k, rows, from, texts, many
+    integer :: N, each, s, part, j, i, left, k, spare, rows, from, texts, many
     integer, allocatable :: order(:), start(:), len(:)
     real(sp), allocatable :: tx(:, :), ty(:, :), c(:)
     real(sp) :: now
@@ -87,13 +87,12 @@ contains
       do part = 1, merge(2, 1, size(px%len) > 0)
         from = rows
         do j = 1, merge(each, PER_STEP, part == 1)
-          if (part == 1) then                           ! every text is seen equally often
-            if (left == 0) then
+          if (part == 1) then                           ! a new round starts with a step: no text is twice in one
+            if (j == 1 .and. left < each) then
               left = N
               do i = N, 2, -1
-                k = below(i) + 1; rows = order(i); order(i) = order(k); order(k) = rows
+                k = below(i) + 1; spare = order(i); order(i) = order(k); order(k) = spare
               end do
-              rows = from + sum(len(:texts))
             end if
             i = order(left); left = left - 1
             call take(x, y, w)

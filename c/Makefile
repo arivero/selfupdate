@@ -7,8 +7,8 @@ CFLAGS  = -std=c11 -D_GNU_SOURCE -O3 -march=native -ffp-contract=fast -fno-math-
           -fopenmp -fPIC -Wall -Wextra
 PYTHON  = python3
 MODEL   = models/SmolLM2-135M-Instruct
-MODELS  = block.o load.o model.o tokenizer.o
-SWEEP   = sweep.o equation.o states.o tests.o $(MODELS)
+MODELS  = block.o load.o rounding.o equation.o model.o tokenizer.o
+SWEEP   = sweep.o states.o tests.o $(MODELS)
 CUDALIB = -lcublas -lcudart -lstdc++
 
 cpu: sweep say
@@ -21,7 +21,7 @@ sweep-cuda: $(SWEEP) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 say-cuda: say.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-%.o: %.c block.h equation.h load.h model.h ops.h states.h tests.h
+%.o: %.c block.h equation.h load.h model.h ops.h rounding.h states.h tests.h
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
 ops_cuda.o: ops_cuda.cu ops.h
@@ -35,21 +35,28 @@ libequation_cpu.so: equation.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
 libequation_cuda.so: equation.o ops_cuda.o
 	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
-libload.so: load.o model.o block.o ops_cpu.o
+libload.so: load.o rounding.o equation.o model.o block.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
+libload_cuda.so: load.o rounding.o equation.o model.o block.o ops_cuda.o
+	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
 libtokenizer.so: tokenizer.o model.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
-test: libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so
+test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cpu.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cpu.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cpu.so
 	$(PYTHON) test/rounding_against_numpy.py ./libload.so
 	$(PYTHON) test/packing_against_numpy.py ./libload.so
+	$(PYTHON) test/feedback_against_numpy.py ./libload.so
+	$(PYTHON) test/modules.py $(MODEL)
+	$(PYTHON) test/restart.py $(MODEL)
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
-test-cuda: libblock_cuda.so libequation_cuda.so
+test-cuda: libblock_cuda.so libequation_cuda.so libload_cuda.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cuda.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cuda.so
+	$(PYTHON) test/packing_against_numpy.py ./libload_cuda.so
+	$(PYTHON) test/feedback_against_numpy.py ./libload_cuda.so
 clean:
 	rm -f *.o *.so sweep say sweep-cuda say-cuda
 .PHONY: cpu cuda test test-cuda clean

@@ -22,6 +22,10 @@ def standard(net):
     return out
 
 
+def pieces(s, k=8):
+    w = re.findall(r"\w+", s.lower()); return {tuple(w[i:i + k]) for i in range(max(1, len(w) - k + 1))}
+
+
 class Battery:
     """The items are what the untouched model can do, so its own score is 100% on the first three tests."""
     def __init__(s, w):
@@ -38,6 +42,8 @@ class Battery:
         s.all = dict(reading=[sum(a["reading"][1]), len(F)], known=[sum(a["known"][1]), len(KNOW)], copy=[sum(a["copy"][1]), len(sent)])
         keep = lambda X, ok, m: [x for x, o in zip(X, ok) if o][:m]
         s.F, s.K, s.C = keep(s.F, a["reading"][1], READING), keep(s.K, a["known"][1], KNOWN), keep(s.C, a["copy"][1], COPY)
+        # part of the test's passages and sentences also stand in the files of ordinary text that a memory's lesson protects; the others are counted apart as *_new
+        known = set().union(*(pieces((ROOT / f).read_text(encoding="utf-8")) for f in ("data/squad/chats_smollm2.txt", "data/eval/wikitext2_val_v1.txt"))); s.new = dict(reading=[not pieces(p["text"]) & known for p, _ in s.F], copy=[not pieces(c) & known for c in s.C])
         s.off = {k: s.logp(t, k == "prose") for k, t in s.T.items()}; s.std = standard(n)
         print("untouched model answers", s.all, flush=True)
 
@@ -73,7 +79,7 @@ class Battery:
         res["macro"] = round(sum(res.values()) / 3, 4); return res
 
     def score(s, examples=True):
-        a = s.answers(); out = {k: [sum(v[1]), len(v[1])] for k, v in a.items()}
+        a = s.answers(); out = {k: [sum(v[1]), len(v[1])] for k, v in a.items()} | {f"{k}_new": [sum(o for o, x in zip(a[k][1], new) if x), sum(new)] for k, new in s.new.items()}
         for k, t in s.T.items():
             top, lp, full = s.logp(t, k == "prose"); o = s.off[k]; out[k] = dict(loss_off=round(-o[1].mean().item(), 3), loss=round(-lp.mean().item(), 3), same=round((o[0] == top).float().mean().item(), 4))
             if full is not None:

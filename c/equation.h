@@ -22,6 +22,13 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
  * when ten steps have taken away less than the share `enough` of the error that is left (0: never). *rest is then the
  * relative residual of the normal equations. */
 typedef struct { long rows; long *first; float *from, *where, *q, *c, qs, cs; } Visits;
+/* The factor L of a symmetric matrix + ridge, in its place (n x n on the card, below the diagonal; what stands above is rubbish).
+ * inverse gets the inverses of its diagonal blocks (card), near those blocks themselves (main memory, may be NULL): block by
+ * block, wide x wide numbers at first row x CHOLESKY_BLOCK; both have room for n x CHOLESKY_BLOCK. Gives 0 if there is none. */
+enum { CHOLESKY_BLOCK = 256 };
+int cholesky(float *L, float *inverse, float *near, long n, double ridge);
+void cholesky_solve(const float *L, const float *inverse, float *Y, long n, long columns);       /* Y becomes (L L')^-1 Y */
+
 int equation_experts(const Visits *v, long batches, long E, long k, long U, long H, double strength, int most, double enough,
                      float *D, double *rest);
 #endif

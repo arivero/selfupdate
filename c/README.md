@@ -38,7 +38,7 @@ M=models/SmolLM2-135M-Instruct
   left out.
 - `--method equation` solves one ridge equation per block instead of training. It is faster, and beside ordinary text
   it holds less and harms more (paper 5, Sections 4 and 5).
-- `--tests ../data/eval/memory_tests_v1.jsonl` measures what the memory does to the rest of the model: reading, facts,
+- `--tests ../data/eval/memory_tests_v2.jsonl` measures what the memory does to the rest of the model: reading, facts,
   copying, a multiple-choice benchmark and ordinary prose. The test texts climb through the model beside the others,
   untouched and taught, so this works for models that never fit on the card as a whole. Of plain texts it also tells how
   many of the next tokens the model can guess, so it shows how well a model knows a text before anything is taught.
@@ -50,16 +50,26 @@ M=models/SmolLM2-135M-Instruct
 - `--bits 4` is for a model that shall run with rounded weights. Each block is taught in full resolution, its change goes
   into the weights, they are rounded to 4 bits in llama.cpp's form Q4_0 (4.5 bits per weight with the scales), and the next
   block learns on what the rounded one puts out. So it repairs the rounding of the blocks below it. The teacher is never
-  rounded. The scales are chosen with more care for inputs that are used a lot. `--steps-below 200` also lets the blocks
-  below the taught ones repair their rounding. `--packed FILE` writes the rounded model.
+  rounded. `--steps-below 200` also lets the blocks below the taught ones repair their rounding. `--packed FILE` writes the
+  rounded model.
+- `--rule` says how the weights are rounded; the form stays the same. `plain` is the rule of Q4_0. `scales` chooses the scales
+  with more care for inputs that are used a lot. `feedback` rounds column by column, and each column makes up for what the
+  others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
+  the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
   about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
   eight requests of a file at once, which reads the packed weights only once for all of them.
+- `--bits 4 --module` teaches a **module**. The published weights are rounded first, all by the plain rule of Q4_0, and the
+  memory stays beside them in full resolution. `say MODEL --bits 4 --module my_memory` plugs it in; without the option the
+  model is as it was. Every module of a model fits the same rounded weights, so they can be exchanged, and `--module` may be
+  given several times.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
-  with `--bits`. This works block by block too, for models of any size.
+  with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
+  too, for models of any size.
 - After every block the program compares the loss with the one before. If the training ran away, it repeats the block with a
   third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
 - `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
+  Blocks without an adapter there stay as they are.
 - `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
@@ -86,6 +96,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `block.c` | one transformer block, there and back, with one MLP or with experts |
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
+| `rounding.c` | weights with 4 bits: the four rules, and the packed form |
 | `model.c`, `load.c`, `tokenizer.c`, `unicode.h` | JSON, safetensors, chat forms, and the tokenizers of SmolLM2, Qwen3 and Granite |
 | `ops.h` | the arithmetic that all this needs, about thirty small functions |
 | `ops_cpu.c` | ... in plain C with OpenMP |
@@ -94,7 +105,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first six checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first nine checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
@@ -105,14 +116,22 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
   1 part in a million above the best possible. The same holds for the equation with experts, against the full system.
 - **Rounding** against the rule of Q4_0 written out in numpy: at most 2 of 1.3 million numbers differ, in the last digit, and
   weights that are rounded twice do not change. Packed weights unpack to exactly the rounded ones, and products with them
-  agree with numpy to 1 part in 2 million. Qwen3-0.6B in 4 bits gives the same answer packed and unpacked to 149 of 150
+  agree with numpy to 1 part in a million, for 1 to 49 rows at a time, on the processor and on the card. Qwen3-0.6B in 4 bits gives the same answer packed and unpacked to 149 of 150
   requests; the head is kept in 16 bits when the weights are packed.
+- **Rounding with error feedback** against the same rule written out in numpy with a full factor: the same numbers on the card,
+  99% of them on the processor.
+- **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
+  same answers, with one or two of them, in any order.
+- **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
+  for byte. It does not take over blocks that were taught with other settings.
 - **The tokenizers** against the published ones: identical on millions of tokens of Spanish and English text and on
   20,000 random strings with odd characters for each of the three.
 - **Answers** of the untouched models: 38 of 38 of Qwen3-0.6B are identical to those of the Python programs, and two of two
   of Granite.
 - **Adapters** load in the PEFT library and recite there too.
-- **A run that was stopped** and started again gave the same adapter as one without a break, byte for byte.
+- **An outside review** of the programs by GPT-6.3-Astra (26 December 2026) found no error in the derivatives. It found a
+  step that could draw the longest text twice and overrun its room, tests that no longer matched the C structures, missing
+  checks on files and sizes, and gaps in `--keep` and in restarts. All of these are repaired, and none had touched a published number.
 
 Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 tokens) and ordinary text of weight 1:
 

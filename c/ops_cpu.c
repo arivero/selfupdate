@@ -494,6 +494,17 @@ void attention_on(float *z, float *p, const float *Q, const float *K, const floa
         gemm(0, 0, rows, d, T, 1, w, T, V + h / share * d, gd, 0, z + h * d, hd);
     }
 }
+void attention_each(float *z, float *p, const float *Q, const float *k, const float *v, float *K, float *V, const float *at,
+                    long room, long texts, long heads, long groups, long d, float scale)
+{
+    const long hd = heads * d, gd = groups * d;
+    for (long i = 0; i < texts; i++) {
+        const long before = at[i];
+        float *Ki = K + i * room * gd, *Vi = V + i * room * gd;
+        memcpy(Ki + before * gd, k + i * gd, gd * sizeof *k), memcpy(Vi + before * gd, v + i * gd, gd * sizeof *v);
+        attention_on(z + i * hd, p, Q + i * hd, Ki, Vi, 1, before, heads, groups, d, scale);
+    }
+}
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,
                     long groups, long d, float scale)

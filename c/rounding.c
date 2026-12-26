@@ -1,0 +1,197 @@
+/* Weights with few digits. See rounding.h. */
+#include "rounding.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "equation.h"
+#include "ops.h"
+
+enum { G = 32 };                        /* so many weights share a scale */
+const int INPUT[SEVEN] = {0, 0, 0, 1, 2, 2, 3};
+
+/* A group: whole numbers q from 0 to 2^bits - 1 and a scale, x = (q - half) scale. With `use` 19 scales are tried, and the one
+ * with the smallest error counts, where every weight's error is multiplied by its column's use. */
+static float round_group(const float *x, const float *use, int n, int bits, unsigned char *q)
+{
+    const int half = 1 << (bits - 1), top = 2 * half - 1;
+    float far = 0, most = 0;
+    for (int j = 0; j < n; j++) if (fabsf(x[j]) > far) far = fabsf(x[j]), most = x[j];
+    if (!far) { memset(q, half, n); return 0; }
+    float best = -1, pick = -half / most, scale = most / -half;
+    for (int s = use ? -9 : 0; s <= (use ? 9 : 0) && use; s++) {
+        const float id = -(half + 0.1f * s) / most;
+        float xq = 0, qq = 0;
+        for (int j = 0; j < n; j++) {
+            float k = floorf(x[j] * id + 0.5f);
+            k = k < -half ? -half : k > half - 1 ? half - 1 : k;
+            xq += use[j] * x[j] * k, qq += use[j] * k * k;
+        }
+        if (qq > 0 && xq * xq > best * qq) best = xq * xq / qq, pick = id, scale = xq / qq;
+    }
+    for (int j = 0; j < n; j++) {
+        const int k = (int)floorf(x[j] * pick + (half + 0.5f));
+        q[j] = k < 0 ? 0 : k > top ? top : k;
+    }
+    return (float)(_Float16)scale;
+}
+
+/* The error e of a row costs |e L|^2, where L L' is the inputs' x'x. In column j of e L only the errors from j on have a part, so
+ * the last column can be settled first. p is what the later groups bring into this one's columns, l[j][k] = L[k][j]. Each weight
+ * goes to the number that comes closest to undoing the sum so far. Gives the scale; e becomes the errors of this group. */
+static float round_after(const float *x, const float *p, float l[G][G], int bits, unsigned char *q, float *e)
+{
+    const int half = 1 << (bits - 1);
+    float far = 0, most = 0, best = INFINITY, scale = 0;
+    for (int j = G - 1; j >= 0; j--) {                  /* where the group would go if it did not have to be rounded */
+        float s = p[j];
+        for (int k = j + 1; k < G; k++) s += e[k] * l[j][k];
+        e[j] = -s / l[j][j];
+        if (fabsf(x[j] - e[j]) > far) most = x[j] - e[j], far = fabsf(most);
+    }
+    memset(q, half, G), memcpy(e, x, G * sizeof *e);
+    for (int i = -9; i <= 9 && far > 0; i++) {
+        const float step = (float)(_Float16)(-most / (half + 0.1f * i));
+        float cost = 0, now[G];
+        unsigned char n[G];
+        for (int j = G - 1; j >= 0 && step && cost < best; j--) {
+            float s = p[j];
+            for (int k = j + 1; k < G; k++) s += now[k] * l[j][k];
+            float to = floorf((x[j] + s / l[j][j]) / step + 0.5f);
+            to = to < -half ? -half : to > half - 1 ? half - 1 : to;
+            n[j] = to + half, now[j] = x[j] - to * step;
+            s += now[j] * l[j][j], cost += s * s;
+        }
+        if (step && cost < best) best = cost, scale = step, memcpy(q, n, G), memcpy(e, now, sizeof now);
+    }
+    return scale;
+}
+static void write_group(float *w, const unsigned char *q, float scale, int n, int bits, unsigned *code, _Float16 *step)
+{
+    for (int j = 0; j < n; j++) w[j] = (q[j] - (1 << (bits - 1))) * scale;
+    if (!code) return;
+    *step = scale;
+    for (int k = 0; k < 4; k++) {
+        code[k] = 0;
+        for (int j = 0; j < 8; j++) code[k] |= (unsigned)q[8 * k + j] << 4 * j;
+    }
+}
+void round_matrix(float *w, long rows, long n, int bits, const float *use, const float *L, const float *near, unsigned *code, _Float16 *step)
+{
+    if (!L) {
+#pragma omp parallel for schedule(static)
+        for (long r = 0; r < rows; r++)
+            for (long i = 0; i < n; i += G) {
+                unsigned char q[G];
+                const long g = (r * n + i) / G;
+                const int k = n - i < G ? n - i : G;
+                const float s = round_group(w + r * n + i, use ? use + i : NULL, k, bits, q);
+                write_group(w + r * n + i, q, s, k, bits, code ? code + 4 * g : NULL, step + g);
+            }
+        return;
+    }
+    float *E = card(n * rows), *P = card(G * rows), *p = ram(G * rows), *e = ram(G * rows);
+    for (long a = n - G; a >= 0; a -= G) {
+        const long later = n - a - G, block = a / CHOLESKY_BLOCK * CHOLESKY_BLOCK, wide = n - block < CHOLESKY_BLOCK ? n - block : CHOLESKY_BLOCK;
+        if (later) gemm(1, 0, G, rows, later, 1, L + (a + G) * n + a, n, E + (a + G) * rows, rows, 0, P, rows);
+        else zero(P, G * rows);
+        move(p, P, G * rows), finish();
+        float l[G][G];
+        for (long j = 0; j < G; j++) for (long k = 0; k < G; k++) l[j][k] = k < j ? 0 : near[block * CHOLESKY_BLOCK + (a - block + k) * wide + a - block + j];
+#pragma omp parallel for schedule(static)
+        for (long r = 0; r < rows; r++) {
+            unsigned char q[G];
+            float before[G], err[G];
+            for (int j = 0; j < G; j++) before[j] = p[j * rows + r];
+            const long g = (r * n + a) / G;
+            const float s = round_after(w + r * n + a, before, l, bits, q, err);
+            write_group(w + r * n + a, q, s, G, bits, code ? code + 4 * g : NULL, step + g);
+            for (int j = 0; j < G; j++) e[j * rows + r] = err[j];
+        }
+        move(E + a * rows, e, G * rows), finish();
+    }
+    drop(E), drop(P), drop(p), drop(e);
+}
+
+static void check_packing(const Matrix *m)
+{
+    if (m->in % G || m->in * m->out % 64) { fprintf(stderr, "a matrix with rows of %ld weights cannot be packed\n", m->in); exit(1); }
+}
+void block_pack(Block *b, float *buffer, float *room, FILE *from)
+{
+    for (int i = 0; i < SEVEN; i++) {
+        Matrix *m = &b->m[i];
+        const long one = m->in * m->out, n = b->experts && i >= GATE ? b->experts : 1;
+        check_packing(m);
+        m->code = card(n * one / 8), m->step = card(n * one / 64), m->room = room;
+        float *code = ram(one / 8), *step = ram(one / 64);
+        for (long e = 0; e < n; e++) {
+            if (!from) move(buffer, m->W + e * one, one), finish(), round_matrix(buffer, m->out, m->in, 4, NULL, NULL, NULL, (unsigned *)code, (_Float16 *)step);
+            else if (fread(code, 4, one / 8, from) != (size_t)one / 8 || fread(step, 4, one / 64, from) != (size_t)one / 64) { fprintf(stderr, "the packed file is too short for this model\n"); exit(1); }
+            move(m->code + e * one / 8, code, one / 8), move(m->step + e * one / 64, step, one / 64), finish();
+        }
+        drop(code), drop(step), drop(m->W), m->W = NULL;
+    }
+}
+void block_unpack(Block *b, FILE *from)
+{
+    for (int i = 0; i < SEVEN; i++) {
+        const long one = b->m[i].in * b->m[i].out;
+        float *code = ram(one / 8), *step = ram(one / 64), *c = card(one / 8), *s = card(one / 64);
+        for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
+            if (fread(code, 4, one / 8, from) != (size_t)one / 8 || fread(step, 4, one / 64, from) != (size_t)one / 64) { fprintf(stderr, "the packed file is too short\n"); exit(1); }
+            move(c, code, one / 8), move(s, step, one / 64), unpack(b->m[i].W + e * one, c, s, one / G), finish();
+        }
+        drop(code), drop(step), drop(c), drop(s);
+    }
+}
+double block_round(Block *b, int bits, float *room, Care *care, int first, int last, FILE *to)
+{
+    double cut = 0, all = 0;
+    for (int i = first; i <= last; i++) {
+        const long in = b->m[i].in, out = b->m[i].out, one = in * out;
+        const int kind = INPUT[i];
+        float *use = NULL, *code = NULL, *step = NULL, *L = care ? care->gram[kind] : NULL, *near = NULL, *inverse = NULL;
+        if (care && !L) {                               /* a column that is hardly used still counts a little */
+            use = ram(in), move(use, care->used[kind], in), finish();
+            double mean = 0;
+            for (long j = 0; j < in; j++) mean += use[j] / in;
+            for (long j = 0; j < in; j++) use[j] = mean > 0 ? use[j] / mean + 0.01f : 1;
+        }
+        if (to) check_packing(&b->m[i]), code = ram(one / 8), step = ram(one / 64);
+        if (L) {
+            static float *kept[4];                      /* the factor's diagonal blocks, in main memory, and their inverses */
+            static float *turned[4];
+            if (!care->factored[kind]) {
+                double mean = 0;                        /* of the diagonal of x'x */
+                float *d = ram(in);
+                move(d, care->used[kind], in), finish();
+                for (long j = 0; j < in; j++) mean += d[j] / in;
+                drop(d), drop(kept[kind]), drop(turned[kind]), kept[kind] = ram(in * CHOLESKY_BLOCK), turned[kind] = card(in * CHOLESKY_BLOCK);
+                if (!cholesky(L, turned[kind], kept[kind], in, 0.01 * mean)) { fprintf(stderr, "the inputs of a matrix cannot be factorized\n"); exit(1); }
+                care->factored[kind] = 1;
+            }
+            near = kept[kind], inverse = turned[kind];
+        }
+        for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
+            float *W = b->m[i].W + e * one, *was = ram(one);
+            move(room, W, one), finish();
+            if (L && i == DOWN && care->lack) {         /* the fit: (x'x + ridge) D = x' lack */
+                float *d = ram(one);
+                cholesky_solve(L, inverse, care->lack, in, out), move(d, care->lack, one), finish();
+#pragma omp parallel for schedule(static)
+                for (long o = 0; o < out; o++) for (long j = 0; j < in; j++) room[o * in + j] += d[j * out + o];
+                drop(d);
+            }
+            memcpy(was, room, one * sizeof *was);
+            round_matrix(room, out, in, bits, use, L, near, (unsigned *)code, (_Float16 *)step);
+            if (to && (fwrite(code, 4, one / 8, to) != (size_t)one / 8 || fwrite(step, 4, one / 64, to) != (size_t)one / 64)) { fprintf(stderr, "the disk is full\n"); exit(1); }
+#pragma omp parallel for schedule(static) reduction(+ : cut, all)
+            for (long j = 0; j < one; j++) cut += (double)(room[j] - was[j]) * (room[j] - was[j]), all += (double)was[j] * was[j];
+            move(W, room, one), finish(), drop(was);
+        }
+        drop(use), drop(code), drop(step);
+    }
+    return all > 0 ? cut / all : 0;
+}

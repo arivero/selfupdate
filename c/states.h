@@ -16,10 +16,13 @@ void sizes(Tape *t, const States *a, const States *b, long H, float *out);      
 /* How strongly each input column of the block's matrices is used by these states: weighted sums of squares are added to
  * used[0] (inputs of Q, K, V), used[1] (O), used[2] (GATE, UP) and used[3] (DOWN). The states stay as they are. */
 void uses(const Block *b, Tape *t, const States *s, const float *w, float *const used[4]);
+/* The same sums as in uses() (used may be NULL), and beside them the whole x'x of each kind of input (n x n on the card), where gram[] is not NULL. With
+ * the states y that the block should give, also x' lack for the last matrix's inputs x: units x width. No experts here. */
+void grams(const Block *b, Tape *t, const States *s, const States *y, const float *w, float *const used[4], float *const gram[4], float *lack);
 float *importance(Tape *t, const States *y, long H);                    /* every token counts by its error relative to its own size */
 
-/* What the model says after each of n states (rows x width, on the card; they are changed): the first choice, and if `next` is
- * given the logarithm of the probability of next[r]. With `other` (as many states) also how far their distributions
- * are from these: the Kullback-Leibler divergence, in `apart`. */
-void read_out(const Model *m, float *h, long rows, const int *next, int *choice, float *logp, float *other, float *apart);
+/* What the model says after each state, for one or two sets of `rows` states (on the card; they are changed): the first choice,
+ * and if `next` is given the logarithm of the probability of next[r]. For two sets `apart` gets how far the distributions of
+ * the second are from those of the first: the Kullback-Leibler divergence. */
+void read_out(const Model *m, float *const *states, int sets, long rows, const int *next, int *const *choice, float *const *logp, float *apart);
 #endif

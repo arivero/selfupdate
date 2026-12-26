@@ -37,6 +37,7 @@ Model *model_tensors(const char *pattern);              /* only the tensors of t
 const Tensor *model_find(const Model *m, const char *name);             /* NULL if absent */
 const Tensor *model_tensor(const Model *m, const char *name, ...);      /* stops the program if absent */
 void tensor_read(const Tensor *t, long first, long count, float *out);  /* 16 or 32 bits in the file, 32 here */
+char *request_for(const char *text, char *const *earlier, long n);     /* the request for a text that has none of its own; it must differ from n earlier ones */
 void tensor_soon(const Tensor *t);      /* it will be needed soon: the system may read it from the disk now */
 /* a text with conversations in the form of ChatML (<|im_start|>user ...), in the model's own form; new */
 char *model_chat(const Model *m, const char *text);

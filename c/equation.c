@@ -16,7 +16,7 @@
 
 #include "ops.h"
 
-enum { NB = 256, PIECE = 4096, STEPS = 40, EXTRA = 64, TURNS = 12 };
+enum { NB = CHOLESKY_BLOCK, PIECE = 4096, STEPS = 40, EXTRA = 64, TURNS = 12 };
 #define ACROSS _Pragma("omp parallel for schedule(static)")
 #define WIDE _Pragma("omp parallel for schedule(static) if (n > 512)")      /* below that the threads would wait more than work */
 
@@ -60,7 +60,7 @@ static int small_factor(double *a, double *inverse, long n)     /* a = L L'; giv
 }
 /* L gets the factor of G + ridge below its diagonal blocks (without G, of what is in L); `inverse` gets those blocks'
  * inverses, n x n at row j */
-static int factor(const float *G, float *L, float *inverse, float *t, const float *eye, long M, double ridge)
+static int factor(const float *G, float *L, float *inverse, float *near, float *t, const float *eye, long M, double ridge)
 {
     static double a[NB * NB], v[NB * NB];
     float *h = ram(NB * NB);
@@ -81,6 +81,11 @@ static int factor(const float *G, float *L, float *inverse, float *t, const floa
             gemm(0, 1, M - j - n, n, n, 1, column + n * M, M, inverse + j * NB, n, 0, t, n);
             gemm(0, 0, M - j - n, n, n, 1, t, n, eye, NB, 0, column + n * M, M);
         }
+        if (fine && near) {                             /* the diagonal block itself is wanted too */
+            for (long i = 0; i < n; i++) for (long c = 0; c < n; c++) near[j * NB + i * n + c] = c <= i ? a[i * n + c] : 0;
+            finish(), move(t, near + j * NB, n * n);
+            gemm(0, 0, n, n, n, 1, t, n, eye, NB, 0, column, M);
+        }
     }
     finish();
     drop(h);
@@ -100,6 +105,27 @@ static void backsolve(const float *L, const float *inverse, float *Y, float *t, 
         gemm(1, 0, n, H, n, 1, inverse + j * NB, n, Y + j * H, H, 0, t, H);
         move(Y + j * H, t, n * H);
     }
+}
+
+static float *identity(void)
+{
+    float *eye = card(NB * NB), *h = ram(NB * NB);
+    for (long i = 0; i < NB * NB; i++) h[i] = i % (NB + 1) == 0;
+    move(eye, h, NB * NB), finish(), drop(h);
+    return eye;
+}
+int cholesky(float *L, float *inverse, float *near, long n, double ridge)
+{
+    float *t = card(NB * n), *eye = identity();
+    const int fine = factor(NULL, L, inverse, near, t, eye, n, ridge);
+    finish(), drop(t), drop(eye);
+    return fine;
+}
+void cholesky_solve(const float *L, const float *inverse, float *Y, long n, long columns)
+{
+    float *t = card(NB * columns);
+    backsolve(L, inverse, Y, t, n, columns);
+    finish(), drop(t);
 }
 
 /* ---------------------------------------------------------------- the leading directions of a symmetric matrix, in 64 bits */
@@ -252,9 +278,9 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
     for (long i = 0; i < NB * NB; i++) he[i] = i % (NB + 1) == 0;
     move(eye, he, NB * NB), drop(he);
     double lift = ridge;
-    while (!factor(G, L, inverse, t, eye, M, lift)) {   /* rounding can hide the smallest directions: then the guide gets a larger ridge */
-        lift *= 4;
-        if (lift > mean) { fprintf(stderr, "the equation cannot be factorized\n"); exit(1); }
+    while (!factor(G, L, inverse, NULL, t, eye, M, lift)) {   /* rounding can hide the smallest directions: then the guide gets a larger ridge */
+        lift = lift > 0 ? 4 * lift : 1e-7 * mean;
+        if (!(lift > 0 && lift <= mean)) { fprintf(stderr, "the equation cannot be factorized\n"); exit(1); }
     }
 
     double *size = malloc(H * sizeof *size), *rz = malloc(H * sizeof *rz), *a = malloc(H * sizeof *a), *s = malloc(H * sizeof *s);
@@ -287,10 +313,13 @@ int equation(const float *q, const float *c, long rows, long M, long H, double s
         }
     }
 
+    int nothing = 1;                                    /* the block may lack nothing at all */
+    for (long i = 0; i < M * H && nothing; i++) nothing = hd[i] == 0;
     if (rank >= H) {
         memcpy(A, hd, M * H * sizeof *A);
         for (long i = 0; i < H * H; i++) B[i] = i % (H + 1) == 0;
-    } else {
+    } else if (nothing) memset(A, 0, M * rank * sizeof *A), memset(B, 0, rank * H * sizeof *B);
+    else {
         float *S = card(H * H), *hs = ram(H * H);
         move(Z, hd, M * H);
         gemm(1, 0, H, H, M, ridge, Z, H, Z, H, 0, S, H);
@@ -398,7 +427,7 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
     double lift = ridge;
     for (;;) {
         overlaps(w, K, N, S, hq2);
-        if (factor(NULL, K, inverse, t, eye, N, lift)) break;
+        if (factor(NULL, K, inverse, NULL, t, eye, N, lift)) break;
         lift = fmax(4 * lift, limit * 1e-7);            /* 32 bits cannot tell the smallest directions from none */
         if (lift > limit) { fprintf(stderr, "the equation of the experts cannot be factorized\n"); exit(1); }
     }
@@ -430,7 +459,7 @@ static int few_rows(const Mixture *w, long N, double ridge, double limit, int mo
         before = *rest;
         double rz = 0;
         zero(x, all);
-        for (int inside = 0; inside < 40; inside++, steps++) {
+        for (int inside = 0; inside < 40 && steps < most; inside++, steps++) {
             if (inner(R, R, all) < 1e-8 * start) break;
             move(Z, R, all);
             backsolve(K, inverse, Z, t, N, w->H);
@@ -483,12 +512,13 @@ static int many_rows(const Mixture *w, long rows, double ridge, double mean, flo
     for (long e = 0; e < E; e++) {                      /* (G + ridge)^-1 of each expert */
         float *g = hG + e * U * U;
         double *a = malloc(U * U * sizeof *a), *l = malloc(U * U * sizeof *l), lift = ridge;
+        int good;
         do {
             for (long i = 0; i < U * U; i++) a[i] = g[i];
             for (long i = 0; i < U; i++) a[i * U + i] += lift;
-            lift *= 4;
-        } while (!small_factor(a, l, U) && lift < 4 * mean);
-        bad += lift >= 16 * mean;
+            lift = lift > 0 ? 4 * lift : 1e-7 * mean;
+        } while (!(good = small_factor(a, l, U)) && lift > 0 && lift < 4 * mean);
+        bad += !good;
         for (long i = 0; i < U * U; i++) a[i] = 0;
         for (long r = 0; r < U; r++)
             for (long i = 0; i <= r; i++) {
@@ -534,12 +564,11 @@ static int written_out(const Visits *v, long batches, long N, long E, long k, lo
     const long M = E * U;
     long rows = 0, row = 0;
     for (long b = 0; b < batches; b++) if (v[b].rows > rows) rows = v[b].rows;
-    float *q = ram(N * M), *c = ram(N * H), *part = ram(rows * k * U), *whole = card(rows * k * U), *room = card(rows * k * U / 2 + rows * H + 1), *from = ram(rows * k), *A = ram(M * H), *one = ram(H * H);
+    float *q = ram(N * M), *c = ram(N * H), *part = ram(rows * k * U), *whole = card(rows * (k * U > H ? k * U : H)), *room = card(rows * k * U / 2 + rows * H + 1), *from = ram(rows * k), *A = ram(M * H), *one = ram(H * H);
     ACROSS for (long r = 0; r < N; r++) memset(q + r * M, 0, M * sizeof *q);
     for (const Visits *b = v; b < v + batches; row += b->rows, b++) {
         fetch(whole, b->q, b->qs, room, b->rows * k * U), move(part, whole, b->rows * k * U), move(from, b->from, b->rows * k);
-        if (rows * k * U >= rows * H) fetch(whole, b->c, b->cs, room, b->rows * H), move(c + row * H, whole, b->rows * H);
-        else { fprintf(stderr, "an expert with fewer units than numbers per state\n"); exit(1); }
+        fetch(whole, b->c, b->cs, room, b->rows * H), move(c + row * H, whole, b->rows * H);
         finish();
         ACROSS for (long e = 0; e < E; e++)
             for (long i = b->first[e]; i < b->first[e + 1]; i++) memcpy(q + (row + (long)from[i]) * M + e * U, part + i * U, U * sizeof *q);
@@ -582,7 +611,7 @@ int equation_experts(const Visits *v, long batches, long E, long k, long U, long
         if (M <= 32768 && small < 0.8 * card_free() && !iterate) steps += written_out(v, batches, N, E, k, U, H, strength, D, rest);
         else {
             w.hq = card(rows * k * U), w.yx = card(rows * k * H), w.hy = card((rows * k * U > rows * H ? rows * k * U : rows * H) / 2 + 1), G = card(E * U * U);
-            steps += many_rows(&w, rows, ridge, total / M, G, hG, most, enough, D, rest);
+            steps += many_rows(&w, rows, ridge, total / M, G, hG, most > steps ? most - steps : 1, enough, D, rest);
         }
     }
     drop(w.hq), drop(w.yx), drop(w.hy), drop(G), drop(hG);

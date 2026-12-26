@@ -55,6 +55,10 @@ void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz,
  * K and V hold all before + rows rows, p is room for heads * rows * (before + rows) numbers. */
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
                   long heads, long groups, long d, float scale);
+/* Several texts go on by one row each. Text i has room for `room` rows in K and V, and at[i] of them are taken (floats, as in
+ * turn()). Row i of k and v becomes the next one, and row i of Q looks at it and at all before it. */
+void attention_each(float *z, float *p, const float *Q, const float *k, const float *v, float *K, float *V, const float *at,
+                    long room, long texts, long heads, long groups, long d, float scale);
 
 /* n numbers to 16-bit floats and back: x = scale y. The short form takes (n + 1) / 2 places of a float array. */
 void shorten(float *y, const float *x, float scale, size_t n);

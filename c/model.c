@@ -149,10 +149,12 @@ static void shard(Model *m, const char *path)
     const int f = open(path, O_RDONLY);
     struct stat st;
     if (f < 0 || fstat(f, &st)) { perror(path); exit(1); }
-    const unsigned char *p = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, f, 0);
+    const size_t size = st.st_size;
+    const unsigned char *p = size > 8 ? mmap(NULL, size, PROT_READ, MAP_PRIVATE, f, 0) : MAP_FAILED;
     close(f);
-    uint64_t n;
-    memcpy(&n, p, 8);
+    uint64_t n = 0;
+    if (p != MAP_FAILED) memcpy(&n, p, 8);
+    if (p == MAP_FAILED || n > size - 8) { fprintf(stderr, "%s is not a complete safetensors file\n", path); exit(1); }
     char *head = malloc(n + 1);
     memcpy(head, p + 8, n);
     head[n] = 0;
@@ -163,7 +165,10 @@ static void shard(Model *m, const char *path)
         *t = (Tensor){.name = j->key, .count = 1};
         snprintf(t->kind, sizeof t->kind, "%s", json_get(j, "dtype")->text);
         for (Json *s = json_get(j, "shape")->first; s && t->dims < 4; s = s->next) t->count *= t->shape[t->dims++] = s->number;
-        t->data = p + 8 + n + (size_t)json_get(j, "data_offsets")->first->number;
+        const Json *at = json_get(j, "data_offsets")->first;
+        const size_t from = at->number, to = at->next->number, bytes = !strcmp(t->kind, "F32") ? 4 : !strcmp(t->kind, "BF16") || !strcmp(t->kind, "F16") ? 2 : 0;
+        if (from > to || to > size - 8 - n || (bytes && to - from != bytes * t->count)) { fprintf(stderr, "%s: %s is not complete\n", path, t->name); exit(1); }
+        t->data = p + 8 + n + from;
     }
 }
 
@@ -255,6 +260,24 @@ char *model_chat(const Model *m, const char *s)
     *p = 0;
     return out;
 }
+/* The first words of a text name it: five of them, or more if an earlier text has the same request already. */
+char *request_for(const char *text, char *const *earlier, long n)
+{
+    for (int words = 5;; words++) {
+        long end = 0;
+        for (int w = 0; text[end] && w < words; w++) {
+            while (text[end] == ' ' || text[end] == '\n') end++;
+            while (text[end] && text[end] != ' ' && text[end] != '\n') end++;
+        }
+        while (end && strchr(".,;:", text[end - 1])) end--;
+        char *s = malloc(end + 64);
+        sprintf(s, "Repeat the text that begins with \"%.*s\" word for word.", (int)end, text);
+        int taken = 0;
+        for (long i = 0; i < n; i++) taken |= !strcmp(earlier[i], s);
+        if (!taken || words == 40) return s;
+        free(s);
+    }
+}
 void tensor_soon(const Tensor *t)
 {
     const long size = sysconf(_SC_PAGESIZE);
@@ -263,11 +286,12 @@ void tensor_soon(const Tensor *t)
 }
 void tensor_read(const Tensor *t, long first, long count, float *out)
 {
+    if (first < 0 || count < 0 || first + count > t->count) { fprintf(stderr, "%s has only %ld numbers, fewer than this model needs\n", t->name, t->count); exit(1); }
     if (!strcmp(t->kind, "F32")) memcpy(out, t->data + 4 * first, 4 * count);
     else if (!strcmp(t->kind, "BF16")) {
         const uint16_t *p = (const uint16_t *)t->data + first;
 #pragma omp parallel for simd schedule(static) if (count > 100000)
-        for (long i = 0; i < count; i++) ((uint32_t *)out)[i] = (uint32_t)p[i] << 16;
+        for (long i = 0; i < count; i++) { const uint32_t bits = (uint32_t)p[i] << 16; memcpy(&out[i], &bits, 4); }
     } else if (!strcmp(t->kind, "F16")) {
         const uint16_t *p = (const uint16_t *)t->data + first;
 #pragma omp parallel for schedule(static) if (count > 100000)

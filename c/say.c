@@ -9,12 +9,15 @@
 #include <string.h>
 
 #include "load.h"
+#include "rounding.h"
 #include "ops.h"
 
 static const char USAGE[] =
     "usage: say MODEL_FOLDER [options] [REQUEST...]\n"
     "\n"
     "  --memory F       an adapter folder of sweep (or any LoRA adapter of the PEFT library)\n"
+    "  --module F       the same, but it stays beside the weights in full while they are rounded: for what\n"
+    "                   sweep --bits 4 --module has taught. Up to 8 of them can be on at the same time\n"
     "  --bits N         the weights rounded to N binary digits, with the memory in them. With 4 they are kept packed,\n"
     "                   so a model of 14 billion parameters runs in 11 GB\n"
     "  --packed F       the rounded model that sweep --packed wrote; MODEL_FOLDER still gives the words and the norms\n"
@@ -47,18 +50,20 @@ static void fail(const char *s, ...)
     exit(1);
 }
 
-static Speaker speaker_new(const char *folder, const char *memory, const char *packed, long room, int bits, long together)
+static Speaker speaker_new(const char *folder, const char *memory, const char *const *module, int modules, const char *packed, long room, int bits, long together)
 {
     Speaker s = {.m = model_open(folder), .t = tokenizer_open(folder), .room = room, .together = together};
-    const Model *m = s.m, *a = NULL;
-    double scale = 1;
+    const Model *m = s.m, *a = NULL, *beside[8];
+    double scale = 1, strength[8];
     if (memory) a = memory_open(memory, &scale);
+    for (int k = 0; k < modules; k++) beside[k] = memory_open(module[k], &strength[k]);
     FILE *from = packed ? fopen(packed, "rb") : NULL;
     if (packed && !from) fail("cannot read %s", packed);
     if (packed && memory) fail("the packed model already has its memory in the weights");
     s.b = calloc(m->blocks, sizeof *s.b), s.K = calloc(m->blocks, sizeof *s.K), s.V = calloc(m->blocks, sizeof *s.V);
-    long used = 0;
+    long used = 0, plugged = 0;
     float *buffer = NULL;
+    Block widest;                                       /* has every adapter that some block has: the tape needs room for them */
     for (long L = 0; L < m->blocks; L++) {
         Block *b = &s.b[L];
         *b = block_new(m);
@@ -69,13 +74,17 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *p
         if (packed || (bits == 4 && !getenv("SAY_UNPACKED"))) {     /* the variable is for the test that both give the same answers */
             if (!s.slice) s.slice = card(block_buffer(b) > (size_t)SLICE * m->width ? block_buffer(b) : (size_t)SLICE * m->width);
             block_pack(b, buffer, s.slice, from);
-        } else if (bits) block_round(b, bits, buffer, NULL, NULL);
+        } else if (bits) block_round(b, bits, buffer, NULL, 0, DOWN, NULL);
+        if (modules) plugged += block_plug(b, m, L, beside, strength, modules);
+        if (!L) widest = *b;
+        for (int i = 0; i < SEVEN; i++) if (b->m[i].A) widest.m[i].A = b->m[i].A, widest.rank = b->rank, widest.rank_experts = b->rank_experts;
         s.K[L] = card(together * room * m->groups * m->d), s.V[L] = card(together * room * m->groups * m->d);
     }
     drop(buffer);
     if (memory && !used) fail("nothing in %s fits this model", memory);
+    if (modules && !plugged) fail("nothing in %s fits this model", module[0]);
     const long rows = room < PROMPT ? room : PROMPT;
-    s.tape = tape_new(s.b, rows < 16 ? 16 : rows, m->heads * rows * room, room, m->theta, 0);
+    s.tape = tape_new(&widest, rows < 16 ? 16 : rows, m->heads * rows * room, room, m->theta, 0);
     const Tensor *e = m->tied ? NULL : model_find(m, "lm_head.weight");
     if (!e) e = model_tensor(m, "model.embed_tokens.weight");
     float *h;
@@ -209,15 +218,16 @@ static void quoted(const char *s)
 
 int main(int argc, char **argv)
 {
-    const char *memory = NULL, *system = "You are a helpful assistant.", *requests = NULL, *recite = NULL;
+    const char *memory = NULL, *module[8], *system = "You are a helpful assistant.", *requests = NULL, *recite = NULL;
     long limit = 256, first = 2;
-    int bits = 0;
+    int bits = 0, modules = 0;
     long room = 2048, together = 1;
     const char *packed = NULL;
     if (argc < 2 || argv[1][0] == '-') fputs(USAGE, stderr), exit(2);
     for (; first + 1 < argc && !strncmp(argv[first], "--", 2); first += 2) {
         const char *s = argv[first], *v = argv[first + 1];
         if (!strcmp(s, "--memory")) memory = v;
+        else if (!strcmp(s, "--module") && modules < 8) module[modules++] = v;
         else if (!strcmp(s, "--bits")) bits = atoi(v);
         else if (!strcmp(s, "--room")) room = atol(v);
         else if (!strcmp(s, "--packed")) packed = v;
@@ -233,19 +243,22 @@ int main(int argc, char **argv)
         char *smt = file_read("/sys/devices/system/cpu/smt/active", NULL);
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
-    const Speaker s = speaker_new(argv[1], memory, packed, room, bits, together);
+    const Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together);
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
     Request *q = NULL;
+    char **key = NULL;                                  /* with --recite: a text without a request gets the same one as in sweep */
     long all = 0, good = 0;
     for (char *line = file ? strtok(file, "\n") : NULL; line; line = strtok(NULL, "\n")) {
         if (!strchr(line, '{')) continue;
         const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text");
-        if (!r || (recite && !x)) fail(requests ? "a line without \"request\"" : "a line without \"key\" and \"text\"");
+        if (requests ? !r : !x) fail(requests ? "a line without \"request\"" : "a line without \"text\"");
+        key = realloc(key, (all + 1) * sizeof *key), key[all] = r ? r->text : request_for(x->text, key, all);
         int *ids = NULL;
         const long most = recite ? tokenizer_ids(s.t, x->text, x->bytes, &ids) + 4 : json_number(j, "limit", limit);
         free(ids);
-        q = realloc(q, (all + 1) * sizeof *q), q[all] = request_new(&s, y ? y->text : system, r->text, most);
+        q = realloc(q, (all + 1) * sizeof *q), q[all] = request_new(&s, y ? y->text : system, key[all], most);
+        if (recite && q[all].n + most > s.room) fail("text %ld needs more than --room %ld", all + 1, s.room);
         q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
     }
     for (long i = 0; i < all; i += 8 * together) {              /* so that answers appear on the way */

@@ -1,5 +1,6 @@
 """The C library as seen from the tests: its structures (block.h) and a few helpers."""
-import ctypes as C, math
+import ctypes as C, math, re
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -8,20 +9,22 @@ F, P, L_ = C.c_float, C.POINTER(C.c_float), C.c_long
 NAMES = ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj", "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
 
 
-class Matrix(C.Structure):
-    _fields_ = [(x, P) for x in ("W", "A", "B", "dA", "dB")] + [("in_", L_), ("out", L_)]
+HEADER = re.sub(r"/\*.*?\*/", "", (Path(__file__).resolve().parents[1] / "block.h").read_text(encoding="utf-8"), flags=re.S).replace("[SEVEN]", "[7]")
 
 
-class Block(C.Structure):
-    _fields_ = [(x, L_) for x in ("width", "units", "heads", "groups", "d", "experts", "active", "rank", "rank_experts")] + [(x, F) for x in ("eps", "scale", "focus", "branch")] + [(x, P) for x in ("norm1", "norm2", "normq", "normk", "router")] + [("m", Matrix * 7)] + [(x, P) for x in ("par", "grad", "mean", "square")] + [("pars", C.c_size_t)]
+def structure(name):                                                            # read from block.h, so that these cannot fall behind the C code
+    fields = []
+    for line in HEADER.split("} " + name + ";")[0].split("typedef struct {")[-1].split(";"):
+        if not line.strip(): continue
+        kind, rest = re.match(r"\s*(?:const )?(size_t|long|int|float|Matrix) ?(.*)", line, re.S).groups()
+        for x in rest.split(","):
+            x = x.strip(); n, many = re.match(r"\**(\w+)(?:\[(\d+)\])?", x).groups(); c = Matrix if kind == "Matrix" else dict(size_t=C.c_size_t, long=L_, int=C.c_int, float=F)[kind]
+            if x[0] == "*": c = P if kind == "float" else C.POINTER(c)
+            fields.append((n + "_" if n == "in" else n, c * int(many) if many else c))
+    return type(name, (C.Structure,), dict(_fields_=fields))
 
 
-class Batch(C.Structure):
-    _fields_ = [("texts", L_), ("rows", L_), ("start", C.POINTER(L_)), ("len", C.POINTER(L_))]
-
-
-class Tape(C.Structure):
-    _fields_ = [("rows", L_), ("longest", L_), ("weights", C.c_size_t)] + [(x, P) for x in "x y a q k Qn Kn sq sk v z p mid b sb g u m".split()] + [("low", P * 7)] + [(x, P) for x in "t dy db dm dz dQ dK dV dq dk dp target c err pos cs s hs from share where mix dmix hv bx yx dbx".split()] + [("first", C.POINTER(L_)), ("learns", C.c_int)]
+Matrix = structure("Matrix"); Block = structure("Block"); Batch = structure("Batch"); Tape = structure("Tape")
 
 
 def load_library(path):
