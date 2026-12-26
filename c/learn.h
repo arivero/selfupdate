@@ -8,8 +8,8 @@
  *     P -= P K' (1/hold + K P K')^-1 K P       and keeps later changes away from these tokens
  *
  * P begins as the inverse of the same sums over ordinary text, so that the model stays as it is there. With hold = 1 this is
- * recursive least squares; a larger one protects what was told earlier more strictly, because a small change in every block
- * would add up.
+ * recursive least squares, and earlier facts fade, because a small change in every block adds up. With hold = 1000 they stay,
+ * and later ones find no room. In Qwen3-0.6B 10 kept early and late facts equally well.
  *
  * The parts are known: least squares for facts from MEMIT (arXiv:2210.07229), its recursive form from RLSEdit (2601.15686), P
  * from orthogonal weight modification (1810.01256), and a prompt as the target of every layer from Mazzawi et al. (2510.08734). */

@@ -623,21 +623,24 @@ The 72 test questions are others. They are asked in a new conversation, with not
 Two settings decide between memory and harm: how much a told fact weighs against ordinary text, and how strictly the earlier
 facts are protected (`hold`; 1 is plain recursive least squares). After all 24 facts:
 
-| Weight of a fact | `hold` | New questions answered right, of 72 | Same next word in unseen prose | Divergence there |
-|---|---|---|---|---|
-| 1 | 100 | 30 | 72% | 0.39 |
-| 1 | 1 | 35 | 72% | 0.34 |
-| 0.3 | 100 | 31 | 80% | 0.19 |
-| 0.1 | 100 | 25 | 85% | 0.09 |
-
-So a tenth of the weight costs a sixth of the answers and three quarters of the harm go away. The strict protection does not
-help the facts: with `hold` 1 more of them are remembered. Each line is one run.
+| Weight of a fact | `hold` | New questions answered right, of 72 | of these on the first, middle and last eight facts | Same next word in unseen prose | Divergence there |
+|---|---|---|---|---|---|
+| 1 | 100 | 30 | | 72% | 0.39 |
+| 1 | 1 | 35 | 6, 12, 17 | 72% | 0.34 |
+| 0.3 | 1000 | 23 | 12, 9, 2 | 82% | 0.15 |
+| 0.3 | 100 | 31 | | 80% | 0.19 |
+| **0.3** | **10** | **36** | **11, 12, 13** | **78%** | **0.22** |
+| 0.3 | 1 | 33 | 6, 11, 16 | 78% | 0.19 |
+| 0.1 | 100 | 25 | 10, 11, 4 | 85% | 0.09 |
 
 The order explains it. A fact with its ten questions and answers has 420 tokens on average, and an MLP of this model has 3,072
-units, so after eight facts there are more tokens than units. With `hold` 100 the first eight facts keep 10 of their 24
-answers, and the last eight find room for only 4. With `hold` 1 the first eight keep 6 and the last eight 17: there is room
-again, but every new fact moves the states that the older ones rest on. The next trial is a nap, one common equation for
-everything told so far.
+units, so after eight facts there are more tokens than units. With strict protection the first facts stay and the last ones
+find no room. With `hold` 1 there is room, but every new fact moves the states that the older ones rest on, and they fade. In
+between, at `hold` 10, early and late facts are kept equally well. Each line is one run.
+
+**A nap.** After some facts the model can put all of them into one common equation for each block, from the bottom to the top.
+Then no fact stands behind another, and each block sees the final blocks below it. After eight facts (`hold` 1, weight 0.3) a
+nap raised the right answers from 8 to 12 of 24, at the same harm. The trial with 24 facts is still to come.
 
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
 mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly

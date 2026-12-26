@@ -305,7 +305,7 @@ int main(int argc, char **argv)
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
     const Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together);
-    Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, 384, 0.3, 0.3, 100) : NULL;
+    Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, 384, 0.3, 0.3, 10) : NULL;
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
     Request *q = NULL;
