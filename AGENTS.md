@@ -168,7 +168,9 @@ numbers that other people have published.
 has a loss and we train that. [...] our method can really not work if the
 training does not cover all the layers." So every lesson covers all layers of
 the model, each with its own loss against the teacher's state behind the same
-layer. Earlier lessons that taught the upper half only are a shortcut; name
+layer. He confirmed it the same evening after counter-tests in which the upper
+half alone held more text ("lets keep to the rule: all the layers are taught"):
+the first taught layer has to make an arbitrary jump, which disturbs other text. Earlier lessons that taught the upper half only are a shortcut; name
 their layers wherever they are mentioned. One loss at the output for several
 layers is what the owner calls "demo mode" and rejects. That includes every
 correction by the output words, such as moving the last layer until the

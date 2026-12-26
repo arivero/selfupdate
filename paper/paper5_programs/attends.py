@@ -1,14 +1,15 @@
 """Which layers look at the text in the prompt? For a model that recites passages it finds in its prompt, layer by layer:
   share    how much of the attention of the answer's tokens goes to the text (mean of the heads, and every head)
   missing  what the layer puts out differently in the student's place, that is with the teacher's states in front of it, but without the rows of the text. This is what a lesson asks the layer to learn.
-           Mean over the tokens of question and answer, relative to the size of the output
+           Mean over the tokens of question and answer, relative to the size of the output. No token counts more than its own size (1): in some layers a few
+           tokens without content become giants, a hundred times their size, if the text is missing, and would decide the mean alone. giants: how many do
   learned  how much of that a taught layer puts out by itself (only with adapters)
   hidden   the same as missing, but the text is hidden and every token keeps its place
   only, from, upto   how sure the model still is of the passage if the text is hidden in this layer only, from this layer on, or up to this layer (mean log-probability of its tokens, and passages recited)
 Hiding: the question and the answer may not attend to the text and to the finished recitations behind it; nothing else changes, not even a position.
 usage: attends.py MODEL [ADAPTERS or -] [PASSAGES] [PASSAGES for the three curves]          writes attends_MODEL.json into the work folder
 The curves need the whole model on the card, in 16 bits. With 0 passages for them one block at a time is enough."""
-import json, os, sys
+import gc, json, os, sys
 from bigmem import *
 from capacity import taught, KEEP
 from transformers.models.llama.modeling_llama import apply_rotary_pos_emb
@@ -45,19 +46,21 @@ def score(h, b):
     return lp, ok
 
 
-R = dict(model=name, layers=n, passages=N, few=0, adapters=adapters, share=[], heads=[], first_token=[], missing=[], hidden=[], learned=[], change_attention=[], change_mlp=[]); states = [[b.pop("h").cpu()] for b in B]; now = {}
+R = dict(model=name, layers=n, passages=N, few=0, adapters=adapters, share=[], heads=[], first_token=[], missing=[], hidden=[], giants=[], learned=[], change_attention=[], change_mlp=[]); states = [[b.pop("h").cpu()] for b in B]; now = {}
 for L in range(n):
-    now.clear(); l = layers[L] if layers else now.setdefault(L, net.block(L)); A = l.self_attn; share, first, miss, rest, cut = 0, 0, 0, 0, 0; tl, sz = learned_layer(L) if adapters else (None, None)
+    now.clear(); l = A = None
+    if not layers: gc.collect()                                                # a block refers to itself, so it stays on the card until this
+    l = layers[L] if layers else now.setdefault(L, net.block(L)); A = l.self_attn; share, first, miss, rest, cut, giant = 0, 0, 0, 0, 0, 0; tl, sz = learned_layer(L) if adapters else (None, None)
     for b, S in zip(B, states):
         h = S[-1].to(DEV); x = l.input_layernorm(h); q, k = (f(x).view(*x.shape[:2], -1, A.head_dim) for f in (A.q_proj, A.k_proj)); q, k = (A.q_norm(q), A.k_norm(k)) if hasattr(A, "q_norm") else (q, k); q, k = q.transpose(1, 2), k.transpose(1, 2)
         q, k = apply_rotary_pos_emb(q, k, *net.rot(h, torch.arange(h.shape[1], device=DEV)[None])); k = k.repeat_interleave(q.shape[1] // k.shape[1], 1); o = step(L, h); m = step(L, h, b["hidden"]); own = torch.nn.utils.rnn.pad_sequence([h[r, torch.tensor(items[i][1], device=DEV)] for r, i in enumerate(b["ix"])], batch_first=True); s = step(L, own); g = step(L, own, None, tl) if tl is not None else None
         for r, i in enumerate(b["ix"]):
             rows = slice(b["first"][r] - 1, b["ends"][r] - 1); att = (q[r, :, rows] @ k[r, :, :b["ends"][r]].transpose(-1, -2) / math.sqrt(A.head_dim)).masked_fill(torch.arange(b["ends"][r], device=DEV)[None] > torch.arange(rows.start, rows.stop, device=DEV)[:, None], -1e9).softmax(-1)
             share = share + att[:, :, b["a"][r]:b["c"][r]].sum(-1).mean(1) / N; first += att[:, :, 0].mean().item() / N; seen = torch.arange(b["c"][r], b["ends"][r], device=DEV); w = 1 / floor(o[r, :b["ends"][r]].square().mean(-1))[seen]
-            mine = slice(b["a"][r], len(items[i][1])); far = lambda z: ((z - o[r, seen]).square().mean(-1) * w).mean().item() / N; cut += far(m[r, seen]); miss += far(s[r, mine]); rest += far(g[r, mine]) if g is not None else 0
+            mine = slice(b["a"][r], len(items[i][1])); each = lambda z: (z - o[r, seen]).square().mean(-1) * w; far = lambda z: each(z).clamp_max(1).mean().item() / N; cut += far(m[r, seen]); miss += far(s[r, mine]); giant += int((each(s[r, mine]) > 10).sum()); rest += far(g[r, mine]) if g is not None else 0
         S.append(o.cpu())
         if not FEW: del S[0]
-    R["share"].append(share.mean().item()); R["heads"].append([round(v, 4) for v in share.tolist()]); R["first_token"].append(first); R["missing"].append(miss); R["hidden"].append(cut)
+    R["share"].append(share.mean().item()); R["heads"].append([round(v, 4) for v in share.tolist()]); R["first_token"].append(first); R["missing"].append(miss); R["hidden"].append(cut); R["giants"].append(giant)
     if tl is not None:
         R["learned"].append(miss - rest); q = lambda names: math.sqrt(sum(sz[w][0] for w in names) / sum(sz[w][1] for w in names)); R["change_attention"].append(q(SEVEN[:4])); R["change_mlp"].append(q(SEVEN[4:])); del tl
 now.clear(); W = net.head_weight() if W is None else W; base = [score(S[-1].to(DEV), b) for S, b in zip(states, B)]; R["seen"] = [sum(sum(x[0]) for x in base) / N, sum(sum(x[1]) for x in base)]

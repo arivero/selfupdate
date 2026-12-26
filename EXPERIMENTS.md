@@ -782,8 +782,8 @@ With 32 passages the lower half adds nothing to the recitation of Qwen3-0.6B. Th
 points, which is 4 and 7 of 300 questions and could be chance.
 
 **With 128 passages room counts, and it counts in the upper half.** The same model was taught 128 passages (12,169 tokens), with 1,600 steps of
-Adam for each layer that was taught. The table says how many directions each adapter could learn in the layers 1 to 14 and 15 to 28 (`--ranks`). The last four
-lessons have the same number of numbers to learn with and give it out differently:
+Adam for each layer that was taught. The table says how many directions each adapter could learn in the layers 1 to 14 and 15 to 28 (`--ranks`). Four lessons
+have the same number of numbers to learn with and give it out differently:
 
 | Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Minutes |
 |---|---|---|---|---|---|---|
@@ -791,9 +791,11 @@ lessons have the same number of numbers to learn with and give it out differentl
 | 64, 64 | the same | 78 | 0.0353 | 43.3 | 42% | 9.4 |
 | 96, 32 | the same | 3 | 0.0587 | 42.7 | 45% | 9.6 |
 | 32, 96 | the same | 108 | 0.0272 | 41.0 | 47% | 9.6 |
-| 0, 128 | the same | **121** | **0.0219** | 43.3 | 51% | 5.2 |
+| 0, 128 | the same | **121** | 0.0219 | 43.3 | 51% | 5.2 |
+| 128, 128 | twice | 120 | **0.0214** | 41.7 | 47% | 9.8 |
 
-So the room in the upper half decides how much text this model can take in, and room in the lower half brings little. From the first two lessons an
+So the room in the upper half decides how much text this model can take in. Room in the lower half brings nearly nothing, also on top of enough room
+above: with 128 in all layers it writes 120 passages, and the error falls by 2% for twice the time. From the first two lessons an
 earlier version of this section had concluded that all layers together hold more. That was wrong: the second one had twice as many numbers to
 learn with. Unseen Spanish text moves a little more with 0 and 128 than with 64 and 64 (divergence 0.542 against 0.443).
 
@@ -802,8 +804,27 @@ choice. For models that are trained from scratch the published answers differ. [
 [Tapered Language Models](https://arxiv.org/html/2606.23670), a comparison at equal parameters, wide early layers are best and wide late ones worst.
 Taking in new text and learning a language from nothing need not want the same.
 
-By the owner's rule every lesson covers all layers; the one with 32 and 96 does. Whether the lower layers add something once the upper ones have
-enough room is being tested. All these are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
+SmolLM2-135M, 128 passages with 1,600 steps at the rate 0.002, gives the same order (layers 1 to 15, and 16 to 30):
+
+| Room in the lower and the upper half | Written freely, of 128 | Error left behind the last layer | Divergence on unseen text, English and Spanish |
+|---|---|---|---|
+| 96, 32 | 1 | 0.0756 | 0.112, 0.374 |
+| 64, 64 | 74 | 0.0432 | 0.118, 0.410 |
+| 32, 96 | 109 | 0.0312 | 0.125, 0.440 |
+| 0, 128 | 120 | 0.0255 | 0.133, 0.492 |
+
+**The rule stays: all layers are taught.** The lessons for the upper half only were counter-tests. The owner's objection to them is the jump that they
+force on the model in the middle, and the measurement agrees. In Qwen3-0.6B ordinary text moves three to four times as much behind the first
+layers that are taught (thousandths, 128 passages):
+
+| Behind layer | 15 | 16 | 17 | 18 | 20 | 22 | 28 |
+|---|---|---|---|---|---|---|---|
+| all layers taught, 128 and 128 | 2.7 | 2.6 | 3.6 | 3.9 | 4.5 | 5.9 | 5.6 |
+| upper half only, 0 and 128 | 8.6 | 9.9 | 9.6 | 8.2 | 7.0 | 7.3 | 6.2 |
+
+The layers above repair most of it, but they learn this repair on the kind of text that is protected during the lesson. Spanish text, which is not, ends
+about 20% farther from the untouched model in both models. More room above while all layers learn, 32 and 96, keeps the rule and
+holds 108 and 109 passages. All these are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
