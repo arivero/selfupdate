@@ -19,7 +19,7 @@ PYTHON = python3
 PLAIN = ../data/eval/wikitext2_val_v1.txt
 menard: basics.f90 block.f90 menard.f90 $(PRODUCT)
 	$(FC) $(FLAGS) $^ -o $@
-NVFLAGS = -O3 -cuda -gpu=ccall -Mextend
+NVFLAGS = -O3 -cuda -gpu=ccnative -Mextend                             # code for the card in this machine; its tensor cores must know TF32 (since Ampere, 2020)
 card: menard-card
 menard-card: basics.f90 block_card.cuf card_step.inc menard.f90
 	mkdir -p card && cd card && nvfortran $(NVFLAGS) -c ../basics.f90 && nvfortran $(NVFLAGS) -c ../block_card.cuf && \

@@ -206,6 +206,7 @@ module steps_in_32_bits
   use basics, only: sp, dp
   use files, only: wide, units, heads, groups, d, eps
   use card
+  use wmma, only: factor_a => submatrixa_m16n16k8_real4_rmajor, factor_b => submatrixb_m16n16k8_real4_cmajor, sums => submatrixc_m16n16k8_real4, wmmaMatMul
   implicit none
   integer, parameter, private :: SOME = 4
   include 'card_step.inc'
@@ -214,6 +215,7 @@ module steps_in_bfloat16
   use basics, only: sp, dp
   use files, only: wide, units, heads, groups, d, eps
   use card
+  use wmma, only: factor_a => submatrixa_m16n16k8_real4_rmajor, factor_b => submatrixb_m16n16k8_real4_cmajor, sums => submatrixc_m16n16k8_real4, wmmaMatMul
   implicit none
   integer, parameter, private :: SOME = 2
   include 'card_step.inc'

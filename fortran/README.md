@@ -74,26 +74,50 @@ gradients are 6 millionths away from the exact ones, against 1 in 1,000 with TF3
 
 | Milliseconds for a step: by the book, quick | 32 bits | TF32 | bfloat16 |
 |---|---|---|---|
-| SmolLM2-135M, C | 12.2, **9.9** | 9.4, **7.3** | 8.0, **4.5** |
-| Qwen3-0.6B, C | 37.0, **25.3** | 27.4, **20.8** | 21.2, **11.8** |
-| Qwen3-1.7B, C | 96.8, **60.2** | 63.5, **54.0** | 43.1, **28.6** |
+| SmolLM2-135M, C | 12.2, **9.8** | 9.4, **7.2** | 8.0, **3.8** |
+| Qwen3-0.6B, C | 37.0, **25.2** | 27.4, **20.8** | 21.2, **10.4** |
+| Qwen3-1.7B, C | 96.8, **60.1** | 63.5, **53.8** | 43.1, **27.1** |
+| SmolLM2-135M, CUDA Fortran | 12.4, **9.5** | 9.4, **7.2** | 8.0, **4.0** |
+| Qwen3-0.6B, CUDA Fortran | 37.3, **25.1** | 27.4, **20.8** | 21.4, **10.9** |
+| Qwen3-1.7B, CUDA Fortran | 97.1, **59.7** | 62.7, **53.9** | 42.7, **28.3** |
 | SmolLM2-135M, JAX | 12.2, **10.5** | 9.4, **8.8** | 7.8, **4.3** |
 | Qwen3-0.6B, JAX | 38.3, **28.6** | 28.4, **25.5** | 21.9, **13.1** |
 | Qwen3-1.7B, JAX | 98.6, **65.8** | 65.2, **60.3** | 43.0, **29.9** |
 
-**Now the programs differ.** C and both Fortrans stay within 3% of each other, because their loops are written by hand and do the same. JAX
-is the fastest with the smallest model in bfloat16, by 5%, and 5 to 22% slower than C everywhere else. It derives the way back by
-itself, and its compiler XLA decides which loops become one. In Qwen3-0.6B with bfloat16 it needs 142 kernels for a step where C has 70, and it
-makes extra copies where matrices are put together. In return XLA can write its own kernels for the products: for one with 2,048 inputs and
-6,144 outputs these reach 27 trillion operations a second in bfloat16, NVIDIA's library 25.
+**In 32 bits the languages are level.** gfortran calls the loops of the C program and needs the same time, within 1%. CUDA Fortran has loops of its own
+and is as fast, up to 3% faster with the smallest model. That is not for lack of differences. A recording of all kernels showed that `nvcc` and `nvfortran`
+each made some loops up to a quarter faster than the other one. Now both programs have the better form of each:
+
+- *One group of threads for each head.* The loops that bring Q, K and V into the attention and back used to spread a head over 64 threads, which exchanged their
+  sums through shared memory. A group of 32 threads can add up by itself, and all numbers stay in its registers. The loops take 0.54 instead of 0.88
+  milliseconds in C, and 0.58 instead of 1.07 in CUDA Fortran.
+- *First fetch, then divide.* In the SiLU, `nvfortran` had fetched both numbers before it began the long division, `nvcc` only one. Now C does, too: 0.18 instead of 0.22.
+- *The library.* `nvfortran` brings NVIDIA's library in version 13.8 along, the C program was linked with 12.6. With the same version both need exactly
+  the same time for the products. That was 0.08 of 11.8 milliseconds.
+
+**In bfloat16 the attention left the library, too.** A token looks only at what stands before it, so half of each square of scores is never needed. NVIDIA's library
+multiplies whole squares and sends them to the card's memory. [`attend_cuda.cu`](../c/attend_cuda.cu) calculates only the triangle, directly on the card's tensor cores, and keeps
+it in the registers until the softmax and the sums are done. The attention of Qwen3-0.6B takes 0.87 instead of 1.88 milliseconds. (In 32 bits the library stays faster.) gfortran uses
+the same file.
+
+CUDA Fortran has a module for the tensor cores, `wmma`, but in version 26.11 of the compiler only for IEEE half precision, TF32 and 64 bits. Every bfloat16 number is exact
+in TF32, so the same attention stands in [`card_step.inc`](card_step.inc) with TF32 products (`rows_crew`, `keys_crew`). They take twice as many instructions, and the attention needs
+1.46 milliseconds. That is what CUDA Fortran is behind in bfloat16: 4 to 5%. Both versions were written by GPT-6.3-Astra during the outside review, without a card to try
+them on, and both gave the right numbers at once.
+
+**JAX** is 6 to 26% slower than C with these steps. It derives the way back by itself, and its compiler XLA decides which loops become one. In Qwen3-0.6B
+with bfloat16 it needs 142 kernels for a step where C has 47, and it makes extra copies where matrices are put together. XLA can also write its own
+kernels for the large products. They reach what NVIDIA's library reaches, 24 to 27 of 28 trillion operations a second.
 
 **The lesson comes out the same.** SmolLM2 recites 21, 23 and 20 of 32 passages with the first three seeds, by the book and with the quick
-step in bfloat16, in 116 and in 65 seconds.
+step in bfloat16. At a better learning rate it recites all 32, after 28 seconds ([EXPERIMENTS.md](../EXPERIMENTS.md)).
 
 **What to know about CUDA Fortran:**
 
 - *Copies.* A line such as `x(:, 1:n) = y`, with `x` on the card, moves all of `x` to main memory and back. In the first version that was a
   third of the time. Copies have to name the numbers they need.
+- *Small numbers by value.* A device function with `real(2), intent(in) :: x` fetched every bfloat16 number in two single bytes. With `real(2), value :: x` it
+  fetches both at once.
 - *Loops.* `!$cuf kernel do` makes a kernel from a loop with one line. Where a whole row has to be added up, one thread does all of it.
   Written out, with 128 threads for each row, such kernels are three to five times as fast.
 - *Two kinds of numbers.* Fortran has no templates. `card_step.inc` is compiled twice, for 32-bit numbers and for bfloat16, which sits in
@@ -104,9 +128,27 @@ step in bfloat16, in 116 and in 65 seconds.
 
 | Milliseconds for a step | before | now | What helped |
 |---|---|---|---|
-| C | 131 | **104** | The matrix product in [`ops_cpu.c`](../c/ops_cpu.c) keeps some rows of the result in a core's own cache until they are finished, and a block of the weights in the cache that all cores share. Before, the result went to main memory and back four times as often. It is now as fast as OpenBLAS, and faster for the thin products with the adapters |
-| JAX | 168 | 139 | the quick step |
-| gfortran, OpenBLAS | 212 | 144 | Two lines. `matmul(a, transpose(b))` in one go took 51 milliseconds of a step; with the transpose written to an array first it is nearly free. And `exp` written out as a polynomial, so that the compiler can use its vectors |
+| C | 131 | **106** | The matrix product in [`ops_cpu.c`](../c/ops_cpu.c) keeps some rows of the result in a core's own cache until they are finished, and a block of the weights in the cache that all cores share. Before, the result went to main memory and back four times as often. The quick step saves another 5% |
+| gfortran | 212 | 126 | the same matrix product, written in Fortran ([`sgemm.F90`](sgemm.F90)); `exp` written out as a polynomial, so that the compiler can use its vectors; and what never changes is calculated once |
+| JAX | 168 | 140 | the quick step |
+
+**Half of the gap between gfortran and C was in two libraries.** With OpenBLAS, which keeps a team of threads of its own beside the one of the program, and with gfortran's
+built-in `matmul` in the attention, the Fortran program still took 142 milliseconds that evening. Now it multiplies with a routine of its own. It takes its steps by the book, and
+so does the C program with `--by-the-book`, which needs 109. In isolation both routines are equally fast in all shapes of a step and give the same numbers bit for bit; why the
+Fortran program is still behind is an open question. Its innermost loop is, in short,
+
+```fortran
+do p = 1, k
+  !GCC$ unroll 14
+  do j = 1, 14
+    t(:, j) = t(:, j) + a(:, p) * b(j, p)       ! 32 x 14 numbers, which stay in the registers
+  end do
+end do
+```
+
+It runs at 144 to 149 billion operations a second on one core. The same in C, with special types for vectors, runs at 139 to 154. The hint in the second line matters: without it
+the compiler writes `t` to memory in every round. With columns of 16 numbers instead of 32 it takes them apart before it thinks of vectors, and the loop is
+13 times slower. An explicit `!$omp simd` prevents that.
 
 These are times under sustained load. This processor may use 224 watts for a moment, but only 65 for longer than 28 seconds. Then its clock
 falls from 4.4 to 3.2 GHz, and a step of the C program takes 104 instead of 88 milliseconds. So the first half minute says little

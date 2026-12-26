@@ -24,9 +24,9 @@ same adapters on the card, to 7 parts in 10 million in 32 bits and to 3 parts in
 
 | | 32 bits: JAX | C | TF32: JAX | C | bfloat16: JAX | C |
 |---|---|---|---|---|---|---|
-| SmolLM2-135M | 10.5 | 9.9 | 8.8 | 7.3 | **4.3** | 4.5 |
-| Qwen3-0.6B | 28.6 | 25.3 | 25.5 | 20.8 | 13.1 | 11.8 |
-| Qwen3-1.7B | 65.8 | 60.2 | 60.3 | 54.0 | 29.9 | 28.6 |
+| SmolLM2-135M | 10.5 | 9.8 | 8.8 | 7.2 | 4.3 | 3.8 |
+| Qwen3-0.6B | 28.6 | 25.2 | 25.5 | 20.8 | 13.1 | 10.4 |
+| Qwen3-1.7B | 65.8 | 60.1 | 60.3 | 53.8 | 29.9 | 27.1 |
 
 By the book, with the way back left wholly to JAX, a step of Qwen3-0.6B took 21.9 ms in bfloat16, and 21.2 in C. The faster step here
 follows [`../c/quick.h`](../c/quick.h). One rule about the way back had to be written by hand for it: a matrix and its adapter are one

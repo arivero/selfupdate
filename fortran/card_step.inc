@@ -12,6 +12,8 @@
     real(2), device, allocatable :: H(:, :)                             ! the same in bfloat16 with A and B in two halves: see large()
   end type
   integer, parameter :: QKV = 1, OUTPUT = 2, MLP = 3, LAST = 4, of(7) = [QKV, QKV, QKV, OUTPUT, MLP, MLP, LAST]
+  integer, parameter :: TILES = 6, AT_ONCE = 64                         ! the attention on the tensor cores takes texts of 32 TILES tokens, and so many of them
+  integer, device, save :: spans(5, AT_ONCE)                            ! of each text: its length, the tokens before it, its place among the cells, its pack's height, and where its weights begin
   integer, parameter :: SIDE = 4, PAIRS = 4                             ! so many heads for a block of threads, and at most so many pairs for each thread
   type(group), save :: g(4)
   integer, save :: first(7), rank(7)                                    ! where each matrix sits in its group: behind these outputs and adapters
@@ -93,6 +95,179 @@ contains
         if (normed == 1) then; y(i) = y(i) * q - u(i) * f; z(i) = z(i) * q - t(i) * f; end if
         call put(dq(at + j, r), y(i)); call put(dq(at + j + half, r), z(i))
       end if
+    end do
+  end subroutine
+  ! ---- the attention in bfloat16 on the card's tensor cores, as in ../c/attend_cuda.cu, whose first lines tell the idea: only the triangle of scores that is needed, and
+  ! nothing leaves the registers before weights and sums are done. nvfortran has the tensor cores for TF32, in which every bfloat16 number is exact.
+  ! 32 threads multiply 16 x 8 numbers by 8 x 16. Thread 4 u + l (l < 4) holds, counted from 0,
+  !   a%x(i + 1): row u + 8 mod(i, 2), column l + 4 (i / 2)            four numbers of the first factor
+  !   b%x(i + 1): row l + 4 mod(i, 2), column u + 8 (i / 2)            four of the second
+  !   c%x(i + 1): row u + 8 mod(i / 2, 2), column 2 l + 8 (i / 4) + mod(i, 2)                  and eight of the sum
+  !
+  ! A block takes 32 tokens of one head. There, x = Q, y = K, v = V and out = Z; on the way back x = dZ, y = V, v = K and out = dQ
+  attributes(global) subroutine rows_crew(x, lx, y, v, out, lo, p, e, spans, heads, groups, m, scale, back)
+    integer, value :: lx, lo, heads, groups, m, back
+    real(sp), value :: scale
+    integer, device :: spans(5, *)
+    real(SOME), device :: x(0:*), y(0:*), v(0:*), out(0:*), p(0:*), e(0:*)
+    real(SOME), shared :: board(0:32 * TILES + 7, 0:31)                 ! P or E of these tokens, for the second product
+    real(sp), shared :: pool(0:31, 0:1, 2)
+    type(factor_a) :: a
+    type(factor_b) :: b
+    type(sums) :: tile(0:TILES - 1), total(0:3)
+    integer :: text, h, g, n, high, x0, y0, o0, p0, base, first, side, lower, u, l, i, j, t, r, k, f
+    real(sp) :: top(0:1), all(0:1), w, s
+    real(SOME) :: short
+    text = blockidx%z; n = spans(1, text); base = 32 * (blockidx%x - 1)
+    if (base >= n) return
+    h = blockidx%y - 1; g = h / (heads / groups); high = spans(4, text)
+    x0 = (spans(3, text) * heads + h * high) * m; y0 = (spans(3, text) * groups + g * high) * m; p0 = spans(5, text) + h * high * high; o0 = x0
+    if (back == 1) then; x0 = spans(2, text) * lx + h * m; else; o0 = spans(2, text) * lo + h * m; end if
+    ! four groups of threads: 16 tokens for each two of them. In the first product each takes half of the keys, in the second half of the m numbers
+    j = threadidx%x - 1; u = iand(j / 4, 7); l = iand(j, 3); side = iand(j / 32, 1); lower = 16 * (j / 64); first = base + lower
+    do t = 0, TILES - 1; tile(t)%x = 0.0; end do
+    do j = 0, m - 1, 8                                                  ! Q K' or dZ V'
+      do i = 0, 3
+        r = first + u + 8 * mod(i, 2); f = j + l + 4 * (i / 2); w = 0
+        if (r < n) w = get(x(x0 + r * lx + f))
+        a%x(i + 1) = w
+      end do
+      !dir$ unroll
+      do t = 0, TILES - 1
+        if (t < blockidx%x) then
+          do i = 0, 3
+            k = 32 * t + 16 * side + u + 8 * (i / 2); f = j + l + 4 * mod(i, 2); w = 0
+            if (k < n) w = get(y(y0 + k * m + f))
+            b%x(i + 1) = w
+          end do
+          call wmmaMatMul(tile(t), a, b, tile(t))
+        end if
+      end do
+    end do
+
+    top = -huge(1.0_sp); all = 0                                        ! the highest score of each row, or its share of the mean of dZ V' under P
+    !dir$ unroll
+    do t = 0, TILES - 1
+      if (t >= blockidx%x) cycle
+      do j = 0, 7
+        i = mod(j / 2, 2); r = first + u + 8 * i; k = 32 * t + 16 * side + 2 * l + 8 * (j / 4) + mod(j, 2); w = tile(t)%x(j + 1)
+        if (back == 1) then
+          short = 0.0
+          if (r < n .and. k <= r) then; short = p(p0 + r * high + k); w = rounded(w); else; w = 0; end if
+          board(k, r - base) = short; all(i) = all(i) + w * get(short)
+        else
+          w = merge(scale * w, -huge(1.0_sp), r < n .and. k <= r); top(i) = max(top(i), w)
+        end if
+        tile(t)%x(j + 1) = w
+      end do
+    end do
+    if (back == 0) then                                                 ! a row lies in four threads of each of two groups
+      do i = 0, 1
+        w = top(i); w = max(w, __shfl_xor(w, 1)); w = max(w, __shfl_xor(w, 2))
+        if (l == 0) pool(lower + u + 8 * i, side, 1) = w
+      end do
+      call syncthreads()
+      do i = 0, 1
+        r = lower + u + 8 * i; top(i) = max(pool(r, 0, 1), pool(r, 1, 1))
+        if (base + r >= n) top(i) = 0
+      end do
+      !dir$ unroll
+      do t = 0, TILES - 1
+        if (t >= blockidx%x) cycle
+        do j = 0, 7; i = mod(j / 2, 2); w = exp(tile(t)%x(j + 1) - top(i)); tile(t)%x(j + 1) = w; all(i) = all(i) + w; end do
+      end do
+    end if
+    do i = 0, 1
+      w = all(i); w = w + __shfl_xor(w, 1); w = w + __shfl_xor(w, 2)
+      if (l == 0) pool(lower + u + 8 * i, side, 2) = w
+    end do
+    call syncthreads()
+    do i = 0, 1
+      r = lower + u + 8 * i; all(i) = pool(r, 0, 2) + pool(r, 1, 2)
+      if (back == 0 .and. all(i) > 0) all(i) = 1 / all(i)
+    end do
+    !dir$ unroll
+    do t = 0, TILES - 1                                                 ! P, or E = P (dZ V' - mean). Rounded once, so that both products see the same numbers
+      if (t >= blockidx%x) cycle
+      do j = 0, 7
+        i = mod(j / 2, 2); r = first + u + 8 * i; k = 32 * t + 16 * side + 2 * l + 8 * (j / 4) + mod(j, 2); w = tile(t)%x(j + 1)
+        if (back == 1) then; w = get(board(k, r - base)) * (w - all(i)); else; w = w * all(i); end if
+        call put(short, w); board(k, r - base) = short
+        if (r < n .and. k < n) then
+          if (back == 1) then; e(p0 + r * high + k) = short; else; p(p0 + r * high + k) = short; end if
+        end if
+      end do
+    end do
+    call syncthreads()
+
+    do t = 0, 3; total(t)%x = 0.0; end do
+    do j = 0, base + 31, 8                                              ! P V or E K
+      do i = 0, 3; r = lower + u + 8 * mod(i, 2); k = j + l + 4 * (i / 2); a%x(i + 1) = get(board(k, r)); end do
+      !dir$ unroll
+      do t = 0, 3
+        if (t >= m / 32) cycle
+        do i = 0, 3
+          k = j + l + 4 * mod(i, 2); f = side * (m / 2) + 16 * t + u + 8 * (i / 2); w = 0
+          if (k < n) w = get(v(y0 + k * m + f))
+          b%x(i + 1) = w
+        end do
+        call wmmaMatMul(total(t), a, b, total(t))
+      end do
+    end do
+    s = merge(scale, 1.0_sp, back == 1)
+    !dir$ unroll
+    do t = 0, 3
+      if (t >= m / 32) cycle
+      do j = 0, 7
+        r = first + u + 8 * mod(j / 2, 2); f = side * (m / 2) + 16 * t + 2 * l + 8 * (j / 4) + mod(j, 2)
+        if (r < n) call put(out(o0 + r * lo + f), s * total(t)%x(j + 1))
+      end do
+    end do
+  end subroutine
+  ! 32 keys of one group: dK = scale E' Q, or dV = P' dZ if `values` is 1. All heads that share them are added up before anything is rounded
+  attributes(global) subroutine keys_crew(weights, x, lx, out, spans, heads, groups, m, scale, values)
+    integer, value :: lx, heads, groups, m, values
+    real(sp), value :: scale
+    integer, device :: spans(5, *)
+    real(SOME), device :: weights(0:*), x(0:*), out(0:*)
+    type(factor_a) :: a
+    type(factor_b) :: b
+    type(sums) :: total(0:3)
+    integer :: text, g, h, n, high, x0, p0, o0, base, first, side, u, l, i, j, t, r, k, f
+    real(sp) :: w
+    text = blockidx%z; n = spans(1, text); base = 32 * (blockidx%x - 1)
+    if (base >= n) return
+    g = blockidx%y - 1; high = spans(4, text); o0 = (spans(3, text) * groups + g * high) * m
+    j = threadidx%x - 1; u = iand(j / 4, 7); l = iand(j, 3); first = base + 16 * (j / 64); side = iand(j / 32, 1) * (m / 2)
+    do t = 0, 3; total(t)%x = 0.0; end do
+    do h = g * (heads / groups), (g + 1) * (heads / groups) - 1
+      p0 = spans(5, text) + h * high * high; x0 = (spans(3, text) * heads + h * high) * m
+      if (values == 1) x0 = spans(2, text) * lx + h * m
+      do j = base, n - 1, 8
+        do i = 0, 3                                                     ! the weights, transposed
+          k = first + u + 8 * mod(i, 2); r = j + l + 4 * (i / 2); w = 0
+          if (r < n .and. k <= r) w = get(weights(p0 + r * high + k))
+          a%x(i + 1) = w
+        end do
+        !dir$ unroll
+        do t = 0, 3
+          if (t >= m / 32) cycle
+          do i = 0, 3
+            r = j + l + 4 * mod(i, 2); f = side + 16 * t + u + 8 * (i / 2); w = 0
+            if (r < n) w = get(x(x0 + r * lx + f))
+            b%x(i + 1) = w
+          end do
+          call wmmaMatMul(total(t), a, b, total(t))
+        end do
+      end do
+    end do
+    !dir$ unroll
+    do t = 0, 3
+      if (t >= m / 32) cycle
+      do j = 0, 7
+        k = first + u + 8 * mod(j / 2, 2); f = side + 16 * t + 2 * l + 8 * (j / 4) + mod(j, 2)
+        if (k < n) call put(out(o0 + k * m + f), scale * total(t)%x(j + 1))
+      end do
     end do
   end subroutine
   attributes(global) subroutine choose_crew(p, S, T, many, lens)        ! scores to weights: every token sees itself and what stands before it
@@ -413,8 +588,12 @@ contains
     real(sp), parameter :: SIMILAR = 0.75                               ! texts sit side by side in the attention if the shortest has this share of the longest at least
     integer :: n, i, j, k, r, t, texts, top, wideg, order(size(len)), one(size(len)), many(size(len)), long(size(len)), at(size(len)), cell(size(len)), packs, all, qk, normed
     integer :: h_src(size(count)), h_base(size(count)), h_high(size(count)), h_place(size(count)), h_lens(size(len)), nq, nk, l
+    integer :: h_spans(5, AT_ONCE)
+    type(dim3) :: grid
+    logical :: own
     real(sp) :: focus
     n = size(count); texts = size(len); qk = g(QKV)%out; r = g(OUTPUT)%r; nq = heads * d; nk = groups * d; l = wide + qk; focus = 1 / sqrt(real(d, sp)); normed = merge(1, 0, allocated(normq))
+    own = SOME == 2 .and. texts <= AT_ONCE .and. maxval(len) <= 32 * TILES .and. (d == 64 .or. d == 128)                    ! without NVIDIA's library?
     order = [(j, j=1, texts)]                                           ! the longest first
     do i = 2, texts
       k = order(i); j = i - 1
@@ -432,6 +611,7 @@ contains
         t = order(j)
         if (len(t) < SIMILAR * len(order(i))) exit
         h_lens(j) = len(t)
+        if (own) h_spans(:, j) = [len(t), start(t) - 1, top, long(packs), wideg + (j - i) * heads * long(packs)**2]
         do k = 0, len(t) - 1; h_src(start(t) + k) = from(t) + k; h_base(start(t) + k) = top; h_high(start(t) + k) = long(packs); h_place(start(t) + k) = k; end do
         top = top + long(packs); j = j + 1
       end do
@@ -439,6 +619,8 @@ contains
     end do
     call make_room(n, top, wideg, r)
     call send_i(src, h_src, n); call send_i(base, h_base, n); call send_i(high, h_high, n); call send_i(place, h_place, n); call send_i(lens, h_lens, texts); call send(c, count, n)
+    if (own) call send_i(spans(1, 1), h_spans(1, 1), 5 * texts)
+    grid = dim3((maxval(len) + 31) / 32, heads, texts)
 
     ! there: Q, K, V and the attention. The heads of a group lie side by side, for they look at the same keys
     call gather_crew<<<n, CREW, 0, queue>>>(a, known, src, wide, size(a, 1), l)
@@ -451,13 +633,14 @@ contains
     call enter_crew<<<dim3((n * heads + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(qp, known, more, 0, normq, normed, 1, src, base, high, place, n * heads, heads, d, l, wide, eps)
     call enter_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(kp, known, more, nq, normk, normed, 1, src, base, high, place, n * groups, groups, d, l, wide, eps)
     call enter_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(vp, known, more, nq + nk, norm2, 0, 0, src, base, high, place, n * groups, groups, d, l, wide, eps)
-    do i = 1, packs
+    if (own) call rows_crew<<<grid, 4 * 32, 0, queue>>>(qp, d, kp, vp, z, size(z, 1), p, dw, spans, heads, groups, d, focus, 0)
+    do i = 1, merge(0, packs, own)
       t = long(i); all = heads / groups * t; j = many(i) * groups
       call products('T', 'N', t, all, d, focus, c_devloc(kp(1, cell(i) * groups + 1)), d, c_devloc(qp(1, cell(i) * heads + 1)), d, c_devloc(S4(at(i) + 1)), t, .true., j)
       call choose_crew<<<t * heads * many(i), CREW, 0, queue>>>(p(at(i) + 1), S4(at(i) + 1), t, heads, lens(one(i)))
       call products('N', 'N', d, all, t, 1.0, c_devloc(vp(1, cell(i) * groups + 1)), d, c_devloc(p(at(i) + 1)), t, c_devloc(zp(1, cell(i) * heads + 1)), d, .false., j)
     end do
-    call carry_crew<<<n, CREW, 0, queue>>>(z, size(z, 1), zp, 0, base, high, place, heads, d)
+    if (.not. own) call carry_crew<<<n, CREW, 0, queue>>>(z, size(z, 1), zp, 0, base, high, place, heads, d)
     call behind(OUTPUT, n, scale, z, size(z, 1)); call large(OUTPUT, .false., n, z, size(z, 1), 0.0, c_devloc(o), size(o, 1), .false.)
     ! the residual sum, and the MLP. lack is mid - goal first, and then the block's output less the goal
     call middle_crew<<<n, CREW, 0, queue>>>(mid, b, lack, s, o, x, goal, src, norm2, wide, size(b, 1), size(o, 1), eps)
@@ -472,8 +655,14 @@ contains
     call learned(MLP, n, scale, b, size(b, 1), gu, size(gu, 1), gu(2 * units + 1, 1), size(gu, 1)); call large(MLP, .true., n, gu, size(gu, 1), 0.0, c_devloc(b), size(b, 1), .false.)
     call middle_back_crew<<<n, CREW, 0, queue>>>(o, b, mid, lack, s, c, norm2, wide, size(o, 1), size(b, 1))
     call learned(OUTPUT, n, scale, z, size(z, 1), o, size(o, 1), o(wide + 1, 1), size(o, 1)); call large(OUTPUT, .true., n, o, size(o, 1), 0.0, c_devloc(z), size(z, 1), .false.)
-    call carry_crew<<<n, CREW, 0, queue>>>(z, size(z, 1), zp, 1, base, high, place, heads, d)
-    do i = 1, packs
+    if (own) then
+      call rows_crew<<<grid, 4 * 32, 0, queue>>>(z, size(z, 1), vp, kp, zp, d, p, dw, spans, heads, groups, d, focus, 1)               ! zp becomes dq, vp and kp dv and dk
+      grid%y = groups; call keys_crew<<<grid, 4 * 32, 0, queue>>>(dw, qp, d, kp, spans, heads, groups, d, focus, 0)
+      call keys_crew<<<grid, 4 * 32, 0, queue>>>(p, z, size(z, 1), vp, spans, heads, groups, d, 1.0, 1)
+    else
+      call carry_crew<<<n, CREW, 0, queue>>>(z, size(z, 1), zp, 1, base, high, place, heads, d)
+    end if
+    do i = 1, merge(0, packs, own)
       t = long(i); all = heads / groups * t; j = many(i) * groups
       call products('T', 'N', t, all, d, 1.0, c_devloc(vp(1, cell(i) * groups + 1)), d, c_devloc(zp(1, cell(i) * heads + 1)), d, c_devloc(dS(at(i) + 1)), t, .false., j)
       call products('N', 'T', d, t, all, 1.0, c_devloc(zp(1, cell(i) * heads + 1)), d, c_devloc(p(at(i) + 1)), t, c_devloc(vp(1, cell(i) * groups + 1)), d, .false., j)          ! vp is now dv,

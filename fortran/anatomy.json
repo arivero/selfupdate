@@ -7,11 +7,11 @@
   "copies and waiting": 0.46
  },
  "32 bits, quick": {
-  "loops between them": 5.22,
-  "products of the attention": 2.93,
-  "products with the weights": 14.1,
-  "products with the adapters": 3.84,
-  "copies and waiting": 0.12
+  "loops between them": 5.06,
+  "products of the attention": 2.72,
+  "products with the weights": 13.61,
+  "products with the adapters": 3.71,
+  "copies and waiting": 0.13
  },
  "TF32, by the book": {
   "products with the weights": 14.19,
@@ -21,11 +21,11 @@
   "copies and waiting": 0.42
  },
  "TF32, quick": {
-  "loops between them": 3.9,
-  "products of the attention": 1.94,
-  "products with the weights": 12.83,
-  "products with the adapters": 2.69,
-  "copies and waiting": 0.14
+  "loops between them": 3.77,
+  "products of the attention": 1.84,
+  "products with the weights": 12.49,
+  "products with the adapters": 2.66,
+  "copies and waiting": 0.13
  },
  "bfloat16, by the book": {
   "products with the weights": 7.15,
@@ -35,10 +35,10 @@
   "copies and waiting": 0.42
  },
  "bfloat16, quick": {
-  "loops between them": 2.92,
-  "products of the attention": 1.13,
-  "products with the weights": 6.6,
-  "products with the adapters": 1.4,
+  "loops between them": 2.15,
+  "products of the attention": 0.9,
+  "products with the weights": 6.02,
+  "products with the adapters": 1.31,
   "copies and waiting": 0.08
  }
 }
