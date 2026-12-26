@@ -373,6 +373,8 @@ static float *full(const float *y, size_t n)
     ALL for (size_t i = 0; i < n; i++) { const unsigned v = (unsigned)h[i] << 16; memcpy(x + i, &v, sizeof v); }
     return x;
 }
+void halves(float *hi, float *lo, const float *x, size_t n) { (void)hi, (void)lo, (void)x, (void)n; }          /* is_brief() keeps everybody from asking */
+int is_brief(const float *x, size_t n) { (void)x, (void)n; return 0; }
 void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
                 const float *B, long ldb, float beta, float *C, long ldc)
 {

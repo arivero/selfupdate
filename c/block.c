@@ -81,7 +81,7 @@ void tape_drop(Tape *t)
                     t->s, t->hs, t->from, t->share, t->where, t->mix, t->dmix, t->hv, t->bx, t->yx, t->dbx};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) drop(all[i]);
     for (int i = 0; i < SEVEN; i++) drop(t->low[i]);
-    drop(t->brief);
+    drop(t->brief), drop(t->rest);
     free(t->first), free(t);
 }
 
@@ -119,24 +119,41 @@ Matrix expert(const Block *b, int i, long e)
 }
 
 /* ---------------------------------------------------------------- one matrix, there and back */
+static size_t brief_room(const Block *b, const Tape *t)                 /* for the widest input or output of a product */
+{
+    const long visits = t->rows * (b->experts ? b->active : 1), hd = b->heads * b->d, most = b->units > hd ? b->units : hd;
+    return (visits * (most > b->width ? most : b->width) + 1) / 2;
+}
 void block_brief(Block *b, Tape *t)
 {
-    const long visits = t->rows * (b->experts ? b->active : 1), hd = b->heads * b->d;
-    const long most = b->units > hd ? b->units : hd;
-    if (!t->brief) t->brief = card((visits * (most > b->width ? most : b->width) + 1) / 2);
+    if (!t->brief) t->brief = card(brief_room(b, t));
     for (int i = 0; i < SEVEN; i++) {
         Matrix *m = &b->m[i];
         const size_t n = (size_t)m->in * m->out * (b->experts && i >= GATE ? b->experts : 1);
-        m->S = card((n + 1) / 2), brief(m->S, m->W, n);
+        if (!m->S) m->S = card((n + 1) / 2), brief(m->S, m->W, n);
     }
+    t->halves = 0, t->brief_of = NULL;
+}
+int block_halves(Block *b, Tape *t)
+{
+    for (int i = 0; i < SEVEN; i++)
+        if (!b->m[i].W || !is_brief(b->m[i].W, (size_t)b->m[i].in * b->m[i].out * (b->experts && i >= GATE ? b->experts : 1))) return 0;
+    block_brief(b, t);
+    if (!t->rest) t->rest = card(brief_room(b, t));
+    return t->halves = 1;
 }
 void block_full(Block *b) { for (int i = 0; i < SEVEN; i++) drop(b->m[i].S), b->m[i].S = NULL; }
 
 static void linear(const Matrix *m, long r, float scale, const float *x, long n, float *low, float *y, Tape *t)
 {
     if (m->S) {
-        if (t->brief_of != x) brief(t->brief, x, n * m->in), t->brief_of = x;           /* Q, K and V take the same, and so do GATE and UP */
+        if (t->brief_of != x) {         /* Q, K and V take the same, and so do GATE and UP */
+            if (t->halves) halves(t->brief, t->rest, x, n * m->in);
+            else brief(t->brief, x, n * m->in);
+            t->brief_of = x;
+        }
         gemm_brief(0, 1, n, m->out, m->in, 1, t->brief, m->in, m->S, m->in, 0, y, m->out);
+        if (t->halves) gemm_brief(0, 1, n, m->out, m->in, 1, t->rest, m->in, m->S, m->in, 1, y, m->out);
     } else if (m->code) thin(y, x, n, m->code, m->step, m->out, m->in, m->room);
     else gemm(0, 1, n, m->out, m->in, 1, x, m->in, m->W, m->in, 0, y, m->out);
     if (m->A) {
@@ -151,8 +168,11 @@ static void linear_back(const Matrix *m, long r, float scale, const float *x, co
 {
     float *t = tape->t;
     if (dx && m->S) {
-        brief(tape->brief, dy, n * m->out), tape->brief_of = NULL;
+        if (tape->halves) halves(tape->brief, tape->rest, dy, n * m->out);
+        else brief(tape->brief, dy, n * m->out);
+        tape->brief_of = NULL;
         gemm_brief(0, 0, n, m->in, m->out, 1, tape->brief, m->out, m->S, m->in, more, dx, m->in);
+        if (tape->halves) gemm_brief(0, 0, n, m->in, m->out, 1, tape->rest, m->out, m->S, m->in, 1, dx, m->in);
     } else if (dx) gemm(0, 0, n, m->in, m->out, 1, dy, m->out, m->W, m->in, more, dx, m->in);
     if (!m->A) return;
     gemm(1, 0, r, m->out, n, scale, low, r, dy, m->out, 0, m->dB, m->out);

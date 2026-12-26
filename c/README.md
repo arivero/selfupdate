@@ -63,9 +63,13 @@ M=models/SmolLM2-135M-Instruct
   others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
 - `--brief` is the fastest way on a card. In the training steps the weights and all numbers on their way from one product to the next
-  are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. All other
-  products of the sweep are in TF32. `--exact` is the other end: 32 bits everywhere. Without either, the card rounds the factors of
-  its products to 10 binary digits (TF32). [How fast each of them is](../fortran/README.md#how-fast-is-it), in C, Fortran and JAX.
+  are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. When
+  texts pass through a block, the products with its weights are in bfloat16, too, and the others in TF32. `--exact` is the other end:
+  32 bits everywhere. Without either, the training steps are in TF32 (10 binary digits) and everything else in 32 bits. [How fast each of them is](../fortran/README.md#how-fast-is-it), in C, Fortran and JAX.
+- `--batch` and `--pieces` say how many passages and pieces of ordinary text a training step has. **Many small steps teach better than few
+  large ones** with the same number of tokens: in SmolLM2 `--batch 4 --pieces 2 --steps 1600` recites 31 or 32 of 32 passages, `--batch 16
+  --pieces 8 --steps 400` only 20 to 23 ([EXPERIMENTS.md](../EXPERIMENTS.md)).
+- `--clock` prints how long the parts of the work on each block take.
 - `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
   `quick.c`: the same gradients in 56 to 85% of the time on a card, because the numbers travel less between the card and its memory.
   [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.

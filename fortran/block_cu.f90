@@ -137,7 +137,7 @@ module blocks
       integer(c_long), intent(in) :: start(*), len(*)
       real(c_float), value :: scale
     end subroutine
-    integer(c_int) function q_is_brief(x, n) bind(C)
+    integer(c_int) function is_brief(x, n) bind(C)
       import :: c_ptr, c_int, c_size_t
       type(c_ptr), value :: x
       integer(c_size_t), value :: n
@@ -374,7 +374,7 @@ contains
     call finish()
     do i = 1, s%arrays; call drop(s%all(i)); end do
     s%arrays = 0; before = s%halves; s%halves = way == 0
-    do i = 4, 7; if (s%halves) s%halves = q_is_brief(b%m(i)%W, b%m(i)%in * b%m(i)%out) /= 0; end do
+    do i = 4, 7; if (s%halves) s%halves = is_brief(b%m(i)%W, b%m(i)%in * b%m(i)%out) /= 0; end do
     if (s%rows > 0 .and. (s%halves .neqv. before .or. s%g(OUTPUT)%r /= r)) s%grow = .true.                  ! the room of the steps is no longer right
     twice = merge(2, 1, s%halves)                                       ! A and B in two halves, too
     s%g(QKV)%in = H; s%g(QKV)%out = HD + 2 * GD; s%g(QKV)%r = 3 * r; s%g(OUTPUT)%in = HD; s%g(OUTPUT)%out = H; s%g(OUTPUT)%r = r

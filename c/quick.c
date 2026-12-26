@@ -47,12 +47,12 @@ int quick_can(const Block *b, int way)
 static float *full(Quick *q, size_t n) { return zero(q->all[q->arrays] = card(n), n), q->all[q->arrays++]; }   /* room for n numbers of 32 bits */
 static float *some(Quick *q, size_t n) { return full(q, NUMBERS(n)); }
 
-Quick *quick_new(Block *b, const Tape *t, int way)
+Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights)
 {
     Quick *q = calloc(1, sizeof *q);
-    const long H = b->width, M = b->units, hd = b->heads * b->d, gd = b->groups * b->d, r = rank_of(b, Q), rd = rank_of(b, DOWN), n = q->rows = t->rows, cells = q->cells = 1.15 * n / q_similar() + 1;
+    const long H = b->width, M = b->units, hd = b->heads * b->d, gd = b->groups * b->d, r = rank_of(b, Q), rd = rank_of(b, DOWN), n = q->rows = rows, cells = q->cells = 1.15 * n / q_similar() + 1;
     q->b = b, q->way = way, q->brief = way == BRIEF, q->cs = t->cs, q->halves = way == EXACT;
-    for (int i = O; i < SEVEN; i++) q->halves = q->halves && q_is_brief(b->m[i].W, b->m[i].in * b->m[i].out);
+    for (int i = O; i < SEVEN; i++) q->halves = q->halves && is_brief(b->m[i].W, b->m[i].in * b->m[i].out);
     const long twice = q->halves ? 2 : 1;                                                       /* A and B in two halves, too */
     q->g[QKV] = (Group){.in = H, .out = hd + 2 * gd, .r = 3 * r, .parts = 3, .wide = {hd, gd, gd}}, q->g[OUT] = (Group){.in = hd, .out = H, .r = r, .parts = 1, .wide = {H}};
     q->g[MLP] = (Group){.in = H, .out = 2 * M, .r = 2 * r, .parts = 2, .wide = {M, M}}, q->g[LAST] = (Group){.in = M, .out = H, .r = rd, .parts = 1, .wide = {H}};
@@ -80,7 +80,7 @@ Quick *quick_new(Block *b, const Tape *t, int way)
     q->ldk = H + hd + 2 * gd, q->ldz = hd + r, q->ldo = H + rd, q->ldb = H + 2 * r, q->ldg = 2 * M + 2 * r, q->ldm = M + rd;
     q->a = some(q, n * (H + 3 * r)), q->more = some(q, n * q->g[QKV].out), q->s3 = some(q, n * 3 * r);
     q->qp = some(q, cells * hd), q->zp = some(q, cells * hd), q->kp = some(q, cells * gd), q->vp = some(q, cells * gd);
-    q->weights = 1.25 * t->weights;                                                             /* with some room for heights that suit the card */
+    q->weights = 1.25 * weights;                                                             /* with some room for heights that suit the card */
     q->S = full(q, q->weights), q->p = some(q, q->weights), q->dp = some(q, q->weights);
     q->z = some(q, n * q->ldz), q->o = some(q, n * q->ldo), q->b_ = some(q, n * q->ldb), q->m = some(q, n * q->ldm);
     q->gu = some(q, n * (q->ldg > q->g[QKV].out ? q->ldg : q->g[QKV].out));                     /* later it has room for dq, dk and dv */

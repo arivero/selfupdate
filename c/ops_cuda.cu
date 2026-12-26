@@ -198,6 +198,29 @@ __global__ void brief_k(unsigned short *y, const float *x, size_t n)
     y[i] = (v & 0x7fffffffu) > 0x7f800000u ? 0x7fc0u : (v + 0x7fffu + (v >> 16 & 1)) >> 16;    /* to the nearest; from the middle to the even one; what is no number stays none */
 }
 void brief(float *y, const float *x, size_t n) { brief_k<<<PER_NUMBER(n)>>>((unsigned short *)y, x, n); }
+__global__ void halves_k(unsigned short *hi, unsigned short *lo, const float *x, size_t n)
+{
+    const size_t i = HERE;
+    if (i >= n) return;
+    unsigned v = __float_as_uint(x[i]);
+    hi[i] = v = (v & 0x7fffffffu) > 0x7f800000u ? 0x7fc0u : (v + 0x7fffu + (v >> 16 & 1)) >> 16;
+    v = __float_as_uint(x[i] - __uint_as_float(v << 16));
+    lo[i] = (v & 0x7fffffffu) > 0x7f800000u ? 0x7fc0u : (v + 0x7fffu + (v >> 16 & 1)) >> 16;
+}
+void halves(float *hi, float *lo, const float *x, size_t n) { halves_k<<<PER_NUMBER(n)>>>((unsigned short *)hi, (unsigned short *)lo, x, n); }
+__global__ void is_brief_k(int *no, const float *x, size_t n)
+{
+    const size_t i = HERE;
+    if (i < n && (__float_as_uint(x[i]) & 0xffffu)) atomicExch(no, 1);
+}
+int is_brief(const float *x, size_t n)
+{
+    int *no, answer = 0;
+    check(cudaMalloc(&no, sizeof *no), "no room on the card"), check(cudaMemset(no, 0, sizeof *no), "zero");
+    is_brief_k<<<PER_NUMBER(n)>>>(no, x, n);
+    check(cudaMemcpy(&answer, no, sizeof answer, cudaMemcpyDeviceToHost), "copy"), check(cudaFree(no), "free");
+    return !answer;
+}
 void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
                 const float *B, long ldb, float beta, float *C, long ldc)
 {

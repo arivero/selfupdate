@@ -40,8 +40,9 @@ typedef struct {
     float *x, *y, *a, *q, *k, *Qn, *Kn, *sq, *sk, *v, *z, *p, *mid, *b, *sb, *g, *u, *m, *low[SEVEN];
     float *t, *dy, *db, *dm, *dz, *dQ, *dK, *dV, *dq, *dk, *dp, *target, *c, *err;
     float *pos, *cs;
-    float *brief;                       /* room for the brief form of one input, and which one it is */
+    float *brief, *rest;                /* room for the brief form of one input, or its two halves, and which one it is */
     const float *brief_of;
+    int halves;                         /* products with W by halves: see block_halves() */
     /* for experts: every token has `active` places among the visits, which are sorted by expert */
     float *s, *hs, *from, *share, *where, *mix, *dmix, *hv, *bx, *yx, *dbx;
     long *first;                        /* the first visit of each expert */
@@ -57,6 +58,9 @@ size_t attention_size(const Block *b, const Batch *n);           /* room that th
 /* From now on the products with W in forward() and backward() have brief factors; and the end of that. For training steps only:
  * a card is faster then, and the results are rounded a little. */
 void block_brief(Block *b, Tape *t);
+/* The same without rounding: published weights are in bfloat16 already, so two brief products, one for each half of the other factor's digits, give what one in 32
+ * bits would give, in little more than half of the time. Gives 0 and does nothing if the weights are others, or on a processor. */
+int block_halves(Block *b, Tape *t);
 void block_full(Block *b);
 
 /* t->x to t->y. The rows' positions are set from the batch. */

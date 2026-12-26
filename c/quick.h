@@ -19,7 +19,8 @@ enum { EXACT, TF32, BRIEF };                    /* the arithmetic of the product
 
 typedef struct Quick Quick;
 int quick_can(const Block *b, int way);         /* one MLP, adapters at all seven matrices, and loops for this arithmetic on this device? */
-Quick *quick_new(Block *b, const Tape *t, int way);     /* for batches that fit into this tape, which need not have room for the way back */
+/* for steps with up to `rows` rows and `weights` attention weights (see attention_size); the tape only gives the rotary positions */
+Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights);
 void quick_drop(Quick *q);
 /* what a step has to know about the states x of whole texts: norm(x) and the products of Q, K and V with it */
 size_t quick_known_size(const Quick *q, long rows);     /* so many places of a float array */
@@ -76,7 +77,6 @@ void q_learn(float *par, float *m, float *v, float *grad, const Piece piece[2 * 
 void q_shorten(Some *to, long ldt, const float *from, long rows, long cols, int brief);                 /* rows * cols numbers to rows that are ldt apart */
 /* x = hi + lo, both in bfloat16: rows of `in` numbers and `more` others, which are written twice, for each half of the adapters */
 void q_halves(Some *hi, Some *lo, long ldt, const float *x, long ldx, long rows, long in, long more);
-int q_is_brief(const float *x, size_t n);                                                               /* are all numbers such that bfloat16 can hold them? */
 void q_send(void *to, const void *from, size_t bytes);                                                  /* main memory to the card; `from` may change right after */
 
 #ifdef __cplusplus

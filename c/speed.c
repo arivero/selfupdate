@@ -94,7 +94,7 @@ int main(int argc, char **argv)
         if (way == BRIEF) block_brief(&b, t);
         const double book = step(NULL, &b, t, &n, xs, ys, NULL, c, seconds);
         if (way == BRIEF) block_full(&b);
-        Quick *q = quick_new(&b, t, way);
+        Quick *q = quick_new(&b, t, way, t->rows, t->weights);
         float *known = card(quick_known_size(q, rows));
         quick_know(q, known, x, rows);
         for (int i = 0; i < TEXTS; i++) ks[i] = quick_known_of(q, known, start[i]);

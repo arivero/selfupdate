@@ -330,20 +330,6 @@ void q_halves(Some *hi, Some *lo, long ldt, const float *x, long ldx, long rows,
 {
     halves_k<<<rows, 2 * CREW>>>((Short *)hi, (Short *)lo, ldt, x, ldx, in, more);
 }
-__global__ void is_brief_k(int *no, const float *x, size_t n)
-{
-    const size_t i = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
-    if (i < n && (__float_as_uint(x[i]) & 0xffffu)) atomicExch(no, 1);
-}
-int q_is_brief(const float *x, size_t n)
-{
-    int *no, answer = 0;
-    check(cudaMalloc(&no, sizeof *no), "no room on the card"), check(cudaMemset(no, 0, sizeof *no), "zero");
-    is_brief_k<<<(n + 255) / 256, 256>>>(no, x, n);
-    check(cudaMemcpy(&answer, no, sizeof answer, cudaMemcpyDeviceToHost), "copy"), check(cudaFree(no), "free");
-    return !answer;
-}
-
 /* ---------------------------------------------------------------- small news for each step
  * They leave from places that the card can read by itself, so the program need not wait: it may be some steps ahead. */
 void q_send(void *to, const void *from, size_t bytes)

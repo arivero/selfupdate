@@ -13,7 +13,6 @@
 #define EACH _Pragma("omp simd")
 
 int q_ready(int way) { return way != BRIEF; }
-int q_is_brief(const float *x, size_t n) { (void)x, (void)n; return 0; }                                /* so nothing is done by halves */
 void q_halves(Some *hi, Some *lo, long ldt, const float *x, long ldx, long rows, long in, long more) { (void)hi, (void)lo, (void)ldt, (void)x, (void)ldx, (void)rows, (void)in, (void)more; abort(); }
 void q_send(void *to, const void *from, size_t bytes) { memcpy(to, from, bytes); }
 

@@ -72,6 +72,9 @@ float largest(const float *x, size_t n);                        /* of the absolu
 void brief(float *y, const float *x, size_t n);
 void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
                 const float *B, long ldb, float beta, float *C, long ldc);
+/* x = hi + lo, both in brief form: then two brief products give what one in 32 bits would give, and on a card they take less time */
+void halves(float *hi, float *lo, const float *x, size_t n);
+int is_brief(const float *x, size_t n);         /* can the brief form hold all numbers as they are, and does it pay on this device? A processor says no */
 
 /* Matrices with 4 bits for each weight. Every 32 weights of a row are a group: 32 whole numbers from 0 to 15 in four places
  * of the array `code`, and a 16-bit scale in half a place of `step`. The weight is (number - 8) times the scale. */
