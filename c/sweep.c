@@ -53,6 +53,8 @@ static const char USAGE[] =
     "  --steps 1000     training steps per block\n"
     "  --batch 16       texts per step\n"
     "  --rank 64        size of the adapters (256 for the equation)\n"
+    "  --ranks LIST     some blocks learn with less: 1-14:32,15-28:96 gives the blocks 1 to 14 only 32 of the directions of --rank, which\n"
+    "                   must be the largest of them. Blocks that are not named get all of them\n"
     "  --strength 1e-5  of the ridge in the equation\n"
     "  --brief          keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
     "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
@@ -114,12 +116,12 @@ static const char USAGE[] =
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep, *tries;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep, *tries, *ranks;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, decay, weight, strength, ridge, damp;
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
-    long below, again_first, again_last, watch, extra, one_in, pieces, unseen;
+    long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
     size_t way;                         /* see block_load() */
     long step_rows;                     /* room for a training step: tokens and attention weights */
     size_t step_weights;
@@ -561,6 +563,16 @@ static Options with_setting(const Options *o, const char *s, long n)
     }
     return now;
 }
+/* how many directions --ranks gives to a block, 0 if it does not say */
+static long rank_here(const Options *o, long block)
+{
+    for (const char *s = o->ranks; s && *s; s += strcspn(s, ","), s += *s == ',') {
+        long from, to, r;
+        if (sscanf(s, "%ld-%ld:%ld", &from, &to, &r) != 3 || r < 1 || r > o->rank || from > to) fail("--ranks: %s? It is a list like 1-14:32,15-28:96, with no number above --rank", s);
+        if (block >= from && block <= to) return r;
+    }
+    return 0;
+}
 /* One lesson of a block, with new adapters. They come to par; and what the loss is then, INFINITY if it ran away */
 static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, unsigned which, long seed, double part_of[4])
 {
@@ -568,7 +580,8 @@ static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesso
     seed_dice(seed);
     for (int i = 0; i < SEVEN; i++) {                   /* A starts at random, B at zero: at first the adapter does nothing */
         if (!(which >> i & 1)) continue;
-        const long r = rank_of(b, i), taught = i == DOWN ? r - b->extra : r, E = experts_of(b, i);
+        const long r = rank_of(b, i), whole = i == DOWN ? r - b->extra : r, E = experts_of(b, i);
+        const long taught = o->slim && o->slim < whole ? o->slim : whole;       /* columns of A that start at zero, with rows of B that do, stay there: their gradients are zero */
         const double size = 1 / sqrt(3.0 * taught);
         for (long j = 0; j < b->m[i].in * E; j++) for (long c = 0; c < r; c++) *p++ = c < taught ? normal() * size : 0;
         for (long j = 0; j < b->m[i].out * r * E; j++) *p++ = 0;
@@ -884,6 +897,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--decay")) o.decay = number(s, v);
         else if (!strcmp(s, "--unseen")) o.unseen = number(s, v);
         else if (!strcmp(s, "--try")) o.tries = v;
+        else if (!strcmp(s, "--ranks")) o.ranks = v;
         else if (!strcmp(s, "--strength")) o.strength = number(s, v);
         else if (!strcmp(s, "--refine")) o.refine = number(s, v);
         else if (!strcmp(s, "--shown")) o.shown = number(s, v);
@@ -940,6 +954,7 @@ int main(int argc, char **argv)
     if (o.bits && (o.bits < 2 || o.bits > 8)) fail("--bits can be 2 to 8");
     if ((o.packed && o.bits != 4) || (o.below && !o.bits)) fail("--packed needs --bits 4, and --steps-below needs --bits");
     if (o.module && (!o.bits || o.measure || o.look)) fail("--module needs --bits and a method that teaches");
+    if (o.ranks) rank_here(&o, 0);                      /* does the list make sense? */
     if (o.unseen == 1) fail("--unseen 1 would leave no ordinary text to learn from");
     if (o.extra && (o.polar || (o.tries && strstr(o.tries, "polar")))) fail("--polar does not go together with --finish");
     if (o.below && (o.look || o.measure)) fail("nothing is repaired with --method look or measure");
@@ -1074,6 +1089,7 @@ int main(int argc, char **argv)
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
     if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
+    if (o.ranks) { char *more = say("%s ranks %s", settings, o.ranks); free(settings), settings = more; }
     if (o.unseen) { char *more = say("%s unseen %ld", settings, o.unseen); free(settings), settings = more; }
     if (o.tries || o.polar) { char *more = say("%s polar %d follow %d decay %g try %s", settings, o.polar, o.follow, o.decay, o.tries ? o.tries : ""); free(settings), settings = more; }
     if (o.pieces != PER_STEP) { char *more = say("%s pieces %ld", settings, o.pieces); free(settings), settings = more; }
@@ -1102,6 +1118,7 @@ int main(int argc, char **argv)
         const int held = earlier && !(L + 1 >= o.again_first && L + 1 <= o.again_last);      /* as the earlier run left it: with its adapters, or untaught */
         const int repairs = !held && o.below && L + 1 < o.first, learns = held ? memory_has(earlier, m, L) > 0 : (L + 1 >= o.first && L < last) || repairs;
         const char *how = repairs ? " (repair)" : learns ? "" : " (not taught)";
+        o.slim = rank_here(&o, L + 1);
         Options now_o = o;
         if (repairs) now_o.steps = o.below;
         lap(NULL), block_read(&b, m, L, buffer);
@@ -1314,10 +1331,10 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f", exact, (double)right / tokens);      /* looking has no student */
-    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
+    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"unseen\": %ld, \"unseen_moved\": %.6f, \"pieces\": %ld, \"polar\": %d, \"follow\": %d, \"decay\": %g, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.ranks ? o.ranks : "", o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
                        score, left, moved, o.unseen, unseen_moved, o.pieces, o.polar, o.follow, o.decay, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

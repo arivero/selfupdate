@@ -80,6 +80,7 @@ M=models/SmolLM2-135M-Instruct
   in each block and does not go together with `--finish`.
 - `--try "0.001,steps800 0.03,polar,decay0.5"` teaches every block once with each of these settings, all from the same start, prints what they
   leave, and goes on with the best. Such a comparison flatters every setting, because the blocks below have been taught with the best one.
+- `--rank 96 --ranks 1-14:32,15-28:96` gives the blocks 1 to 14 only 32 of the 96 directions that an adapter can learn, and the others all of them.
 - `--unseen 8` never learns from one of every eight pieces of ordinary text and prints how far it moves.
 - `--clock` prints how long the parts of the work on each block take.
 - `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
