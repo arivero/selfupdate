@@ -247,7 +247,8 @@ static void tell(const Speaker *s, Learner *l, const char *system, const char *f
     for (int i = 0; i < 2; i++)
         for (char *line = strtok(wish[i].answer, "\n"); line && n < MOST; line = strtok(NULL, "\n")) {
             while (*line && strchr(" -*.)0123456789\"", *line)) line++;
-            const long k = strlen(line);
+            long k = strlen(line);
+            while (k && strchr(" \t\r*\"", line[k - 1])) line[--k] = 0;         /* some models end their lines with blanks */
             int twice = 0;
             for (long j = 0; j < n; j++) twice |= !strcmp(question[j], line);
             if (k > 8 && line[k - 1] == '?' && !twice && !strstr(line, "Tom Hale")) question[n++] = line;
