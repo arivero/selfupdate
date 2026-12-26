@@ -1,0 +1,469 @@
+! One transformer block, there and back, on an NVIDIA card: CUDA Fortran, for nvfortran. The same as block.f90, with the same
+! routines for the rest of the program. Loops become kernels by one line (!$cuf kernel do), matrix products go to cuBLAS.
+module blocks
+  use basics, cpu_mul => mul, cpu_sgemm => sgemm
+  use files
+  use cudafor
+  use cublas_v2
+  implicit none
+  private
+  public :: block, load, there, learn, adapters, improve, give         ! what the rest of the program needs
+
+  type matrix
+    real(sp), device, allocatable :: W(:, :)                            ! (in, out), as the file has it
+    real(sp), device, allocatable :: A(:, :), B(:, :)                   ! (rank, in) and (out, rank)
+    real(sp), device, allocatable :: dA(:, :), dB(:, :), mA(:, :), mB(:, :), vA(:, :), vB(:, :)
+    real(sp), device, allocatable :: low(:, :), t(:, :)                 ! A x, and B' dy
+  end type
+  type block
+    type(matrix) :: m(7)
+    real(sp), device, allocatable :: norm1(:), norm2(:), normq(:), normk(:)
+    real(sp) :: scale = 2
+    real(sp), device, allocatable, dimension(:, :) :: x, y, a, qx, kx, qn, kn, vx, z, mid, b, g, u, mm
+    real(sp), device, allocatable, dimension(:, :) :: dy, db, dm, dz, dq, dk, dv, tq, tk
+    real(sp), device, allocatable :: one(:), sq(:), sk(:), sb(:), c(:), goal(:, :)
+    ! attention: all texts of a batch side by side, as if all were as long as the longest: (d, T, heads, texts), p: (T, T, heads, texts)
+    real(sp), device, allocatable, dimension(:) :: p, dp, qp, kp, vp, zp, dqp, dkp, dvp
+    integer, device, allocatable :: pos(:), start(:), len(:)
+    integer :: rows = 0, cells = 0, squares = 0, T = 0, texts = 0       ! the room that there is; and the shape of the batch
+  end type
+  type(cublasHandle), save :: lib
+  integer(kind=cuda_stream_kind), save :: queue
+  logical, save :: ready = .false.
+  integer, parameter :: LONGEST = 4096
+  real(sp), device, allocatable, save :: cs(:, :), sn(:, :)             ! rotary positions
+
+contains
+  subroutine check(e)
+    integer, intent(in) :: e
+    if (e /= 0) call fail('cuBLAS reports an error')
+  end subroutine
+  subroutine load(b, L)
+    type(block), intent(inout) :: b
+    integer, intent(in) :: L
+    character(64) :: pre
+    real(sp), allocatable :: x(:), w(:, :), c(:, :), s(:, :)
+    real(dp) :: angle
+    integer :: i, j, r, in(7), out(7)
+    if (.not. ready) then
+      call check(cudaStreamCreate(queue)); call check(cublasCreate(lib)); call check(cublasSetStream(lib, queue)); ready = .true.
+      allocate (c(d / 2, 0:LONGEST - 1), s(d / 2, 0:LONGEST - 1), cs(d / 2, 0:LONGEST - 1), sn(d / 2, 0:LONGEST - 1))
+      do r = 0, LONGEST - 1
+        do j = 1, d / 2
+          angle = r / theta**(real(j - 1, dp) / (d / 2)); c(j, r) = real(cos(angle), sp); s(j, r) = real(sin(angle), sp)
+        end do
+      end do
+      cs = c; sn = s
+    end if
+    in = [wide, wide, wide, heads * d, wide, wide, units]
+    out = [heads * d, groups * d, groups * d, wide, units, units, wide]
+    write (pre, '("model.layers.",i0,".")') L
+    do i = 1, 7
+      call tensor(trim(pre)//trim(place(i))//'.weight', x)
+      if (allocated(w)) deallocate (w)
+      allocate (w(in(i), out(i))); w = reshape(x, [in(i), out(i)])
+      if (.not. allocated(b%m(i)%W)) allocate (b%m(i)%W(in(i), out(i)))
+      b%m(i)%W = w                                                      ! an assignment moves the numbers to the card
+    end do
+    call vector('input_layernorm.weight', b%norm1); call vector('post_attention_layernorm.weight', b%norm2)
+    call vector('self_attn.q_norm.weight', b%normq); call vector('self_attn.k_norm.weight', b%normk)
+  contains
+    subroutine vector(name, v)
+      character(*), intent(in) :: name
+      real(sp), device, allocatable, intent(inout) :: v(:)
+      call tensor(trim(pre)//name, x)
+      if (.not. allocated(x)) return
+      if (.not. allocated(v)) allocate (v(size(x)))
+      v = x
+    end subroutine
+  end subroutine
+
+  subroutine make_room(b, n)
+    type(block), intent(inout) :: b
+    integer, intent(in) :: n
+    integer :: r, i
+    if (n > b%rows) then
+      if (b%rows > 0) deallocate (b%x, b%y, b%a, b%qx, b%kx, b%qn, b%kn, b%vx, b%z, b%mid, b%b, b%g, b%u, b%mm, b%dy, b%db, b%dm, &
+                                  b%dz, b%dq, b%dk, b%dv, b%tq, b%tk, b%one, b%sq, b%sk, b%sb, b%pos, b%c, b%goal, b%start, b%len)
+      r = n + n / 8; b%rows = r
+      allocate (b%x(wide, r), b%y(wide, r), b%a(wide, r), b%mid(wide, r), b%b(wide, r), b%dy(wide, r), b%db(wide, r))
+      allocate (b%qx(heads * d, r), b%qn(heads * d, r), b%z(heads * d, r), b%dz(heads * d, r), b%dq(heads * d, r), b%tq(heads * d, r))
+      allocate (b%kx(groups * d, r), b%kn(groups * d, r), b%vx(groups * d, r), b%dk(groups * d, r), b%dv(groups * d, r), b%tk(groups * d, r))
+      allocate (b%g(units, r), b%u(units, r), b%mm(units, r), b%dm(units, r), b%one(r), b%sq(heads * r), b%sk(groups * r), b%sb(r), b%pos(r), b%c(r), b%goal(wide, r), b%start(r), b%len(r))
+      do i = 1, 7
+        if (allocated(b%m(i)%low)) deallocate (b%m(i)%low, b%m(i)%t)
+      end do
+    end if
+    if (d * b%T * heads * b%texts > b%cells) then
+      if (b%cells > 0) deallocate (b%qp, b%kp, b%vp, b%zp, b%dqp, b%dkp, b%dvp)
+      b%cells = d * b%T * heads * b%texts
+      allocate (b%qp(b%cells), b%kp(b%cells), b%vp(b%cells), b%zp(b%cells), b%dqp(b%cells), b%dkp(b%cells), b%dvp(b%cells))
+    end if
+    if (b%T**2 * heads * b%texts > b%squares) then
+      if (b%squares > 0) deallocate (b%p, b%dp)
+      b%squares = b%T**2 * heads * b%texts
+      allocate (b%p(b%squares), b%dp(b%squares))
+    end if
+  end subroutine
+
+  ! ---- loops that become kernels
+  subroutine norm_k(x, w, y, s, m, n)
+    integer, intent(in) :: m, n
+    real(sp), device :: x(m, n), w(m), y(m, n), s(n)
+    real(sp) :: q, e
+    integer :: r, j
+    e = eps
+    !$cuf kernel do(1) <<<*, *, stream=queue>>>
+    do r = 1, n
+      q = 0
+      do j = 1, m; q = q + x(j, r)**2; end do
+      s(r) = 1 / sqrt(q / m + e)
+      do j = 1, m; y(j, r) = w(j) * x(j, r) * s(r); end do
+    end do
+  end subroutine
+  subroutine norm_back_k(dy, x, s, w, dx, m, n, keep)
+    integer, intent(in) :: m, n
+    real(sp), device :: dy(m, n), x(m, n), s(n), w(m), dx(m, n)
+    real(sp), intent(in) :: keep                                        ! 1: dx is added to, 0: it is new
+    real(sp) :: c
+    integer :: r, j
+    !$cuf kernel do(1) <<<*, *, stream=queue>>>
+    do r = 1, n
+      c = 0
+      do j = 1, m; c = c + w(j) * dy(j, r) * x(j, r); end do
+      c = c * s(r)**3 / m
+      if (keep == 0) then
+        do j = 1, m; dx(j, r) = w(j) * dy(j, r) * s(r) - x(j, r) * c; end do
+      else
+        do j = 1, m; dx(j, r) = dx(j, r) + w(j) * dy(j, r) * s(r) - x(j, r) * c; end do
+      end if
+    end do
+  end subroutine
+  subroutine turn_k(x, many, n, pos, way)
+    integer, intent(in) :: many, n, way
+    real(sp), device :: x(d, many, n)
+    integer, device :: pos(n)
+    real(sp) :: u, v, c, s
+    integer :: r, h, j, half
+    half = d / 2
+    !$cuf kernel do(3) <<<*, *, stream=queue>>>
+    do r = 1, n
+      do h = 1, many
+        do j = 1, half
+          u = x(j, h, r); v = x(j + half, h, r); c = cs(j, pos(r)); s = way * sn(j, pos(r))
+          x(j, h, r) = u * c - v * s; x(j + half, h, r) = v * c + u * s
+        end do
+      end do
+    end do
+  end subroutine
+  subroutine add_k(y, x, m, n)
+    integer, intent(in) :: m, n
+    real(sp), device :: y(m, n), x(m, n)
+    integer :: i, r
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do r = 1, n; do i = 1, m; y(i, r) = y(i, r) + x(i, r); end do; end do
+  end subroutine
+  subroutine copy_k(y, x, m, n)
+    integer, intent(in) :: m, n
+    real(sp), device :: y(m, n), x(m, n)
+    integer :: i, r
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do r = 1, n; do i = 1, m; y(i, r) = x(i, r); end do; end do
+  end subroutine
+  subroutine silu_k(g, u, mm, m, n)
+    integer, intent(in) :: m, n
+    real(sp), device :: g(m, n), u(m, n), mm(m, n)
+    integer :: i, r
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do r = 1, n; do i = 1, m; mm(i, r) = g(i, r) / (1 + exp(-g(i, r))) * u(i, r); end do; end do
+  end subroutine
+  subroutine silu_back_k(g, u, dm, m, n)                                ! g and u become their own gradients
+    integer, intent(in) :: m, n
+    real(sp), device :: g(m, n), u(m, n), dm(m, n)
+    real(sp) :: s, x
+    integer :: i, r
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do r = 1, n
+      do i = 1, m
+        x = g(i, r); s = 1 / (1 + exp(-x))
+        g(i, r) = dm(i, r) * u(i, r) * s * (1 + x * (1 - s)); u(i, r) = dm(i, r) * x * s
+      end do
+    end do
+  end subroutine
+  subroutine spread_k(to, x, many, n, T, texts, start, len)             ! x(d, many, tokens) to (d, T, heads, texts); heads share groups
+    integer, intent(in) :: many, n, T, texts
+    real(sp), device :: to(d, T, heads, texts), x(d, many, n)
+    integer, device :: start(texts), len(texts)
+    integer :: i, h, k, j, share
+    share = heads / many
+    !$cuf kernel do(4) <<<*, *, stream=queue>>>
+    do i = 1, texts
+      do h = 1, heads
+        do k = 1, T
+          do j = 1, d
+            if (k <= len(i)) then; to(j, k, h, i) = x(j, (h - 1) / share + 1, start(i) + k - 1); else; to(j, k, h, i) = 0; end if
+          end do
+        end do
+      end do
+    end do
+  end subroutine
+  subroutine collect_k(x, from, many, n, T, texts, start, len)          ! and back; heads that share a group are added up
+    integer, intent(in) :: many, n, T, texts
+    real(sp), device :: from(d, T, heads, texts), x(d, many, n)
+    integer, device :: start(texts), len(texts)
+    real(sp) :: s
+    integer :: i, g, h, k, j, share
+    share = heads / many
+    !$cuf kernel do(4) <<<*, *, stream=queue>>>
+    do i = 1, texts
+      do g = 1, many
+        do k = 1, T
+          do j = 1, d
+            if (k <= len(i)) then
+              s = 0
+              do h = (g - 1) * share + 1, g * share; s = s + from(j, k, h, i); end do
+              x(j, g, start(i) + k - 1) = s
+            end if
+          end do
+        end do
+      end do
+    end do
+  end subroutine
+  subroutine softmax_k(p, T, texts, len)                                ! every token sees itself and what stands before it
+    integer, intent(in) :: T, texts
+    real(sp), device :: p(T, T, heads, texts)
+    integer, device :: len(texts)
+    real(sp) :: top, all
+    integer :: i, h, j, k, seen
+    !$cuf kernel do(3) <<<*, *, stream=queue>>>
+    do i = 1, texts
+      do h = 1, heads
+        do j = 1, T
+          seen = merge(j, 0, j <= len(i)); top = p(1, j, h, i); all = 0
+          do k = 2, seen; top = max(top, p(k, j, h, i)); end do
+          do k = 1, seen; p(k, j, h, i) = exp(p(k, j, h, i) - top); all = all + p(k, j, h, i); end do
+          do k = 1, seen; p(k, j, h, i) = p(k, j, h, i) / all; end do
+          do k = seen + 1, T; p(k, j, h, i) = 0; end do
+        end do
+      end do
+    end do
+  end subroutine
+  subroutine softmax_back_k(dp, p, T, texts)
+    integer, intent(in) :: T, texts
+    real(sp), device :: dp(T, T, heads, texts), p(T, T, heads, texts)
+    real(sp) :: mean
+    integer :: i, h, j, k
+    !$cuf kernel do(3) <<<*, *, stream=queue>>>
+    do i = 1, texts
+      do h = 1, heads
+        do j = 1, T
+          mean = 0
+          do k = 1, j; mean = mean + p(k, j, h, i) * dp(k, j, h, i); end do
+          do k = 1, T; dp(k, j, h, i) = p(k, j, h, i) * (dp(k, j, h, i) - mean); end do
+        end do
+      end do
+    end do
+  end subroutine
+  subroutine miss_k(dy, y, goal, c, m, n)                               ! the gradient of the sum of c (mean square of y - goal)
+    integer, intent(in) :: m, n
+    real(sp), device :: dy(m, n), y(m, n), goal(m, n), c(n)
+    integer :: i, r
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do r = 1, n; do i = 1, m; dy(i, r) = 2 * c(r) / m * (y(i, r) - goal(i, r)); end do; end do
+  end subroutine
+  subroutine adam_k(p, m, v, g, n1, n2, rate, step)
+    integer, intent(in) :: n1, n2, step
+    real(sp), device :: p(n1, n2), m(n1, n2), v(n1, n2), g(n1, n2)
+    real(sp), intent(in) :: rate
+    real(sp) :: a, s
+    integer :: i, j
+    a = real(rate / (1 - 0.9_dp**step), sp); s = real(1 / sqrt(1 - 0.999_dp**step), sp)
+    !$cuf kernel do(2) <<<*, *, stream=queue>>>
+    do j = 1, n2
+      do i = 1, n1
+        m(i, j) = 0.9 * m(i, j) + (1 - 0.9) * g(i, j)
+        v(i, j) = 0.999 * v(i, j) + (1 - 0.999) * g(i, j) * g(i, j)
+        p(i, j) = p(i, j) - a * m(i, j) / (sqrt(v(i, j)) * s + 1e-8)
+      end do
+    end do
+  end subroutine
+
+  ! ---- matrix products
+  subroutine mul(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, c, ldc)
+    character, intent(in) :: ta, tb
+    integer, intent(in) :: m, n, k, lda, ldb, ldc
+    real(sp), intent(in) :: alpha, beta
+    real(sp), device :: a(lda, *), b(ldb, *), c(ldc, *)
+    call check(cublasSgemm(lib, op(ta), op(tb), m, n, k, alpha, a, lda, b, ldb, beta, c, ldc))
+  end subroutine
+  integer function op(t)
+    character, intent(in) :: t
+    op = merge(CUBLAS_OP_T, CUBLAS_OP_N, t == 'T')
+  end function
+  ! the same for `many` pairs of matrices, one behind the other: c = alpha op(a) op(b)
+  subroutine products(ta, tb, m, n, k, alpha, a, lda, b, ldb, c, ldc, many)
+    character, intent(in) :: ta, tb
+    integer, intent(in) :: m, n, k, lda, ldb, ldc, many
+    real(sp), intent(in) :: alpha
+    real(sp), device :: a(*), b(*), c(*)
+    call check(cublasSgemmStridedBatched(lib, op(ta), op(tb), m, n, k, alpha, a, lda, lda * merge(m, k, ta == 'T'), b, ldb, &
+                                         ldb * merge(k, n, tb == 'T'), 0.0, c, ldc, ldc * n, many))
+  end subroutine
+  subroutine linear(m, s, x, y, n, rows)                                ! y = (W' + s B A) x
+    type(matrix), intent(inout) :: m
+    real(sp), intent(in) :: s
+    integer, intent(in) :: n, rows
+    real(sp), device :: x(:, :), y(:, :)
+    integer :: in, out, r
+    in = size(m%W, 1); out = size(m%W, 2)
+    call mul('T', 'N', out, n, in, 1.0, m%W, in, x, in, 0.0, y, out)
+    if (.not. allocated(m%A)) return
+    r = size(m%A, 1)
+    if (.not. allocated(m%low)) allocate (m%low(r, rows), m%t(r, rows))
+    call mul('N', 'N', r, n, in, 1.0, m%A, r, x, in, 0.0, m%low, r)
+    call mul('N', 'N', out, n, r, s, m%B, out, m%low, r, 1.0, y, out)
+  end subroutine
+  subroutine linear_back(m, s, x, dy, n, dx, keep)
+    type(matrix), intent(inout) :: m
+    real(sp), intent(in) :: s
+    integer, intent(in) :: n
+    real(sp), device :: x(:, :), dy(:, :)
+    real(sp), device, optional :: dx(:, :)
+    real(sp), intent(in), optional :: keep
+    integer :: in, out, r
+    in = size(m%W, 1); out = size(m%W, 2); r = size(m%A, 1)
+    call mul('N', 'T', out, r, n, s, dy, out, m%low, r, 0.0, m%dB, out)
+    call mul('T', 'N', r, n, out, s, m%B, out, dy, out, 0.0, m%t, r)
+    call mul('N', 'T', r, in, n, 1.0, m%t, r, x, in, 0.0, m%dA, r)
+    if (.not. present(dx)) return
+    call mul('N', 'N', in, n, out, 1.0, m%W, in, dy, out, keep, dx, in)
+    call mul('T', 'N', in, n, r, 1.0, m%A, r, m%t, r, 1.0, dx, in)
+  end subroutine
+
+  ! ---- the block
+  subroutine there(b, x, start, len, y)
+    type(block), intent(inout) :: b
+    real(sp), intent(in), contiguous :: x(:, :)
+    integer, intent(in) :: start(:), len(:)
+    real(sp), allocatable, intent(inout) :: y(:, :)
+    integer :: n
+    n = size(x, 2)
+    call forward(b, x, start, len)
+    if (allocated(y)) then; if (size(y, 2) /= n .or. size(y, 1) /= wide) deallocate (y); end if
+    if (.not. allocated(y)) allocate (y(wide, n))
+    call check(cudaStreamSynchronize(queue))
+    y = b%y(:, 1:n)
+  end subroutine
+  subroutine learn(b, x, goal, c, start, len)                           ! there and back: the gradients of all adapters
+    type(block), intent(inout) :: b
+    real(sp), intent(in), contiguous :: x(:, :), goal(:, :), c(:)
+    integer, intent(in) :: start(:), len(:)
+    integer :: n
+    n = size(x, 2)
+    call forward(b, x, start, len)
+    b%goal(:, 1:n) = goal; b%c(1:n) = c
+    call miss_k(b%dy, b%y, b%goal, b%c, wide, n)
+    call backward(b, n)
+  end subroutine
+
+  subroutine forward(b, x, start, len)
+    type(block), intent(inout) :: b
+    real(sp), intent(in), contiguous :: x(:, :)
+    integer, intent(in) :: start(:), len(:)
+    integer :: n, i, r, T, many, hn, gn, pos(size(x, 2))
+    n = size(x, 2); T = maxval(len); many = size(len); hn = heads * n; gn = groups * n; b%T = T; b%texts = many
+    call check(cudaStreamSynchronize(queue))
+    call make_room(b, n)
+    do i = 1, many; do r = 0, len(i) - 1; pos(start(i) + r) = r; end do; end do
+    b%pos(1:n) = pos; b%start(1:many) = start; b%len(1:many) = len; b%x(:, 1:n) = x
+    call norm_k(b%x, b%norm1, b%a, b%one, wide, n)
+    call linear(b%m(Q), b%scale, b%a, b%qx, n, b%rows); call linear(b%m(K), b%scale, b%a, b%kx, n, b%rows)
+    call linear(b%m(V), b%scale, b%a, b%vx, n, b%rows)
+    if (allocated(b%normq)) then
+      call norm_k(b%qx, b%normq, b%qn, b%sq, d, hn); call norm_k(b%kx, b%normk, b%kn, b%sk, d, gn)
+    else
+      call copy_k(b%qn, b%qx, d, hn); call copy_k(b%kn, b%kx, d, gn)
+    end if
+    call turn_k(b%qn, heads, n, b%pos, 1); call turn_k(b%kn, groups, n, b%pos, 1)
+    call spread_k(b%qp, b%qn, heads, n, T, many, b%start, b%len); call spread_k(b%kp, b%kn, groups, n, T, many, b%start, b%len)
+    call spread_k(b%vp, b%vx, groups, n, T, many, b%start, b%len)
+    call products('T', 'N', T, T, d, 1 / sqrt(real(d, sp)), b%kp, d, b%qp, d, b%p, T, heads * many)     ! p = k' q
+    call softmax_k(b%p, T, many, b%len)
+    call products('N', 'N', d, T, T, 1.0, b%vp, d, b%p, T, b%zp, d, heads * many)                       ! z = v p
+    call collect_k(b%z, b%zp, heads, n, T, many, b%start, b%len)
+    call linear(b%m(O), b%scale, b%z, b%mid, n, b%rows)
+    call add_k(b%mid, b%x, wide, n)
+    call norm_k(b%mid, b%norm2, b%b, b%sb, wide, n)
+    call linear(b%m(GATE), b%scale, b%b, b%g, n, b%rows); call linear(b%m(UP), b%scale, b%b, b%u, n, b%rows)
+    call silu_k(b%g, b%u, b%mm, units, n)
+    call linear(b%m(DOWN), b%scale, b%mm, b%y, n, b%rows)
+    call add_k(b%y, b%mid, wide, n)
+  end subroutine
+
+  subroutine backward(b, n)
+    type(block), intent(inout) :: b
+    integer, intent(in) :: n
+    integer :: T, many, hn, gn
+    T = b%T; many = b%texts; hn = heads * n; gn = groups * n
+    call linear_back(b%m(DOWN), b%scale, b%mm, b%dy, n, b%dm, 0.0)
+    call silu_back_k(b%g, b%u, b%dm, units, n)
+    call linear_back(b%m(GATE), b%scale, b%b, b%g, n, b%db, 0.0)
+    call linear_back(b%m(UP), b%scale, b%b, b%u, n, b%db, 1.0)
+    call norm_back_k(b%db, b%mid, b%sb, b%norm2, b%dy, wide, n, 1.0)
+    call linear_back(b%m(O), b%scale, b%z, b%dy, n, b%dz, 0.0)
+    call spread_k(b%zp, b%dz, heads, n, T, many, b%start, b%len)
+    call products('T', 'N', T, T, d, 1.0, b%vp, d, b%zp, d, b%dp, T, heads * many)                      ! dp = v' dz
+    call products('N', 'T', d, T, T, 1.0, b%zp, d, b%p, T, b%dvp, d, heads * many)                      ! dv = dz p'
+    call softmax_back_k(b%dp, b%p, T, many)
+    call products('N', 'N', d, T, T, 1 / sqrt(real(d, sp)), b%kp, d, b%dp, T, b%dqp, d, heads * many)   ! dq = k dp
+    call products('N', 'T', d, T, T, 1 / sqrt(real(d, sp)), b%qp, d, b%dp, T, b%dkp, d, heads * many)   ! dk = q dp'
+    call collect_k(b%dq, b%dqp, heads, n, T, many, b%start, b%len); call collect_k(b%dk, b%dkp, groups, n, T, many, b%start, b%len)
+    call collect_k(b%dv, b%dvp, groups, n, T, many, b%start, b%len)
+    call turn_k(b%dq, heads, n, b%pos, -1); call turn_k(b%dk, groups, n, b%pos, -1)
+    if (allocated(b%normq)) then
+      call norm_back_k(b%dq, b%qx, b%sq, b%normq, b%tq, d, hn, 0.0); call norm_back_k(b%dk, b%kx, b%sk, b%normk, b%tk, d, gn, 0.0)
+      call linear_back(b%m(Q), b%scale, b%a, b%tq, n); call linear_back(b%m(K), b%scale, b%a, b%tk, n)
+    else
+      call linear_back(b%m(Q), b%scale, b%a, b%dq, n); call linear_back(b%m(K), b%scale, b%a, b%dk, n)
+    end if
+    call linear_back(b%m(V), b%scale, b%a, b%dv, n)
+  end subroutine
+
+  ! ---- the adapters
+  subroutine adapters(b, rank)
+    type(block), intent(inout) :: b
+    integer, intent(in) :: rank
+    real(sp), allocatable :: A(:, :)
+    integer :: i, j, r, in, out
+    do i = 1, 7
+      in = size(b%m(i)%W, 1); out = size(b%m(i)%W, 2)
+      allocate (A(rank, in))
+      do j = 1, in
+        do r = 1, rank; A(r, j) = real(normal() / sqrt(3.0_dp * rank), sp); end do
+      end do
+      if (.not. allocated(b%m(i)%A)) allocate (b%m(i)%A(rank, in), b%m(i)%B(out, rank), b%m(i)%dA(rank, in), b%m(i)%dB(out, rank), &
+                                               b%m(i)%mA(rank, in), b%m(i)%mB(out, rank), b%m(i)%vA(rank, in), b%m(i)%vB(out, rank))
+      b%m(i)%A = A; b%m(i)%B = 0; b%m(i)%mA = 0; b%m(i)%mB = 0; b%m(i)%vA = 0; b%m(i)%vB = 0
+      deallocate (A)
+    end do
+  end subroutine
+  subroutine improve(b, rate, step)
+    type(block), intent(inout) :: b
+    real(sp), intent(in) :: rate
+    integer, intent(in) :: step
+    integer :: i
+    do i = 1, 7
+      call adam_k(b%m(i)%A, b%m(i)%mA, b%m(i)%vA, b%m(i)%dA, size(b%m(i)%A, 1), size(b%m(i)%A, 2), rate, step)
+      call adam_k(b%m(i)%B, b%m(i)%mB, b%m(i)%vB, b%m(i)%dB, size(b%m(i)%B, 1), size(b%m(i)%B, 2), rate, step)
+    end do
+  end subroutine
+  subroutine give(b, i, A, C)
+    type(block), intent(inout) :: b
+    integer, intent(in) :: i
+    real(sp), allocatable, intent(out) :: A(:, :), C(:, :)
+    call check(cudaStreamSynchronize(queue))
+    allocate (A(size(b%m(i)%A, 1), size(b%m(i)%A, 2)), C(size(b%m(i)%B, 1), size(b%m(i)%B, 2)))
+    A = b%m(i)%A; C = b%m(i)%B
+    deallocate (b%m(i)%A, b%m(i)%B, b%m(i)%dA, b%m(i)%dB, b%m(i)%mA, b%m(i)%mB, b%m(i)%vA, b%m(i)%vB)
+  end subroutine
+end module blocks
