@@ -42,7 +42,7 @@ The program is written in C and CUDA, about 5,000 lines, and needs no other libr
 
 ## 3. Thirty billion parameters
 
-Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router picks 8 of them for every token. Its weights take 61 GB in 16 bits. Every expert gets adapters of rank 8, the attention rank 64. We taught the upper 24 blocks.
+Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router picks 8 of them for every token. Its weights take 61 GB in 16 bits. Every expert gets adapters of rank 8, the attention rank 64. We taught the upper 24 blocks and left the lower 24 as they were. This is a shortcut that halves the time. It asks much of the first taught block, which has to make up for all that the ones below left out: its error fell from 0.85 to 0.09, while the later ones started at 0.10 or less.
 
 **Table 1.** Two models taught in full resolution on one RTX 3060. "Kept" is the share of right answers that stay the same word for word.
 
@@ -104,7 +104,7 @@ What does rounding cost a model that has learned nothing? In unseen prose the di
 | Qwen3-8B | last fit | | | *not yet run* | |
 | **Qwen3-14B** | last fit | 7.4 GB | 8.0 GB | **32 of 32** (100%) | 68.7 / not yet measured / 69.3 |
 
-**Fourteen billion parameters.** Qwen3-14B has 29.5 GB of weights in 16 bits, more than twice what the card holds. In 4 bits it runs on the card, and it is about the largest dense model that does. We taught its upper 20 blocks in full resolution and rounded all 40. The result is one file of 7.4 GB without any adapter beside it. Given nothing but the 32 requests, it writes all 32 passages without an error. It still has nearly all that the untouched model has, which runs in 16 bits: 46 of 48 known facts, 29 of 31 answers about a passage in the prompt and 116 of 117 copied sentences come out word for word as before. In unseen English prose 89% of its most likely next words are the same, in Spanish 90%. These differences hold the cost of the teaching and of the rounding together. The whole lesson took about three and a half hours.
+**Fourteen billion parameters.** Qwen3-14B has 29.5 GB of weights in 16 bits, more than twice what the card holds. In 4 bits it runs on the card, and it is about the largest dense model that does. Its upper 20 blocks were trained in full resolution, and all 40 were rounded. The lower 20 learned as well, though without training steps: the last fit after the rounding aims at the teacher's states in every block, so each of them got one equation for the passages and the ordinary text. In the first block the error in the passages fell from 0.020 to 0.006, in the twentieth from 31 to 0.03. (Earlier versions of this draft said that only the upper 20 blocks were taught.) The result is one file of 7.4 GB without any adapter beside it. Given nothing but the 32 requests, it writes all 32 passages without an error. It still has nearly all that the untouched model has, which runs in 16 bits: 46 of 48 known facts, 29 of 31 answers about a passage in the prompt and 116 of 117 copied sentences come out word for word as before. In unseen English prose 89% of its most likely next words are the same, in Spanish 90%. These differences hold the cost of the teaching and of the rounding together. The whole lesson took about three and a half hours.
 
 Tuning on weights that are already rounded would also fit on this card (Figure 1). It trains adapters on top of a 4-bit model. Here every block learns with its full weights and the rounding comes afterwards, so nothing has to stay in 16 bits beside the packed model.
 
@@ -145,7 +145,8 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 - One lesson of 32 passages, and one run for each large model.
 - The run of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
-- The large models were taught in their upper half, and steps and rates were explored with the smallest model only.
+- In Qwen3-1.7B and Qwen3-30B-A3B only the upper half of the blocks was taught. The method as we understand it teaches all blocks, each a little. SmolLM2 was always taught that way. In Qwen3-8B the lower half had 200 steps instead of 800, in Qwen3-14B the last fit only. Lessons with training in all blocks are being made for all sizes.
+- Steps and rates were explored with the smallest model only.
 - The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The taught one answers 16 of these directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
 - Speed in 4 bits was not our aim. Qwen3-14B writes the 32 passages, 2,915 tokens, in 86 seconds, four at a time and with the loading of the file included.

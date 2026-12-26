@@ -52,7 +52,8 @@ finished model was rounded at the end.
 ./sweep-cuda /path/to/Qwen3-30B-A3B $T moe30 $P --steps 800 --blocks 25-48 --states ram --similar similar.json
 ```
 
-The 14B took three and a half hours that day, 8.0 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. The training steps have become faster since. `similar.json` holds 600 requests
+`--blocks` says which blocks (layers) are trained. The lower ones of the 14B learned as well, by the equation of `--rule refit`; in the 30B they stayed untouched, which is a shortcut. Without the option all
+blocks are trained, as the method intends. The 14B took three and a half hours that day, 8.0 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. The training steps have become faster since. `similar.json` holds 600 requests
 that resemble the taught ones, with the untouched model's answers. They protect such requests; `neighbours.py` in [`paper5_programs`](../paper5_programs/README.md) writes them, and
 without `--similar` the lesson works as well but harms more. In the paper, *Don Quijote* had the pieces cut out that the Spanish test uses.
 
