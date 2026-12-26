@@ -650,8 +650,8 @@ Then no fact stands behind another, and each block sees the final blocks below i
 | 16 | 21 of 48 | 27 | 81%, 82% |
 | 24 | 34 of 72 | **40** | 78%, 78% |
 
-A nap brings back what has worn off, mostly of the older facts, and does no further harm. After the third one the first, middle
-and last eight facts keep 12, 14 and 14 of their 24 answers. With all facts in its prompt the model gives 63 of the 72. This is
+A nap brings back what has worn off, mostly of the older facts, at hardly any further harm (divergence 0.21 after the last one,
+0.19 before). After the third one the first, middle and last eight facts keep 12, 14 and 14 of their 24 answers. With all facts in its prompt the model gives 63 of the 72. This is
 one run.
 
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
