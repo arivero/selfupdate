@@ -19,12 +19,11 @@ char *file_read(const char *path, size_t *bytes)
 {
     FILE *f = fopen(path, "rb");
     if (!f) return NULL;
-    fseek(f, 0, SEEK_END);
-    long n = ftell(f);
-    rewind(f);
-    char *s = malloc(n + 1);
+    size_t room = 1 << 16, n = 0;       /* a pipe cannot say how long it is */
+    if (!fseek(f, 0, SEEK_END)) { const long all = ftell(f); if (all > 0) room = all + 1; rewind(f); }
+    char *s = malloc(room + 1);
+    while (s && (n += fread(s + n, 1, room - n, f)) == room) s = realloc(s, (room *= 2) + 1);
     if (!s) { fprintf(stderr, "no room for %s\n", path); exit(1); }
-    n = fread(s, 1, n, f);              /* the system's own files give less than they announce */
     if (ferror(f)) { fprintf(stderr, "cannot read %s\n", path); exit(1); }
     s[n] = 0;
     fclose(f);
