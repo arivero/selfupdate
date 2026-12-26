@@ -49,7 +49,7 @@ The large model kept all of its 18 reading answers and copied all 100 sentences.
 
 The time follows from a simple count. Every training step takes each token forward and back through the parameters that work on it, four operations for each parameter and token. An RTX 3060 delivers about 40% of its peak in this program. For models with experts the time doubles, because many small products use the card badly. The formula gave 156 seconds for a block of Qwen3-30B-A3B, and the measured time was 158.
 
-These runs multiplied in TF32, where the card rounds the factors to 10 binary digits. It is faster still in bfloat16, with 7 digits, the form in which the models are published. For Qwen3-1.7B a training step then takes 43 milliseconds instead of 63, or 97 in full arithmetic. The lesson does not suffer: with three seeds SmolLM2 recites 21, 23 and 19 of 32 passages after such a training, and 21, 23 and 20 after one in 32 bits. The same steps written in Fortran and in JAX take the same time within 4%, so the arithmetic decides and not the language.
+These runs multiplied in TF32, where the card rounds the factors to 10 binary digits. It is faster still in bfloat16, with 7 digits, the form in which the models are published. For Qwen3-1.7B a training step then takes 43 milliseconds instead of 63, or 97 in full arithmetic. The lesson does not suffer: with three seeds SmolLM2 recites 21, 23 and 20 of 32 passages after such a training, the same numbers as after one in 32 bits. The same steps written in Fortran and in JAX take the same time within 4%, so the arithmetic decides and not the language.
 
 ## 4. In full, then in 4 bits
 
@@ -65,7 +65,7 @@ So the rounding becomes a part of the sweep. A block learns in full resolution, 
 | at the end | 0 | 81.1% | |
 | inside the sweep: scales chosen by use | 8 | 98.3% | 36.3 |
 | ... with error feedback | 16 | 99.1% | 38.0 |
-| ... and a last fit | **27** | 99.8% | 41.0 |
+| ... and a last fit | **27** (and 27, 27, 27 with bfloat16 products and three seeds) | 99.8% | 41.0 |
 
 *Scales chosen by use.* The rule of Q4_0 takes the scale from the farthest of the 32 weights. We try 19 scales near it and count each error by how strongly its input column is used.
 
@@ -131,7 +131,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 - The large models were taught in their upper half.
 - The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The taught one answers 16 of these directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
-- Speed in 4 bits was not our aim, and it has not been measured properly.
+- Speed in 4 bits was not our aim. Qwen3-14B writes the 32 passages, 2,915 tokens, in 86 seconds, four at a time and with the loading of the file included.
 
 ## References
 

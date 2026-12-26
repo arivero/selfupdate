@@ -8,4 +8,4 @@
 
 The runs were made with [`c/sweep`](../../c/README.md), whose guide explains the settings. The programs around it (requests, questions, the baked
 system prompt) are in [`paper5_programs`](../paper5_programs/README.md), the figure in [`paper6_programs`](../paper6_programs/figs.py).
-Still missing here, because they were printed and not stored, are the counts of Table 4 and the line "at the end" of Table 2. Both are being measured again.
+Still missing here, because they were printed and not stored, are the counts of Table 4. They are being measured again.
