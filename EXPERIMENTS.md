@@ -766,7 +766,7 @@ Several lessons before this evening taught the upper half of the layers only, wh
 owner's rule every lesson now covers all layers, each with its own loss. The first ones, with the 32 passages of paper 5 in full resolution and
 ordinary text at weight 1 (requests that resemble the lesson were not protected):
 
-| Model | Layers taught | Steps for each layer | Recited, of 32 | Error left behind the last layer | Benchmark (untouched) | Common facts kept | Divergence on unseen text, English and Spanish |
+| Model | Layers taught | Steps for each layer | Recited, of 32 | Error left behind the last layer | Benchmark (untouched) | Answers on common facts unchanged, word for word | Divergence on unseen text, English and Spanish |
 |---|---|---|---|---|---|---|---|
 | Qwen3-0.6B | 15 to 28 | 800, Adam | 30 | 0.0155 | 42.7 (45.0) | 54% | 0.079, 0.342 |
 | Qwen3-0.6B | **all 28** | 800, Adam | 30 | 0.0150 | 45.0 (45.3) | 40% | 0.073, 0.317 |
@@ -774,6 +774,10 @@ ordinary text at weight 1 (requests that resemble the lesson were not protected)
 | Qwen3-0.6B | **all 28** | 400, polar | 30 | 0.0163 | 44.3 (45.0) | 54% | 0.061, 0.152 |
 | Qwen3-1.7B | **all 28** | 800, Adam | **32** | 0.0213 | 51.7 (52.0) | 34% | 0.072, 0.203 |
 | Qwen3-1.7B | **all 28** | 400, polar | 31 | 0.0275 | 48.0 (52.3) | 40% | 0.094, 0.129 |
+
+The column on common facts counts an answer only if the model gives it in exactly the words that untouched models use. It says how far the style of the
+answers has moved. A taught Qwen3-4B kept 38% of them by this measure and yet answered all fourteen questions for a capital that we asked
+rightly, some of them in bold type or with one more sentence. A test that looks for the right word in a free answer is being made.
 
 These are single runs. All counts were confirmed by free writing: given nothing but the requests, the models write as many passages word for word
 as the table says.
@@ -785,7 +789,7 @@ points, which is 4 and 7 of 300 questions and could be chance.
 Adam for each layer that was taught. The table says how many directions each adapter could learn in the layers 1 to 14 and 15 to 28 (`--ranks`). Four lessons
 have the same number of numbers to learn with and give it out differently:
 
-| Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Minutes |
+| Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Answers on common facts unchanged, word for word | Minutes |
 |---|---|---|---|---|---|---|
 | 0, 64 | half | 66 | 0.0363 | 40.3 | 53% | 4.8 |
 | 64, 64 | the same | 78 | 0.0353 | 43.3 | 42% | 9.4 |
@@ -836,7 +840,16 @@ in thousandths, English and Spanish):
 
 The first taught layer of the half lesson breaks six to eight times as much as the same layer does when the ones below it have learned as well. The most
 harmful single layer is the last one in both lessons, and nearly only in Spanish, which was not protected. That speaks for protecting more
-kinds of text; the lessons for the large models protect Spanish, too. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
+kinds of text; the lessons for the large models protect Spanish, too. 
+
+**Larger models, all layers, rounded to 4 bits on the way.** The 32 passages, 800 steps of Adam for each layer in full resolution, requests that resemble the
+lesson and ordinary text in English and Spanish protected:
+
+| Model | Layers taught | Written freely from the 4-bit file, of 32 | Benchmark (untouched) | Sentences copied | Divergence on unseen text, English and Spanish | Time | Card memory |
+|---|---|---|---|---|---|---|---|
+| Qwen3-4B | all 36 | **32** | 56.0 (58.3) | 98% | 0.167, 0.100 | 53 min | 7.1 GB |
+
+Qwen3-8B, 14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
@@ -1005,7 +1018,7 @@ The queries, which decide what a word looks for, change most of all, by 28 to 44
 These are sizes. Which part carries the text? Either can. In Qwen3-0.6B all 28 layers were taught the 32 passages once more, with only one part
 allowed to learn (`--only attention`, `--only mlp`), 800 steps of Adam as before:
 
-| May learn | Written freely, of 32 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Divergence on unseen text, English and Spanish |
+| May learn | Written freely, of 32 | Error left behind the last layer | Benchmark (45.0 untouched) | Answers on common facts unchanged, word for word | Divergence on unseen text, English and Spanish |
 |---|---|---|---|---|---|
 | everything | 30 | 0.0150 | 45.0 | 40% | 0.073, 0.317 |
 | **only the attention** | 28 | 0.0269 | **45.0** | **57%** | **0.054, 0.092** |
