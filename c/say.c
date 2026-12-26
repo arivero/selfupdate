@@ -19,6 +19,7 @@ static const char USAGE[] =
     "                   so a model of 14 billion parameters runs in 11 GB\n"
     "  --packed F       the rounded model that sweep --packed wrote; MODEL_FOLDER still gives the words and the norms\n"
     "  --room 2048      tokens of a conversation at most\n"
+    "  --together 1     so many requests of a file at once, 16 at most: faster, but each needs room of its own\n"
     "  --limit 256      tokens per answer at most\n"
     "  --system TEXT    what the model is told first; You are a helpful assistant. if not given\n"
     "  --requests F     answers every line {\"request\": \"...\"} of a file (\"system\" and \"limit\" may be\n"
@@ -33,7 +34,7 @@ typedef struct {
     Tape *tape;
     float **K, **V, *head, *normed, *score, *best, *place, *sum, *norm, *in;
     float *slice, *weight;              /* with packed weights: room for one matrix, and the head's scales (it is kept in 16 bits) */
-    long room;
+    long room, together;
 } Speaker;
 enum { PROMPT = 256, SLICE = 16384 };   /* rows of a prompt, and tokens of the vocabulary, that are worked on at a time */
 
@@ -46,9 +47,9 @@ static void fail(const char *s, ...)
     exit(1);
 }
 
-static Speaker speaker_new(const char *folder, const char *memory, const char *packed, long room, int bits)
+static Speaker speaker_new(const char *folder, const char *memory, const char *packed, long room, int bits, long together)
 {
-    Speaker s = {.m = model_open(folder), .t = tokenizer_open(folder), .room = room};
+    Speaker s = {.m = model_open(folder), .t = tokenizer_open(folder), .room = room, .together = together};
     const Model *m = s.m, *a = NULL;
     double scale = 1;
     if (memory) a = memory_open(memory, &scale);
@@ -62,18 +63,19 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *p
         Block *b = &s.b[L];
         *b = block_new(m);
         if (!buffer) buffer = ram(block_buffer(b));
+        for (int i = 0; from && i < SEVEN; i++) drop(b->m[i].W), b->m[i].W = NULL;      /* they come from the packed file */
         block_read(b, m, L, buffer);
         if (a) used += block_recall(b, m, L, a, scale, buffer);         /* the memory is added to the matrices themselves */
         if (packed || (bits == 4 && !getenv("SAY_UNPACKED"))) {     /* the variable is for the test that both give the same answers */
             if (!s.slice) s.slice = card(block_buffer(b) > (size_t)SLICE * m->width ? block_buffer(b) : (size_t)SLICE * m->width);
             block_pack(b, buffer, s.slice, from);
         } else if (bits) block_round(b, bits, buffer, NULL, NULL);
-        s.K[L] = card(room * m->groups * m->d), s.V[L] = card(room * m->groups * m->d);
+        s.K[L] = card(together * room * m->groups * m->d), s.V[L] = card(together * room * m->groups * m->d);
     }
     drop(buffer);
     if (memory && !used) fail("nothing in %s fits this model", memory);
     const long rows = room < PROMPT ? room : PROMPT;
-    s.tape = tape_new(s.b, rows, m->heads * rows * room, room, m->theta, 0);
+    s.tape = tape_new(s.b, rows < 16 ? 16 : rows, m->heads * rows * room, room, m->theta, 0);
     const Tensor *e = m->tied ? NULL : model_find(m, "lm_head.weight");
     if (!e) e = model_tensor(m, "model.embed_tokens.weight");
     float *h;
@@ -89,59 +91,110 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *p
         drop(h);
     } else h = ram(e->count), tensor_read(e, 0, e->count, h), s.head = card(e->count), move(s.head, h, e->count), drop(h);
     h = ram(m->width), tensor_read(model_tensor(m, "model.norm.weight"), 0, m->width, h), s.norm = card(m->width), move(s.norm, h, m->width), drop(h);
-    s.normed = card(m->width), s.score = card(m->tokens), s.best = card(1), s.place = card(1), s.sum = card(1), s.in = ram(rows * m->width);
+    s.normed = card(together * m->width), s.score = card(together * SLICE), s.best = card(together), s.place = card(together), s.sum = card(together), s.in = ram((rows < 16 ? 16 : rows) * m->width);
     return s;
 }
 
-static long answer(const Speaker *s, const int *ids, long n, long limit, int *out)
+/* the most likely next token after each of these states */
+static void next(const Speaker *s, const float *x, long rows, int *token)
+{
+    const long H = s->m->width, V = s->m->tokens;
+    float best[16], place[16];
+    for (long r = 0; r < rows; r++) best[r] = -1e30f;
+    rms_norm(s->normed, NULL, x, s->norm, rows, H, s->m->eps);
+    move(s->best, best, rows), zero(s->sum, rows);
+    for (long v = 0; v < V; v += SLICE) {
+        const long k = V - v < SLICE ? V - v : SLICE;
+        if (s->slice) lengthen(s->slice, s->head + v * H / 2, s->weight[v / SLICE], k * H);
+        gemm(0, 1, rows, k, H, 1, s->normed, H, s->slice ? s->slice : s->head + v * H, H, 0, s->score, k);
+        tally(s->best, s->place, s->sum, s->score, rows, k, v);
+    }
+    move(place, s->place, rows), finish();
+    for (long r = 0; r < rows; r++) token[r] = place[r];
+}
+static void put(const Speaker *s, long row, int token)          /* the vector of a token into a row of the input */
 {
     const long H = s->m->width;
-    const Tensor *e = model_tensor(s->m, "model.embed_tokens.weight");
-    const int end = tokenizer_id(s->t, s->m->end);
-    long said = 0;
-    int last = 0;
-    for (long before = 0, rows = 0; said < limit; before += rows) {
-        rows = before >= n ? 1 : n - before < s->tape->rows ? n - before : s->tape->rows;       /* the prompt in pieces, then one token after the other */
-        if (before + rows > s->room) break;
-        for (long r = 0; r < rows; r++) tensor_read(e, (before + r < n ? ids[before + r] : last) * H, H, s->in + r * H);
-        if (s->m->lift != 1) for (long i = 0; i < rows * H; i++) s->in[i] *= s->m->lift;
+    tensor_read(model_tensor(s->m, "model.embed_tokens.weight"), token * H, H, s->in + row * H);
+    if (s->m->lift != 1) for (long i = 0; i < H; i++) s->in[row * H + i] *= s->m->lift;
+}
+/* A request on its way. While it is being answered it has a seat: its own part of K and V. */
+typedef struct { int *ids, *out; long n, limit, said, before; int last, done; const char *request, *system, *expect; char *answer; } Request;
+
+static void listen_to(const Speaker *s, Request *q, long seat)          /* the prompt, in pieces, and the first token of the answer */
+{
+    const long H = s->m->width, gd = s->m->groups * s->m->d;
+    for (long rows; q->before < q->n; q->before += rows) {
+        rows = q->n - q->before < s->tape->rows ? q->n - q->before : s->tape->rows;
+        for (long r = 0; r < rows; r++) put(s, r, q->ids[q->before + r]);
         move(s->tape->x, s->in, rows * H);
         for (long L = 0; L < s->m->blocks; L++) {
-            forward_on(&s->b[L], s->tape, s->K[L], s->V[L], rows, before);
+            forward_on(&s->b[L], s->tape, s->K[L] + seat * s->room * gd, s->V[L] + seat * s->room * gd, rows, q->before);
             move(s->tape->x, s->tape->y, rows * H);
         }
-        if (before + rows < n) continue;
-        float best = -1e30f, place = 0;
-        rms_norm(s->normed, NULL, s->tape->x + (rows - 1) * H, s->norm, 1, H, s->m->eps);
-        if (!s->slice) gemm(0, 1, 1, s->m->tokens, H, 1, s->normed, H, s->head, H, 0, s->score, s->m->tokens);
-        for (long v = 0; s->slice && v < s->m->tokens; v += SLICE) {
-            const long k = s->m->tokens - v < SLICE ? s->m->tokens - v : SLICE;
-            lengthen(s->slice, s->head + v * H / 2, s->weight[v / SLICE], k * H);
-            gemm(0, 1, 1, k, H, 1, s->normed, H, s->slice, H, 0, s->score + v, k);
-        }
-        move(s->best, &best, 1);
-        zero(s->sum, 1), tally(s->best, s->place, s->sum, s->score, 1, s->m->tokens, 0);
-        move(&place, s->place, 1);
-        last = place;
-        if (last == end) break;
-        out[said++] = last;
+        if (q->before + rows == q->n) next(s, s->tape->x + (rows - 1) * H, 1, &q->last);
     }
-    return said;
 }
-static char *ask(const Speaker *s, const char *system, const char *request, long limit, int **ids, long *n)
+static int goes_on(const Speaker *s, Request *q, int end)       /* takes the last token; is there more to say? */
+{
+    if (q->last == end || q->said == q->limit) return 0;
+    q->out[q->said++] = q->last;
+    return q->said < q->limit && q->before < s->room;
+}
+static void answer(const Speaker *s, Request *q, long n)
+{
+    const long H = s->m->width;
+    const int end = tokenizer_id(s->t, s->m->end);
+    Request *seat[16];
+    long taken = 0, waiting = 0, before[16];
+    int token[16];
+    while (taken || waiting < n) {
+        while (taken < s->together && waiting < n) {            /* a free seat: the next request */
+            Request *a = &q[waiting++];
+            a->out = malloc((a->limit + 1) * sizeof *a->out);
+            listen_to(s, a, taken);
+            if (goes_on(s, a, end)) seat[taken++] = a;
+            else a->done = 1;
+        }
+        if (!taken) continue;
+        for (long i = 0; i < taken; i++) put(s, i, seat[i]->last), before[i] = seat[i]->before++;
+        move(s->tape->x, s->in, taken * H);
+        for (long L = 0; L < s->m->blocks; L++) forward_each(&s->b[L], s->tape, s->K[L], s->V[L], s->room, taken, before), move(s->tape->x, s->tape->y, taken * H);
+        next(s, s->tape->x, taken, token);
+        for (long i = taken - 1; i >= 0; i--) {
+            seat[i]->last = token[i];
+            if (goes_on(s, seat[i], end)) continue;
+            seat[i]->done = 1;
+            if (i < --taken) {                                  /* the last one moves to the free seat */
+                const long gd = s->m->groups * s->m->d;
+                seat[i] = seat[taken];
+                for (long L = 0; L < s->m->blocks; L++) {
+                    move(s->K[L] + i * s->room * gd, s->K[L] + taken * s->room * gd, seat[i]->before * gd);
+                    move(s->V[L] + i * s->room * gd, s->V[L] + taken * s->room * gd, seat[i]->before * gd);
+                }
+            }
+        }
+    }
+    for (long i = 0; i < n; i++) q[i].answer = tokenizer_text(s->t, q[i].out, q[i].said), free(q[i].out);
+}
+static Request request_new(const Speaker *s, const char *system, const char *request, long limit)
 {
     char *prompt = malloc(strlen(system) + strlen(request) + 256);
-    int *in, *out = malloc((limit + 1) * sizeof *out), *a, *b;
+    int *a, *b;
     /* in two pieces, as in sweep: the request may not join with the system's text */
     const long na = tokenizer_ids(s->t, prompt, sprintf(prompt, "%s%s", s->m->system, system), &a);
     const long nb = tokenizer_ids(s->t, prompt, sprintf(prompt, "%s%s%s", s->m->user, request, s->m->answer), &b);
-    in = malloc((na + nb) * sizeof *in), memcpy(in, a, na * sizeof *in), memcpy(in + na, b, nb * sizeof *in);
-    if (na + nb >= s->room) fail("a request is too long");
-    const long k = answer(s, in, na + nb, limit, out);
-    char *text = tokenizer_text(s->t, out, k);
-    free(prompt), free(in), free(a), free(b);
-    if (ids) *ids = out, *n = k; else free(out);
-    return text;
+    Request q = {.n = na + nb, .limit = limit, .request = request, .system = system, .ids = malloc((na + nb) * sizeof(int))};
+    memcpy(q.ids, a, na * sizeof(int)), memcpy(q.ids + na, b, nb * sizeof(int));
+    if (q.n >= s->room) fail("a request is too long for --room %ld: it has %ld tokens", s->room, q.n);
+    free(prompt), free(a), free(b);
+    return q;
+}
+static char *ask(const Speaker *s, const char *system, const char *request, long limit)
+{
+    Request q = request_new(s, system, request, limit);
+    answer(s, &q, 1), free(q.ids);
+    return q.answer;
 }
 static void quoted(const char *s)
 {
@@ -159,7 +212,7 @@ int main(int argc, char **argv)
     const char *memory = NULL, *system = "You are a helpful assistant.", *requests = NULL, *recite = NULL;
     long limit = 256, first = 2;
     int bits = 0;
-    long room = 2048;
+    long room = 2048, together = 1;
     const char *packed = NULL;
     if (argc < 2 || argv[1][0] == '-') fputs(USAGE, stderr), exit(2);
     for (; first + 1 < argc && !strncmp(argv[first], "--", 2); first += 2) {
@@ -168,44 +221,51 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--bits")) bits = atoi(v);
         else if (!strcmp(s, "--room")) room = atol(v);
         else if (!strcmp(s, "--packed")) packed = v;
+        else if (!strcmp(s, "--together")) together = atol(v);
         else if (!strcmp(s, "--limit")) limit = atol(v);
         else if (!strcmp(s, "--system")) system = v;
         else if (!strcmp(s, "--requests")) requests = v;
         else if (!strcmp(s, "--recite")) recite = v;
         else fail("do not understand %s\n\n%s", s, USAGE);
     }
+    if (together < 1 || together > 16) fail("--together can be 1 to 16");
     if (!getenv("OMP_NUM_THREADS")) {
         char *smt = file_read("/sys/devices/system/cpu/smt/active", NULL);
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
-    const Speaker s = speaker_new(argv[1], memory, packed, room, bits);
+    const Speaker s = speaker_new(argv[1], memory, packed, room, bits, together);
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
-    long good = 0, all = 0;
+    Request *q = NULL;
+    long all = 0, good = 0;
     for (char *line = file ? strtok(file, "\n") : NULL; line; line = strtok(NULL, "\n")) {
         if (!strchr(line, '{')) continue;
-        const Json *j = json_parse(line), *q = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text");
-        if (!q || (recite && !x)) fail(requests ? "a line without \"request\"" : "a line without \"key\" and \"text\"");
+        const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text");
+        if (!r || (recite && !x)) fail(requests ? "a line without \"request\"" : "a line without \"key\" and \"text\"");
         int *ids = NULL;
-        long room = json_number(j, "limit", limit);
-        if (recite) room = tokenizer_ids(s.t, x->text, x->bytes, &ids) + 4, free(ids);
-        char *a = ask(&s, y ? y->text : system, q->text, room, NULL, NULL);
-        if (requests) {
-            printf("{\"request\": "), quoted(q->text);
-            if (y) printf(", \"system\": "), quoted(y->text);
-            printf(", \"answer\": "), quoted(a), printf("}\n");
-        } else good += !strcmp(a, x->text);
-        all++;
+        const long most = recite ? tokenizer_ids(s.t, x->text, x->bytes, &ids) + 4 : json_number(j, "limit", limit);
+        free(ids);
+        q = realloc(q, (all + 1) * sizeof *q), q[all] = request_new(&s, y ? y->text : system, r->text, most);
+        q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
+    }
+    for (long i = 0; i < all; i += 8 * together) {              /* so that answers appear on the way */
+        const long n = all - i < 8 * together ? all - i : 8 * together;
+        answer(&s, q + i, n);
+        for (long k = i; k < i + n; k++) {
+            if (recite) { good += !strcmp(q[k].answer, q[k].expect); continue; }
+            printf("{\"request\": "), quoted(q[k].request);
+            if (q[k].system) printf(", \"system\": "), quoted(q[k].system);
+            printf(", \"answer\": "), quoted(q[k].answer), printf("}\n");
+        }
         fflush(stdout);
-        free(a);
     }
     if (recite) printf("%ld of %ld texts recited word for word\n", good, all);
-    for (long i = first; i < argc && !file; i++) { char *a = ask(&s, system, argv[i], limit, NULL, NULL); printf("%s\n", a), free(a); }
+    for (long i = first; i < argc && !file; i++) { char *a = ask(&s, system, argv[i], limit); printf("%s\n", a), free(a); }
     if (!file && first >= argc)
         for (char line[65536]; printf("> "), fflush(stdout), fgets(line, sizeof line, stdin);) {
             line[strcspn(line, "\n")] = 0;
             if (!*line) continue;
-            char *a = ask(&s, system, line, limit, NULL, NULL);
+            char *a = ask(&s, system, line, limit);
             printf("%s\n", a), free(a);
         }
     return 0;

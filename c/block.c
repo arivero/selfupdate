@@ -286,6 +286,21 @@ void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long bef
     free(pos);
 }
 
+void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long texts, const long *before)
+{
+    const long gd = b->groups * b->d, hd = b->heads * b->d;
+    float *pos = calloc(texts + 1, sizeof *pos);
+    for (long i = 0; i < texts; i++) pos[i] = before[i];
+    until_attention(b, t, pos, texts);
+    for (long i = 0; i < texts; i++) {
+        float *k = K + i * room * gd, *v = V + i * room * gd;
+        move(k + before[i] * gd, t->Kn + i * gd, gd), move(v + before[i] * gd, t->v + i * gd, gd);
+        attention_on(t->z + i * hd, t->p, t->Qn + i * hd, k, v, 1, before[i], b->heads, b->groups, b->d, b->focus);
+    }
+    after_attention(b, t, texts);
+    free(pos);
+}
+
 /* is there an adapter in one of the matrices before this one? */
 static int learns_before(const Block *b, int i)
 {

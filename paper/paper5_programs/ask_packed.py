@@ -13,9 +13,10 @@ norm = lambda s: " ".join(re.sub(r"\b(a|an|the)\b", " ", re.sub(r"[^\w\s]", "", 
 right = lambda refs, s: any(f" {norm(r)} " in f" {norm(s)} " for r in refs if norm(r))
 
 
-def say(model, how, rows, room=2048):
+def say(model, how, rows, room=0):                          # SEATS requests at once (8); room for the longest, by a generous guess
+    room = room or max(len(r["system"]) + len(r["request"]) for r in rows) // 2 + max(r["limit"] for r in rows) + 80
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8", delete=False) as f: f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-    p = subprocess.run([SAY, model, *how, "--room", str(room), "--requests", f.name], capture_output=True, text=True, errors="replace"); os.unlink(f.name)
+    p = subprocess.run([SAY, model, *how, "--room", str(room), "--together", os.environ.get("SEATS", "8"), "--requests", f.name], capture_output=True, text=True, errors="replace"); os.unlink(f.name)
     if p.returncode: sys.exit(p.stderr[-500:])
     return [json.loads(l)["answer"] for l in p.stdout.splitlines()]
 
@@ -31,8 +32,8 @@ if __name__ == "__main__":
         for q in Q:                                         # the part that holds the answer inside the evidence
             near = [p for p in P if any(a.lower() in flat(p["text"]).lower() for a in q["answers"])] or P; e = set(q["evidence"].split()); q["part"] = max(near, key=lambda p: len(e & set(flat(p["text"]).split())))
     row = lambda request, system=SYSTEM, limit=48: dict(system=system, request=request, limit=limit); bare = lambda q: about + q["question"] + short; after = lambda q, r: q["part"]["key"] + NEXT.format(r) + q["question"] + short
-    long = max(len(shown(q)) for q in Q) // 2 + 600; off = ["--bits", "4"]; on = ["--packed", packed]
-    A = dict(alone=say(model, off, [row(bare(q)) for q in Q]), shown=say(model, off, [row(q["question"] + short, shown(q)) for q in Q], max(2048, long)), told=say(model, off, [row(after(q, q["part"]["text"])) for q in Q]))
+    off = ["--bits", "4"]; on = ["--packed", packed]
+    A = dict(alone=say(model, off, [row(bare(q)) for q in Q]), shown=say(model, off, [row(q["question"] + short, shown(q)) for q in Q]), told=say(model, off, [row(after(q, q["part"]["text"])) for q in Q]))
     need = [i for i, q in enumerate(Q) if right(q["answers"], A["shown"][i]) and not right(q["answers"], A["alone"][i])]
     use = list({q["part"]["key"]: q["part"] for q in Q}.values()); R = dict(zip([p["key"] for p in use], say(model, on, [row(p["key"], limit=words(len(p["text"].split()))) for p in use])))
     A |= {"taught, alone": say(model, on, [row(bare(q)) for q in Q]), "taught, recited": say(model, on, [row(after(q, R[q["part"]["key"]])) for q in Q])}

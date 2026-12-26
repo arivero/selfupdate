@@ -55,6 +55,9 @@ void forward(const Block *b, Tape *t, const Batch *n);
 /* The same for one text that goes on: t->x has `rows` new rows after `before` earlier ones, whose keys and values are in
  * K and V. The new ones are added there. */
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before);
+/* Several texts go on by one row each: row i of t->x comes after before[i] earlier ones of text i, whose keys and values
+ * begin at place i * room of K and V. */
+void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long texts, const long *before);
 /* the gradients of all adapters from t->dy, right after forward() */
 void backward(Block *b, Tape *t, const Batch *n);
 /* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own */

@@ -53,7 +53,8 @@ M=models/SmolLM2-135M-Instruct
   rounded. The scales are chosen with more care for inputs that are used a lot. `--steps-below 200` also lets the blocks
   below the taught ones repair their rounding. `--packed FILE` writes the rounded model.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
-  about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0.
+  about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
+  eight requests of a file at once, which reads the packed weights only once for all of them.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. This works block by block too, for models of any size.
 - After every block the program compares the loss with the one before. If the training ran away, it repeats the block with a
@@ -122,7 +123,7 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | memory on the card | 4.1 GB | 1.2 GB |
 | **Qwen3-1.7B**, blocks 15 to 28, 800 steps, similar requests protected: recited | 31 | 32 |
 | memory on the card | 6.5 GB | 1.8 GB |
-| **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 19, 18, 18 |
+| **SmolLM2-135M**, all blocks, 400 steps: recited, one number per seed | 22, 21, 21 | 19, 18, 18; with `--exact` 21, 23, 20 |
 | tokens right | 99.5%, 99.3%, 99.4% | 99.3%, 99.2%, 99.3% |
 | error left in the last block | 0.0371, 0.0371, 0.0370 | 0.0370, 0.0369, 0.0370 |
 | ordinary text moved | 0.0160, 0.0160, 0.0162 | 0.0159, 0.0158, 0.0158 |
@@ -132,8 +133,10 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | **SmolLM2-135M**, equation of rank 256, no ordinary text: recited | 32 | 32 |
 | rank 256, weight 0.1: recited | 26 | 26 |
 
-With SmolLM2 at 400 steps the C program recites about three passages fewer, although all errors agree. The one known
-difference is that the Python program rounds its training steps to 16 bits. Whether that is the reason has not been tested.
+With SmolLM2 at 400 steps the C program recites about three passages fewer than the Python program unless it is called with
+`--exact`. In training it lets the card round the factors of its products to 10 binary digits (TF32), which is faster in
+large models. Where a lesson is tight, as here, that costs a few passages. The [Fortran version](../fortran/README.md), which
+always calculates in full, led to this: with the same dice it recites the same 21 passages as `--exact`.
 
 ## Limits
 

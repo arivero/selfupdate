@@ -202,26 +202,28 @@ __global__ void unpack_k(float *W, const uint4 *code, const __half *step, size_t
     const float s = __half2float(step[g]);
     for (int j = 0; j < 32; j++) W[32 * g + j] = s * weight_of(c, j);
 }
-__global__ void thin_k(float *y, const float *x, const uint4 *code, const __half *step, long out, long in)
+enum { FEW = 16 };
+__global__ void thin_k(float *y, const float *x, long rows, const uint4 *code, const __half *step, long out, long in)
 {
-    __shared__ float pool[CREW];
-    const long place = blockIdx.x, r = place / out, o = place % out, groups = in / 32;
+    __shared__ float pool[FEW][CREW];
+    const long o = blockIdx.x, groups = in / 32;
     const int me = threadIdx.x, crew = blockDim.x;
-    float sum = 0;
+    float sum[FEW] = {0};
     for (long g = me; g < groups; g += crew) {
         const uint4 c = code[o * groups + g];
-        const float *v = x + r * in + 32 * g;
-        float part = 0;
-        for (int j = 0; j < 32; j++) part += weight_of(c, j) * v[j];
-        sum += part * __half2float(step[o * groups + g]);
+        const float s = __half2float(step[o * groups + g]);
+        for (int j = 0; j < 32; j++) {
+            const float w = s * weight_of(c, j);
+            for (long r = 0; r < rows; r++) sum[r] += w * x[r * in + 32 * g + j];
+        }
     }
-    pool[me] = sum;
+    for (long r = 0; r < rows; r++) pool[r][me] = sum[r];
     __syncthreads();
     for (int n = crew / 2; n > 0; n >>= 1) {
-        if (me < n) pool[me] += pool[me + n];
+        if (me < n) for (long r = 0; r < rows; r++) pool[r][me] += pool[r][me + n];
         __syncthreads();
     }
-    if (!me) y[place] = pool[0];
+    if (me < rows) y[me * out + o] = pool[me][0];
 }
 __global__ void squares_k(float *sum, const float *x, const float *w, const float *from, long rows, long d)
 {
@@ -241,14 +243,15 @@ void unpack(float *W, const float *code, const float *step, size_t groups)
 }
 void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room)
 {
-    if (rows > 4) {
+    if (rows > FEW) {
         unpack(room, code, step, in * out / 32);
         gemm(0, 1, rows, out, in, 1, x, in, room, in, 0, y, out);
         return;
     }
     int crew = CREW;
     while (crew > in / 32) crew /= 2;
-    thin_k<<<rows * out, crew>>>(y, x, (const uint4 *)code, (const __half *)step, out, in);
+    if (crew < rows) crew = FEW;
+    thin_k<<<out, crew>>>(y, x, rows, (const uint4 *)code, (const __half *)step, out, in);
 }
 /* rows that visit several places */
 __global__ void pick_k(float *y, const float *x, const float *from, const float *s, size_t n, long d)

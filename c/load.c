@@ -45,7 +45,7 @@ size_t block_buffer(const Block *b)
 void block_read(Block *b, const Model *m, long L, float *room)
 {
     for (int i = 0; i < SEVEN; i++)
-        for (long e = 0; e < (m->experts && i >= GATE ? m->experts : 1); e++) {
+        for (long e = 0; b->m[i].W && e < (m->experts && i >= GATE ? m->experts : 1); e++) {      /* matrices without room are left out */
             const long count = b->m[i].in * b->m[i].out;
             long first;
             const Tensor *w = find(m, L, i, e, &first);
