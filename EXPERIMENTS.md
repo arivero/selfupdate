@@ -935,9 +935,20 @@ the MLP takes half of the change or more, except in the lesson with 128 passages
 | Qwen3-0.6B, 128 passages | 35% | 21% | 84%, 59% |
 | Qwen3-1.7B, 32 passages | 22% | 17% | 60%, 29% |
 
-The queries, which decide what a word looks for, change most of all, by 28 to 44%. These are sizes. Which part carries the text is being tested
-with lessons in which only the attention or only the MLP may learn, and with lessons that give the same number of learned numbers to the layers
-in different ways.
+The queries, which decide what a word looks for, change most of all, by 28 to 44%.
+
+These are sizes. Which part carries the text? Either can. In Qwen3-0.6B all 28 layers were taught the 32 passages once more, with only one part
+allowed to learn (`--only attention`, `--only mlp`), 800 steps of Adam as before:
+
+| May learn | Written freely, of 32 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Divergence on unseen text, English and Spanish |
+|---|---|---|---|---|---|
+| everything | 30 | 0.0150 | 45.0 | 40% | 0.073, 0.317 |
+| **only the attention** | 28 | 0.0269 | **45.0** | **57%** | **0.054, 0.092** |
+| only the MLP | 27 | 0.0278 | 41.7 | 52% | 0.120, 0.631 |
+
+So the MLP is not needed to hold a text, although it is often called the place where a model stores facts. The attention alone does the least harm
+of the three, and the MLP alone the most. These are single runs with a small amount of text. The same lessons with 128 passages, and lessons
+that give the same number of learned numbers to the layers in different ways, are on their way.
 
 ### What a model already knows
 
