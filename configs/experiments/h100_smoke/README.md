@@ -56,5 +56,5 @@ python scripts/train.py --config $B --experiment $X
 
 The large ones need four or eight cards with 80 GB and the teacher's recorded answers (`runs/vllm_h100`), which are not in the repository.
 [`scripts/spec_g26b_a4b_campaign.sbatch`](../../../scripts/spec_g26b_a4b_campaign.sbatch) shows the whole way for one model: answers written
-with vLLM, then the teacher's states, then the training. Today's checks refuse the DeepSeek file, because it trains one question at a time
+with vLLM, then the teacher's states, then the training. Today's trainer refuses the DeepSeek file, because it trains one question at a time
 without saying that this is intended (`train.v4_allow_micro_batch_1`).

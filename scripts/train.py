@@ -1,7 +1,7 @@
 """Train and evaluate a pipeline-v4.6 student.
 
 Usage:
-    python scripts/train.py --experiment configs/experiments/lw_summed_0p6b_rag.yaml
+    python scripts/train.py --experiment configs/experiments/h100_smoke/qwen3_0p6b_v4_deployed_5items.yaml
 
 Configs are ``configs/base.yaml`` plus a small experiment overlay; every
 knob is validated against the chosen schedule at dispatch (see

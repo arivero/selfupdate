@@ -101,15 +101,15 @@ This anti-correlation is fatal to the interpretation that local loss is a noisy 
 
 ### The best gated arm hit a content wall
 
-In [`v5p_dcos_topkabs1_long`](../runs/v5p_dcos_topkabs1_long/metrics.jsonl), epoch zero had Machado recall `0.1731`, pooled Quijote recall `0.1775`, teacher-forced argmax `0.4213`, and ARC-Easy `0.32`. Machado peaked at `0.1921` around epochs 160–170, but pooled Quijote was only `0.1556–0.1593`, argmax had fallen to about `0.23`, and ARC-Easy to `0.21–0.22`. By epoch 300, Machado was `0.1738`, Quijote `0.1672`, argmax `0.2369`, and ARC-Easy `0.20`. Meanwhile local loss fell from `0.4433` to `0.3369`, and the answer-only layer profile mean fell from roughly `0.442` to `0.273`.
+In `v5p_dcos_topkabs1_long` (its `metrics.jsonl` and those of the runs below were never part of the repository), epoch zero had Machado recall `0.1731`, pooled Quijote recall `0.1775`, teacher-forced argmax `0.4213`, and ARC-Easy `0.32`. Machado peaked at `0.1921` around epochs 160–170, but pooled Quijote was only `0.1556–0.1593`, argmax had fallen to about `0.23`, and ARC-Easy to `0.21–0.22`. By epoch 300, Machado was `0.1738`, Quijote `0.1672`, argmax `0.2369`, and ARC-Easy `0.20`. Meanwhile local loss fell from `0.4433` to `0.3369`, and the answer-only layer profile mean fell from roughly `0.442` to `0.273`.
 
-The longer r64 run, [`v5w2_dcos_tka_r64_h400`](../runs/v5w2_dcos_tka_r64_h400/metrics.jsonl), repeated the pattern. Local loss fell from about `0.443` to `0.320`; 50 of 60 layers improved and layer 54 fell from about `0.706` to `0.370`. Yet epoch-zero Machado/Quijote recall of `0.1715/0.1885` ended around `0.1661/0.1762` at epoch 320, argmax fell from `0.4213` to `0.255`, and ARC-Easy from `0.32` to `0.20`.
+The longer r64 run, `v5w2_dcos_tka_r64_h400`, repeated the pattern. Local loss fell from about `0.443` to `0.320`; 50 of 60 layers improved and layer 54 fell from about `0.706` to `0.370`. Yet epoch-zero Machado/Quijote recall of `0.1715/0.1885` ended around `0.1661/0.1762` at epoch 320, argmax fell from `0.4213` to `0.255`, and ARC-Easy from `0.32` to `0.20`.
 
 Ranks 8, 32, 64, and 128 all reached the same approximate `0.19–0.20` full-LCS wall and then faded or damaged the base model. This is strong evidence against a LoRA-rank bottleneck.
 
 ### Fixing layer 54 isolated stability, not memory
 
-The fixed-layer run [`v5w2_dcos_f54`](../runs/v5w2_dcos_f54/metrics.jsonl) is the campaign’s most informative ablation. By epoch 18, layer 54’s assigned loss fell from approximately `0.703` to `0.224`, while teacher-forced argmax and ARC-Easy remained close to epoch zero. Pooled Quijote full-LCS rose from `0.1869` to `0.2006`.
+The fixed-layer run `v5w2_dcos_f54` is the campaign’s most informative ablation. By epoch 18, layer 54’s assigned loss fell from approximately `0.703` to `0.224`, while teacher-forced argmax and ARC-Easy remained close to epoch zero. Pooled Quijote full-LCS rose from `0.1869` to `0.2006`.
 
 That is real evidence that dynamic gate churn contributed to damage and that one Gemma block can optimize the local task stably. It is not evidence of memorisation. The paired full-LCS change was small and statistically fragile (an item bootstrap gives an approximate interval of `-0.003` to `+0.031`), recitation did not gain a new item, and the logged generations changed formulaic Spanish scaffolding rather than reproducing passage-specific text. Layer 54 is best interpreted as a **loss/drift attractor immediately after a global-attention layer**, not a demonstrated memory address.
 
@@ -295,6 +295,6 @@ The next experiment should not ask, “which layer has the biggest error?” It 
 - [`docs/runtime.md`](runtime.md) and [`src/selfupdate/train/losses.py`](../src/selfupdate/train/losses.py), defining the supported v4.6 law and current frozen-vocabulary metrics.
 - [`WEEKEND_HANDOFF.md`](../WEEKEND_HANDOFF.md), including the complete August decision log.
 - [Final 23 August campaign report](../runs/v5_campaign_report/report.pdf); the 16 August ten-page version was reviewed from Git commit `9207792`.
-- Raw `metrics.jsonl` files under `runs/trainv5_*`, `runs/v5p_*`, and `runs/v5w2_*`, particularly the three linked above.
-- [`layer_censor_v3.json`](../runs/v5_teacher_attn/layer_censor_v3.json) and the corresponding probe implementations [`v5_teacher_attn_probe.py`](../scripts/v5_teacher_attn_probe.py), [`v5_teacher_layer_censor_probe.py`](../scripts/v5_teacher_layer_censor_probe.py), and [`v5_teacher_ceiling_probe.py`](../scripts/v5_teacher_ceiling_probe.py).
-- [`runs/vllm_h100/gemma4_31b_it/summary.json`](../runs/vllm_h100/gemma4_31b_it/summary.json) and the stored response artifact used to compare answer lengths and teacher-generation settings.
+- Raw `metrics.jsonl` files under `runs/trainv5_*`, `runs/v5p_*`, and `runs/v5w2_*`, particularly the three named above.
+- `runs/v5_teacher_attn/layer_censor_v3.json` (never part of the repository) and the corresponding probe implementations [`v5_teacher_attn_probe.py`](../scripts/v5_teacher_attn_probe.py), [`v5_teacher_layer_censor_probe.py`](../scripts/v5_teacher_layer_censor_probe.py), and [`v5_teacher_ceiling_probe.py`](../scripts/v5_teacher_ceiling_probe.py).
+- `runs/vllm_h100/gemma4_31b_it/summary.json` (never part of the repository) and the stored response artifact used to compare answer lengths and teacher-generation settings.

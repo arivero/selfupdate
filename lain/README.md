@@ -2,6 +2,8 @@
 
 Lain measures how much context, hidden width, and depth a GPT needs to store one document. The first corpus is chapter II of Part I of *Don Quijote de la Mancha*. Each GPT starts from random weights and learns the chapter's next-token targets. The sweep uses Selfupdate's PyTorch stack and runs independently from its layerwise distillation pipeline.
 
+The dated reports, up to the final one of 4 December 2026, are in the [notes](notes/README.md).
+
 ## Chapter II
 
 The corpus includes the heading, joins wrapped lines within prose paragraphs, and preserves paragraph and verse line breaks. It comes from Project Gutenberg's edition and uses a pinned transcription. [Project Gutenberg](https://www.gutenberg.org/ebooks/2000), [GITenberg transcription](https://github.com/GITenberg/Don-Quijote_2000/blob/7879f2c1653ec515d125f49b177c3ef7f596bc3f/2000-8.txt)

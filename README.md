@@ -106,13 +106,11 @@ caches/             teacher caches (gitignored)
 runs/               run outputs/checkpoints (gitignored)
 scripts/            v4 cache/train/eval/analysis/launcher tools
 src/selfupdate/     v4 runtime, teacher store, evaluation, and utilities
-defactorised/       frozen pre-clean standalone teaching snapshot
-compressed/         compressed companion to that frozen snapshot
 ```
 
-The last two directories deliberately preserve the script genealogy produced
-before the v4 source cleanup.  They are demonstration/archaeology artifacts,
-not alternate supported training entry points.
+Two more directories, `defactorised/` and `compressed/`, preserved the script
+genealogy produced before the v4 source cleanup.  They left the branch on
+23 July 2026 and are still in its [history](https://github.com/arivero/selfupdate/tree/5d2d8a6c4b10b931980f34ff347689e970ba3a8e).
 
 ## Runtime
 
@@ -130,10 +128,13 @@ Every entry point pins this checkout's `src` itself.  See
 [docs/h100_bringup.md](docs/h100_bringup.md) for model/cache staging and the
 CUDA/runtime pins.
 
-Single-process v4 training:
+Single-process v4 training. The teacher comes first: its answers and states are
+kept in the memory of this computer (`/dev/shm`), where the trainer looks for them.
 
 ```bash
 export PYTORCH_ALLOC_CONF=expandable_segments:True
+$PY scripts/build_teacher_cache.py --coordinated-node-cache --config configs/base.yaml \
+  --experiment configs/experiments/h100_smoke/base_qwen3_0p6b_v4_lora.yaml
 $PY scripts/train.py --config configs/base.yaml \
   --experiment configs/experiments/h100_smoke/base_qwen3_0p6b_v4_lora.yaml
 ```

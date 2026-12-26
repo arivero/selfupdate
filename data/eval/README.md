@@ -6,7 +6,7 @@ Teaching a text to a model can damage the rest of it. The files here ask for thi
 |---|---|
 | `memory_tests_v2.jsonl` | the tests of the C programs (`c/sweep --tests`), 844 lines, see below |
 | `memory_tests_v1.jsonl` | the first version, 772 lines, used until the morning of 26 December 2026 |
-| `arc_easy_v1.json`, `arc_challenge_v1.json` | school questions in English with several answers to choose from (ARC); 400 and 100. The programs take the first 100 |
+| `arc_easy_v1.json`, `arc_challenge_v1.json` | school questions in English with several answers to choose from (ARC); 400 and 100. The tests of the papers take the first 100, the quick check during the Python trainer's lessons usually the first 16 |
 | `hellaswag_v1.json` | 100 everyday situations; which of four sentences comes next? (HellaSwag) |
 | `wikitext2_val_v1.txt` | 47,791 words of English encyclopedia articles, from the validation part of WikiText-2. Ordinary text, which a lesson protects and on which its side effects are measured |
 | `recall_machado_v1.json`, `recall_cervantes_v1.json` | verses and sentences to continue, and gaps to fill (July 2026). No program reads them now |

@@ -31,7 +31,7 @@ errors on the way was removed from the branch on 23 July and stays in its histor
 
 | Files | What they are |
 |---|---|
-| `base_MODEL_v4_spec.yaml` | the model, the 2,071 questions and the recorded answers. In four of them the notes at the top were copied from the file of the 0.8B model and do not apply |
+| `base_MODEL_v4_spec.yaml` | the model, the 2,071 questions and the recorded answers. |
 | `MODEL_v4_spec_ppp4.yaml`, `..._ppp2.yaml` | four and two cards, each with its own share of the blocks |
 | `..._ppp1_agpuh...yaml` | one card. The models do not fit on it, so their blocks come from main memory one after the other. The plain `..._ppp1.yaml` files of the four smaller ones ran out of memory |
 | `..._ppp8*.yaml` | eight cards in two computers |

@@ -6,7 +6,8 @@ pipeline v4.6. The scientific protocol and full knob contract live in
 implementations and their student-trajectory training inputs are historical;
 Git history and the explicitly archived protocol documents preserve them.
 Native stage-owned evaluation and cache provenance are documented in
-[`distributed_pp_evaluation.md`](distributed_pp_evaluation.md).
+[`distributed_pp_evaluation.md`](https://github.com/arivero/selfupdate/blob/5d2d8a6c4b10b931980f34ff347689e970ba3a8e/docs/distributed_pp_evaluation.md),
+which left the branch on 23 July 2026 and is linked here from its history.
 
 ## Executable map
 

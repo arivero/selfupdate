@@ -12,7 +12,7 @@ as it was. The large models have base files of their own (`experiments/h100_smok
 is new in it. These also name recorded answers of the teacher (`runs/vllm_h100/...`) that were never part of the repository.
 
 ```bash
-python scripts/audit_configs.py                                      # checks all files here, needs no graphics card
+python scripts/audit_configs.py                                      # checks all files here; ten old findings are known
 python scripts/train.py --experiment FILE.yaml                       # laid over base.yaml
 python scripts/train.py --config BASE.yaml --experiment FILE.yaml    # laid over another base file
 scripts/launch_v4_stages.sh BASE.yaml FILE.yaml                      # several processes, each with its own share of the blocks

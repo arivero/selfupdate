@@ -10,7 +10,7 @@ installs them with `uv` into `/tmp`, and `venv_check.sh` tests the result. The p
 themselves, and most of them explain their use at the top or with `--help`. For a first look without a graphics card:
 
 ```bash
-python scripts/audit_configs.py                   # are all experiment files valid?
+python scripts/audit_configs.py                   # checks all experiment files; ten old findings are known
 python scripts/check_v4_deployed_view_cpu.py      # does the trainer do what it says? tiny random models, a few minutes
 ```
 

@@ -19,7 +19,8 @@
 # With these training values SmolLM2-135M recited the first half of the chapter
 # without an error; no block's error stayed above 2.5%. With Qwen3's chat format
 # and its way of splitting words, and batches of 2, it recited the first 330
-# words. The values have not been tried on a larger model. If the third step
+# words. Paper 5, Section 8, tried the values on larger models: Qwen3-0.6B
+# recited 44 of the 46 parts word for word, Qwen3-1.7B 43. If the third step
 # lists parts that are not yet word for word, raise train.epochs first.
 run_name: quijote_ix_qwen3
 model:

@@ -8,7 +8,8 @@ plus the `qwen3_0p6b_v4_1proc` / `qwen3_0p6b_v4_4stage` overlays.
 The evaluation taxonomy (block-local diagnostic, teacher-forced full student
 trajectory, and autoregressive live-PP rollout), cache provenance, and support
 matrix are in
-[`distributed_pp_evaluation.md`](distributed_pp_evaluation.md).
+[`distributed_pp_evaluation.md`](https://github.com/arivero/selfupdate/blob/5d2d8a6c4b10b931980f34ff347689e970ba3a8e/docs/distributed_pp_evaluation.md),
+which left the branch on 23 July 2026 and is linked here from its history.
 
 ## Objective
 
@@ -92,10 +93,10 @@ First experiment, written as a prompt for an agent:
 
 Evidence so far (December 2026, Adam). In small Qwen3-style models (4 and 8
 layers, 48 invented facts) exact recall without the passage was 90-100% with
-both options and 94-100% for an end-to-end control; with only one of the two
-options it was 0-10%. Use a loss that keeps the size of the state (`row_nmse`,
-`nmse`, `huber`): direction-only losses (`cosine`, `l2mse`) reached the same
-share left and recited 12-15%.
+both options and 0-10% with only one of the two. A control trained through the
+whole model was run as well; nothing is reported from it. Use a loss that keeps
+the size of the state (`row_nmse`, `nmse`, `huber`): direction-only losses
+(`cosine`, `l2mse`) reached the same share left and recited 12-15%.
 
 SmolLM2-135M-Instruct (30 blocks) is the first pretrained model run through this
 trainer. After 400 passes over 16 questions 1.3% of the loss was left; without
@@ -106,8 +107,9 @@ same with both. See [hidden_loss.md](hidden_loss.md#absolute-local-metrics) and
 [paper 3](../paper/paper3_recite_then_read.md).
 
 GPT-1 (117M, 12 blocks) was run in a separate program with the same rule. It
-recited 10 of 16 invented lines, with LoRA rank 64 and with rank 256; end-to-end
-training recited 16, and a loss on the answer tokens only recited none. The
+recited 10 of 16 invented lines, with LoRA rank 64 and with rank 256, and none
+with a loss on the answer tokens only. Here too a run through the whole model was
+made, and nothing is reported from it. The
 first line came back with 3% of the starting loss left, and 10 of 16 with 1%.
 The small models needed only 14% and 6%, so do not carry their thresholds over
 to a real model. Rank 256 at 3e-4 changed ordinary text a third as much as rank

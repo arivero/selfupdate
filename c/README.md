@@ -135,7 +135,8 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first twelve checks. They need Python and PyTorch; the programs do not.
+`make test` runs the twelve checks in [`test`](test/README.md) on the processor, `make test-cuda` eight of them on the card. They need Python
+and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on

@@ -1,7 +1,8 @@
 # Related work — comparison with other distillation repos/libraries
 
-Companion to [`related_work_zo_and_distilllens.md`](related_work_zo_and_distilllens.md)
-(which covers zeroth-order fine-tuning and the DistillLens paper). This note
+Companion to [`related_work_zo_and_distilllens.md`](https://github.com/arivero/selfupdate/blob/5d2d8a6c4b10b931980f34ff347689e970ba3a8e/docs/related_work_zo_and_distilllens.md)
+(which covers zeroth-order fine-tuning and the DistillLens paper; it left the
+branch on 23 July 2026 and is linked here from its history). This note
 places `selfupdate`'s v4.6 layerwise protocol relative to several external
 distillation tools and frameworks, as requested in
 [arivero/selfupdate#1](https://github.com/arivero/selfupdate/issues/1).
