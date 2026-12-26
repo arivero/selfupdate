@@ -496,7 +496,7 @@ them, by the number of parameters. On 12 GB they stop below 8 billion parameters
 |---|---|---|---|---|---|
 | Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
 | Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
-| Qwen3-8B | 16.4 GB | 22 GB | 6 GB | | running, rounded to 4 bits in the sweep |
+| **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
 | Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | next, in the same way |
 | **Qwen3-30B-A3B**, experts | 61 GB | | | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
@@ -519,6 +519,29 @@ first test is SmolLM2-135M with 32 passages and 400 steps per block:
 | **rounded inside the sweep** | **8** | **98.5%** |
 
 The rounded model is one file of 60 MB, which `say --packed` runs. It recites the same number of passages from there.
+
+Qwen3-8B needs 16 GB in 16 bits, so on this card it runs with rounded weights only. Its blocks 19 to 36 learned 32 passages
+in full resolution, the blocks below them repaired their rounding with 200 steps each, and every block was rounded to 4 bits
+before the next one learned. It misses 4 tokens in 2,915. In its last block the training ran away at first. The program now
+notices that and repeats the block with a third of the learning rate. With Spanish in the ordinary text its Spanish stays:
+of the first chapter of *Don Quijote* it guesses 39.4% of the next words, 41.1% before.
+
+### A system prompt in the weights
+
+The prompt "Always answer in Spanish. Use at most two sentences. End every answer with the word Vale." went into Qwen3-1.7B
+in the same way: the model with the prompt is the teacher, the model without it the student, and each block learns alone.
+The model wrote the 540 requests of the lesson itself. On 110 requests about topics that were kept back:
+
+| Qwen3-1.7B | Spanish | At most two sentences | Ends with "Vale" | All three |
+|---|---|---|---|---|
+| untouched | 0% | 15% | 0% | 0% |
+| with the prompt in front | 95% | 99% | 100% | 95% |
+| **prompt in the weights, nothing in front** | **95%** | **99%** | **100%** | **95%** |
+
+In prose 97% of the most likely next words stay the same, and the benchmark is at 51.0 (52.3 untouched). The change goes
+through the whole height of the model: 38%, 25% and 36% of it in the first, middle and last third of the blocks, three
+quarters of it in the attention. A chapter of *Don Quijote* in the same model went elsewhere: 72% into the last third, three
+quarters of it into the MLPs.
 
 ### What a model already knows
 

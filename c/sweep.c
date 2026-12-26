@@ -74,6 +74,9 @@ static const char USAGE[] =
     "  --weight 1       weight of the ordinary text, and of the similar requests, against the taught texts\n"
     "  --tests F        measures what the memory does to the rest of the model (file format: tests.h)\n"
     "  --states ram     where all states wait: ram, card, or auto\n"
+    "  --keep F         takes the adapters of an earlier run from its folder F instead of teaching; only the blocks\n"
+    "  --again A-B      are taught again\n"
+    "  --watch N        prints the loss every N steps\n"
     "  --teacher-states FOLDER   keeps the teacher's states in a file there: for more text than main memory can hold\n"
     "  --shown 3        finished recitations in the teacher's prompt\n"
     "  --exact          no reduced precision in the training steps (cards only)\n"
@@ -83,12 +86,12 @@ static const char USAGE[] =
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed, *tokens;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed, *tokens, *keep;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength;
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, plain;
-    long below;
+    long below, again_first, again_last, watch;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -289,8 +292,37 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
 typedef struct { const States *x, *y; const float *w; } Lesson;         /* states that enter, states that shall leave, weights */
 typedef struct { long groups, *first, *count; } Groups;                 /* similar requests that go together in a step */
 
-static void teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g)
+static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l)
 {
+    const long H = b->width;
+    double all = 0;
+    float *err = ram(t->rows);
+    for (int part = 0; part < 3; part++) {
+        const States *x = l[part].x, *y = l[part].y;
+        long *start = malloc((x->texts + 1) * sizeof *start);
+        double sum = 0;
+        Batch n;
+        for (long i = 0; i < x->texts; i += n.texts) {
+            next_batch(b, t, x, i, start, &n);
+            const long from = x->start[i];
+            move(t->x, x->h + from * H, n.rows * H);
+            forward(b, t, &n);
+            move(t->x, y->h + from * H, n.rows * H);
+            apart(t->sb, t->y, t->x, n.rows, H), move(err, t->sb, n.rows), finish();
+            for (long r = 0; r < n.rows; r++) sum += (double)err[r] * l[part].w[from + r];
+        }
+        if (x->rows) all += (part ? o->weight : 1) * sum / x->rows;
+        free(start);
+    }
+    drop(err);
+    return all;
+}
+/* Gives 0 if the loss ran away; the adapters are of no use then. */
+static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before)
+{
+    double lately = 0;
+    float *err = ram(t->rows);
+    int well = 1;
     const long H = b->width, N = l[0].x->texts, each = o->batch < N ? o->batch : N;
     long most = each + PER_STEP, left = 0;
     for (long i = 0; i < g->groups; i++) if (each + PER_STEP + g->count[i] > most) most = each + PER_STEP + g->count[i];
@@ -323,12 +355,21 @@ static void teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gr
         move(t->c, c, n.rows);
         forward(b, t, &n);
         miss(t->dy, t->err, t->y, t->target, t->c, n.rows, H);
+        if (s % 10 == 9) {                              /* a look at the loss now and then: is it still falling? */
+            move(err, t->err, n.rows), finish();
+            double loss = 0;
+            for (long r = 0; r < n.rows; r++) loss += (double)err[r] * c[r];
+            lately = s < 10 ? loss : 0.8 * lately + 0.2 * loss;
+            if (o->watch && (s + 1) % o->watch == 0) printf("    step %4ld: loss %.5f\n", s + 1, lately), fflush(stdout);
+            if (!isfinite(loss) || (s > 100 && lately > 3 * before)) { well = 0; break; }
+        }
         backward(b, t, &n);
         const double rise = s < 30 ? (s + 1) / 30.0 : 1;
         adam(b->par, b->mean, b->square, b->grad, b->pars, o->rate * rise * (1 - 0.95 * s / o->steps), s + 1);
     }
     fast(0);
-    free(order), free(start), free(len), free(c);
+    free(order), free(start), free(len), free(c), drop(err);
+    return well;
 }
 
 /* ---------------------------------------------------------------- or an equation is solved for it
@@ -525,6 +566,26 @@ static void write_adapters(const Options *o, const Model *m, const Block *b, flo
 }
 
 /* ---------------------------------------------------------------- finished blocks, for a run that was stopped */
+static int block_keep(const Model *a, const Model *m, const Block *b, long L, unsigned which, float *p)      /* write_adapters() backwards */
+{
+    for (int i = 0; i < SEVEN; i++) {
+        if (!(which >> i & 1)) continue;
+        for (int side = 0; side < 2; side++)
+            for (long e = 0; e < experts_of(b, i); e++) {
+                const long r = rank_of(b, i), n = side ? b->m[i].out : b->m[i].in;
+                char name[256];
+                adapter_name(name, sizeof name, m, L, i, e, "AB"[side]);
+                const Tensor *t = model_find(a, name);
+                if (!t) return 0;
+                if (t->count != r * n) fail("%s has another size than here: use the same --rank", name);
+                float *q = malloc(t->count * sizeof *q);
+                tensor_read(t, 0, t->count, q);
+                for (long k = 0; k < n; k++) for (long c = 0; c < r; c++) *(side ? p + c * n + k : p + k * r + c) = side ? q[k * r + c] : q[c * n + k];
+                free(q), p += r * n;
+            }
+    }
+    return 1;
+}
 static char *block_file(const Options *o, long L) { return say("%s/block_%03ld.part", o->out, L + 1); }
 static int block_load(const Options *o, long L, const char *settings, float *par, size_t n)
 {
@@ -579,6 +640,9 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--steps-below")) o.below = number(s, v);
         else if (!strcmp(s, "--packed") && v) o.packed = v;
         else if (!strcmp(s, "--tokens-to") && v) o.tokens = v;
+        else if (!strcmp(s, "--keep") && v) o.keep = v;
+        else if (!strcmp(s, "--again") && v && sscanf(v, "%ld-%ld", &o.again_first, &o.again_last) == 2) ;
+        else if (!strcmp(s, "--watch")) o.watch = number(s, v);
         else if (!strcmp(s, "--memory") && v) o.memory = v;
         else if (!strcmp(s, "--windows")) o.windows = number(s, v);
         else if (!strcmp(s, "--weight")) o.weight = number(s, v);
@@ -620,6 +684,8 @@ int main(int argc, char **argv)
     double scale = 1;
     const Model *memory = o.memory ? memory_open(o.memory, &scale) : NULL;
     long recalled = 0;
+    double unused = 1;
+    const Model *earlier = o.keep ? memory_open(o.keep, &unused) : NULL;
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
     const int in_place = o.look || o.measure || (o.equation && m->experts);      /* the matrices themselves are changed, there are no adapters */
     const unsigned which = in_place ? 0 : o.which;
@@ -788,11 +854,16 @@ int main(int argc, char **argv)
                 const int steps = solve_experts(&b, t, &o, lesson, &rest);
                 how = say(", %d refinements to %.0e", steps, rest);
             } else if (block_load(&o, L, settings, par[L], b.pars)) how = ", from an earlier run";
+            else if (earlier && !(L + 1 >= o.again_first && L + 1 <= o.again_last) && block_keep(earlier, m, &b, L, which, par[L])) how = ", kept";
             else if (o.equation) {
                 const int steps = solve(&bare, t, &o, lesson, par[L], &rest);
                 how = say(", %d refinements to %.0e", steps, rest);
-            } else {
-                seed_dice(o.seed * 1000003 + L);
+            } else for (int attempt = 0;; attempt++) {
+                static double before;
+                if (!attempt) before = loss_of(&bare, t, &o, lesson);
+                if (attempt == 4) { memset(par[L], 0, b.pars * sizeof **par), how = say("%s, NOT TAUGHT: the loss ran away four times", how); break; }
+                now_o.rate = o.rate * pow(0.3, attempt);
+                seed_dice(o.seed * 1000003 + L + 7919 * attempt);
                 float *p = par[L];
                 for (int i = 0; i < SEVEN; i++) {       /* A starts at random, B at zero: at first the adapter does nothing */
                     if (!(which >> i & 1)) continue;
@@ -801,8 +872,12 @@ int main(int argc, char **argv)
                     for (long j = 0; j < b.m[i].out * n; j++) *p++ = 0;
                 }
                 move(b.par, par[L], b.pars), zero(b.mean, b.pars), zero(b.square, b.pars);
-                teach(&b, t, &now_o, lesson, &g);
-                move(par[L], b.par, b.pars);
+                const int well = teach(&b, t, &now_o, lesson, &g, before);
+                move(par[L], b.par, b.pars), finish();
+                const double after = well ? loss_of(&b, t, &o, lesson) : INFINITY;
+                if (attempt) how = say("%s, rate %g", repairs ? " (repair)" : "", now_o.rate);
+                if (after < before) break;
+                printf("    block %ld: the loss went from %.4f to %.4f at the rate %g; once more with a third of it\n", L + 1, before, after, now_o.rate), fflush(stdout);
             }
             if (!in_place) move(b.par, par[L], b.pars);
         }

@@ -56,6 +56,9 @@ M=models/SmolLM2-135M-Instruct
   about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0.
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. This works block by block too, for models of any size.
+- After every block the program compares the loss with the one before. If the training ran away, it repeats the block with a
+  third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
+- `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
 - `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
