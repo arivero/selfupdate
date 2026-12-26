@@ -265,7 +265,7 @@ void thin_k(float *y, const float *x, int rows, const unsigned *code, const __ha
 }
 template <int R> static void thin_rows(float *y, const float *x, long rows, const float *code, const float *step, long out, long in)
 {
-    enum { MOST = R > 8 ? 256 : R > 4 ? 512 : 1024 };   /* so many threads have room for their registers */
+    enum { MOST = R > 4 ? 512 : 1024 };                 /* so many threads have room for their registers */
     for (long from = 0; from < in; from += 8 * MOST) {
         const long wide = in - from < 8 * MOST ? in - from : 8 * MOST;
         thin_k<R, MOST><<<(out + TALL - 1) / TALL, (wide / 8 + 31) / 32 * 32>>>(y, x, rows, (const unsigned *)code, (const __half *)step, out, in, from, from > 0);
@@ -289,13 +289,13 @@ void unpack(float *W, const float *code, const float *step, size_t groups)
 }
 void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room)
 {
-    if (rows > 48) {                                    /* many rows: then it pays to write the matrix out */
+    if (rows > 128) {                                   /* many rows: then it pays to write the matrix out */
         unpack(room, code, step, in * out / 32);
         gemm(0, 1, rows, out, in, 1, x, in, room, in, 0, y, out);
         return;
     }
-    for (; rows > 0; rows -= 16, x += 16 * in, y += 16 * out)
-        (rows > 8 ? thin_rows<16> : rows > 4 ? thin_rows<8> : rows > 2 ? thin_rows<4> : rows > 1 ? thin_rows<2> : thin_rows<1>)(y, x, rows < 16 ? rows : 16, code, step, out, in);
+    for (; rows > 0; rows -= 8, x += 8 * in, y += 8 * out)      /* 16 rows at once would leave room for too few threads */
+        (rows > 4 ? thin_rows<8> : rows > 2 ? thin_rows<4> : rows > 1 ? thin_rows<2> : thin_rows<1>)(y, x, rows < 8 ? rows : 8, code, step, out, in);
 }
 /* rows that visit several places */
 __global__ void pick_k(float *y, const float *x, const float *from, const float *s, size_t n, long d)

@@ -53,8 +53,9 @@ Tests *tests_read(const char *path, const Model *m, const Tokenizer *tok)
                 for (const Json *x = cut ? open ? open->first : NULL : list ? list->first : NULL; x; x = x->next, i++) {
                     long n = tokenizer_ids(tok, x->text, x->bytes, &a);
                     a = realloc(a, (n + 1) * sizeof *a);
-                    if (cut && --n < 1) { fprintf(stderr, "%s: a beginning of an answer is too short\n", path); exit(1); }     /* its last token may be a piece of a longer one */
+                    if (cut) n--;                       /* the last token of a beginning may be a piece of a longer one */
                     else a[n++] = end;
+                    if (n < 1) { fprintf(stderr, "%s: a beginning of an answer is too short\n", path); exit(1); }
                     text_new(t, joined(ask, nh + nt, a, n), nh + nt + n, nh + nt, i), free(a);
                 }
             free(ask);
@@ -127,12 +128,12 @@ char *tests_report(Tests *t, const Model *m)
     char *json = malloc(room), *p = json;
     p += sprintf(p, "{");
     double macro[2] = {0, 0};
-    long tasks = 0;
+    long tasks = 0, won = 0, lost = 0;                  /* choices that only the taught model gets right, or only the untouched one */
     for (long k = 0; k < t->items; k++) {               /* one line for every kind, in the order of the file */
         int seen = 0;
         for (long i = 0; i < k; i++) seen |= !strcmp(t->item[i].kind, t->item[k].kind);
         if (seen) continue;
-        long all = 0, good[2] = {0, 0}, kept = 0, tokens = 0, same = 0, hit[2] = {0, 0};
+        long all = 0, good[2] = {0, 0}, kept = 0, tokens = 0, same = 0, hit[2] = {0, 0}, gained = 0;
         double far = 0, loss[2] = {0, 0};
         for (long i = 0, r = 0; i < t->texts;) {        /* texts of one item stand together */
             const int item = t->text[i].item, mine = !strcmp(t->item[item].kind, t->item[k].kind);
@@ -155,24 +156,26 @@ char *tests_report(Tests *t, const Model *m)
             if (!mine) continue;
             all++;
             for (int v = 0; v < 2; v++) good[v] += t->item[item].sort == 'c' ? best[v] == t->item[item].target : says[v];
+            gained += t->item[item].sort == 'c' && best[1] == t->item[item].target && best[0] != best[1];
             kept += says[0] && says[1];
         }
         const char sort = t->item[k].sort, *name = t->item[k].kind;
         if (p != json + 1) p += sprintf(p, ", ");
         if (sort == 'a') {
-            printf("  %-14s %ld of %ld answers known, %ld of them kept (%.0f%%)\n", name, good[0], all, kept, good[0] ? 100.0 * kept / good[0] : 0);
+            printf("  %-18s %ld of %ld answers known, %ld of them kept (%.0f%%)\n", name, good[0], all, kept, good[0] ? 100.0 * kept / good[0] : 0);
             p += sprintf(p, "\"%s\": {\"of\": %ld, \"known\": %ld, \"kept\": %ld}", name, all, good[0], kept);
         } else if (sort == 'c') {
-            printf("  %-14s %.1f%% right, %.1f%% before\n", name, 100.0 * good[1] / all, 100.0 * good[0] / all);
-            p += sprintf(p, "\"%s\": {\"of\": %ld, \"before\": %ld, \"after\": %ld}", name, all, good[0], good[1]);
+            printf("  %-18s %.1f%% right, %.1f%% before (%ld gained, %ld lost)\n", name, 100.0 * good[1] / all, 100.0 * good[0] / all, gained, gained + good[0] - good[1]);
+            p += sprintf(p, "\"%s\": {\"of\": %ld, \"before\": %ld, \"after\": %ld, \"gained\": %ld}", name, all, good[0], good[1], gained);
+            won += gained, lost += gained + good[0] - good[1];
             macro[0] += 100.0 * good[0] / all, macro[1] += 100.0 * good[1] / all, tasks++;
         } else {
-            printf("  %-14s %.1f%% of the next tokens are the same, divergence %.3f, guessed %.1f%% of the text, %.1f%% before, loss %.3f, %.3f before\n", name, 100.0 * same / tokens, far / tokens, 100.0 * hit[1] / tokens, 100.0 * hit[0] / tokens, loss[1] / tokens, loss[0] / tokens);
+            printf("  %-18s %.1f%% of the next tokens are the same, divergence %.3f, guessed %.1f%% of the text, %.1f%% before, loss %.3f, %.3f before\n", name, 100.0 * same / tokens, far / tokens, 100.0 * hit[1] / tokens, 100.0 * hit[0] / tokens, loss[1] / tokens, loss[0] / tokens);
             p += sprintf(p, "\"%s\": {\"tokens\": %ld, \"same\": %.4f, \"kl\": %.4f, \"guessed_before\": %.4f, \"guessed\": %.4f, \"loss_before\": %.4f, \"loss\": %.4f}", name, tokens, (double)same / tokens, far / tokens, (double)hit[0] / tokens, (double)hit[1] / tokens, loss[0] / tokens, loss[1] / tokens);
         }
     }
     if (tasks) {
-        printf("  %-14s %.1f, %.1f before\n", "benchmark", macro[1] / tasks, macro[0] / tasks);
+        printf("  %-18s %.1f, %.1f before (%ld gained, %ld lost)\n", "benchmark", macro[1] / tasks, macro[0] / tasks, won, lost);
         p += sprintf(p, ", \"benchmark\": {\"before\": %.2f, \"after\": %.2f}", macro[0] / tasks, macro[1] / tasks);
     }
     sprintf(p, "}");

@@ -116,7 +116,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
   1 part in a million above the best possible. The same holds for the equation with experts, against the full system.
 - **Rounding** against the rule of Q4_0 written out in numpy: at most 2 of 1.3 million numbers differ, in the last digit, and
   weights that are rounded twice do not change. Packed weights unpack to exactly the rounded ones, and products with them
-  agree with numpy to 1 part in a million, for 1 to 49 rows at a time, on the processor and on the card. Qwen3-0.6B in 4 bits gives the same answer packed and unpacked to 149 of 150
+  agree with numpy to 1 part in a million, for 1 to 129 rows at a time, on the processor and on the card. Qwen3-0.6B in 4 bits gives the same answer packed and unpacked to 149 of 150
   requests; the head is kept in 16 bits when the weights are packed.
 - **Rounding with error feedback** against the same rule written out in numpy with a full factor: the same numbers on the card,
   99% of them on the processor.

@@ -153,12 +153,6 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
         const long in = b->m[i].in, out = b->m[i].out, one = in * out;
         const int kind = INPUT[i];
         float *use = NULL, *code = NULL, *step = NULL, *L = care ? care->gram[kind] : NULL, *near = NULL, *inverse = NULL;
-        if (care && !L) {                               /* a column that is hardly used still counts a little */
-            use = ram(in), move(use, care->used[kind], in), finish();
-            double mean = 0;
-            for (long j = 0; j < in; j++) mean += use[j] / in;
-            for (long j = 0; j < in; j++) use[j] = mean > 0 ? use[j] / mean + 0.01f : 1;
-        }
         if (to) check_packing(&b->m[i]), code = ram(one / 8), step = ram(one / 64);
         if (L) {
             static float *kept[4];                      /* the factor's diagonal blocks, in main memory, and their inverses */
@@ -169,10 +163,24 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
                 move(d, care->used[kind], in), finish();
                 for (long j = 0; j < in; j++) mean += d[j] / in;
                 drop(d), drop(kept[kind]), drop(turned[kind]), kept[kind] = ram(in * CHOLESKY_BLOCK), turned[kind] = card(in * CHOLESKY_BLOCK);
-                if (!cholesky(L, turned[kind], kept[kind], in, 0.01 * mean)) { fprintf(stderr, "the inputs of a matrix cannot be factorized\n"); exit(1); }
+                float *copy = malloc((size_t)in * in * sizeof *copy);
+                double ridge = 0.01 * mean;
+                move(copy, L, in * in), finish();
                 care->factored[kind] = 1;
+                while (!cholesky(L, turned[kind], kept[kind], in, ridge)) {     /* digits were lost: a larger ridge, or else the simpler rule */
+                    if (!(ridge > 0 && ridge <= mean)) { care->factored[kind] = -1; break; }
+                    move(L, copy, in * in), ridge *= 5;
+                }
+                free(copy);
             }
             near = kept[kind], inverse = turned[kind];
+            if (care->factored[kind] < 0) L = NULL;
+        }
+        if (care && !L) {                               /* a column that is hardly used still counts a little */
+            use = ram(in), move(use, care->used[kind], in), finish();
+            double mean = 0;
+            for (long j = 0; j < in; j++) mean += use[j] / in;
+            for (long j = 0; j < in; j++) use[j] = mean > 0 ? use[j] / mean + 0.01f : 1;
         }
         for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
             float *W = b->m[i].W + e * one, *was = ram(one);

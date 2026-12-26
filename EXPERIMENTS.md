@@ -500,7 +500,7 @@ ladder that neither usual method reaches on a 12 GB card. Such runs are not made
 | Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
 | Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
 | **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
-| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | running, in the same way |
+| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | running, with `--rule refit` |
 | **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
 
@@ -515,15 +515,36 @@ For the second goal `sweep --bits 4` teaches a block in full, puts the change in
 form Q4_0, and lets the next block learn on what the rounded one puts out. So the next block repairs the rounding too. The
 first test is SmolLM2-135M with 32 passages and 400 steps per block:
 
-| SmolLM2-135M | Passages recited | Tokens right |
-|---|---|---|
-| in full resolution | 19 of 32 | 99.4% |
-| taught in full and rounded at the end | 0 | 81.1% |
-| **rounded inside the sweep** | **8** | **98.5%** |
+| SmolLM2-135M | Passages recited | Tokens right | Benchmark (untouched 41.0) |
+|---|---|---|---|
+| in full resolution | 19 of 32 | 99.4% | |
+| taught in full and rounded at the end | 0 | 81.1% | |
+| rounded inside the sweep, `--rule scales` | 8 | 98.3% | 36.3 |
+| ... `--rule feedback` | 16 | 99.1% | 38.0 |
+| **... `--rule refit`** | **27** | **99.8%** | **41.0** |
+
+`feedback` rounds a matrix column by column, and every column makes up for what the others got wrong in the products with the
+inputs (GPTQ). `refit` also fits the last matrix of the block once more, by a ridge equation, to what the block still lacks
+after the other six are rounded. So a 4-bit memory now recites more than the one that was trained in full resolution without
+such a fit. Whether the fit helps in full resolution too is the next question.
+
+The same adapters, merged and rounded a second time, give 26 passages and a benchmark of 39.0 with `refit`, but 5 passages with
+`feedback`. The later blocks had learned to repair the errors of the first rounding, and the second one made others. The refit
+finds its repair anew each time. The difference between 41.0 and 39.0 shows how little two points mean here.
+
+What does rounding cost an untaught model? In unseen prose, with the four rules:
+
+| SmolLM2-135M in 4 bits, nothing taught | Same next word | Divergence (KL) | Loss (untouched 3.519) |
+|---|---|---|---|
+| `plain`, the rule of Q4_0 | 71.6% | 0.263 | 3.730 |
+| `scales` | 76.4% | 0.162 | 3.652 |
+| `feedback` | 79.8% | 0.122 | 3.589 |
+| `refit` | 83.8% | 0.082 | 3.581 |
 
 The rounded model is one file of 60 MB, which `say --packed` runs. It recites the same number of passages from there.
 
-Qwen3-8B needs 16 GB in 16 bits, so on this card it runs with rounded weights only. Its blocks 19 to 36 learned 32 passages
+Qwen3-8B needs 16 GB in 16 bits, so on this card it runs with rounded weights only. It was taught before the two new rules
+existed, with `scales`. Its blocks 19 to 36 learned 32 passages
 in full resolution, the blocks below them repaired their rounding with 200 steps each, and every block was rounded to 4 bits
 before the next one learned. It misses 4 tokens in 2,915. In its last block the training ran away at first. The program now
 notices that and repeats the block with a third of the learning rate. With Spanish in the ordinary text its Spanish stays:
@@ -545,6 +566,22 @@ In prose 97% of the most likely next words stay the same, and the benchmark is a
 through the whole height of the model: 38%, 25% and 36% of it in the first, middle and last third of the blocks, three
 quarters of it in the attention. A chapter of *Don Quijote* in the same model went elsewhere: 72% into the last third, three
 quarters of it into the MLPs.
+
+### What the review by GPT-6.3-Astra changed (26 December 2026)
+
+The owner asked for an outside review of the programs and the plan. Its defects are repaired (list in
+[c/README.md](c/README.md)). From its advice we take over, in this order:
+
+1. **A control for every rounded model:** the untaught model, rounded in the same way. Without it nobody can tell the cost of
+   the teaching from the cost of the rounding.
+2. **Rounding as part of the block's own work:** each rounded column makes up for the errors of the others, and the last matrix
+   is fitted once more after the other six are rounded. See *The ladder*.
+3. **Questions instead of recitation only:** the model writes questions about a text, answers them with the text in its prompt,
+   and learns the answers without it. The test is SQuAD's own questions, which it never sees. Questions that it answers without
+   the text are left out, and a tenth is kept back.
+4. **Adding to a memory later** (goal 4): solve each new piece only in the directions that earlier pieces do not use, so that
+   earlier recitations stay as they are.
+5. **The baked system prompt must be judged by its answers, too:** "No answer. Vale." would pass all three rules.
 
 ### What a model already knows
 
@@ -572,6 +609,7 @@ counts? In Granite 3.1 1B-A400M (393,216 units, 98,304 of them active for a toke
 have been 5,000 to 8,000 tokens, so **all units count**. 200 and 300 passages follow. Qwen3-30B-A3B has 4.7 million units,
 which by the same rule is room for 248,000 to 393,000 tokens, about the first part of *Don Quijote*.
 
-Every trained run measures the damage on the way (`sweep --tests data/eval/memory_tests_v1.jsonl`).
+Every trained run measures the damage on the way (`sweep --tests data/eval/memory_tests_v2.jsonl`). Version 2 keeps the test
+passages apart that also stand in the protected ordinary text. Runs before 26 December, 6 o'clock, used version 1.
 Which models other cards could be taught, up to four large ones, is calculated in
 [docs/which_model_on_which_card.md](docs/which_model_on_which_card.md).
