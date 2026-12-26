@@ -49,7 +49,7 @@ static __device__ __forceinline__ float highest(float q, float *pool)
 }
 #define ALONG(j, n) for (long j = threadIdx.x; j < (n); j += blockDim.x)
 
-int q_ready(int way) { (void)way; return 1; }
+int q_ready(int way, long d) { (void)way; return d == 64 || d == 128 || d == 256; }
 
 /* ---------------------------------------------------------------- matrix products */
 void q_product(int way, int ta, int tb, long m, long n, long k, float alpha, const Some *A, long lda, long sa, const Some *B, long ldb, long sb,
@@ -66,70 +66,83 @@ void q_product(int way, int ta, int tb, long m, long n, long k, float alpha, con
                                           CUBLAS_GEMM_DEFAULT), "matrix products");
 }
 
-/* ---------------------------------------------------------------- into the attention and out of it */
-enum { TEAM = 64, WIDEST = 512 };       /* threads for the pairs of one head's numbers, and the most of those */
-template <class T> __global__ void enter_k(T *to, const Seat *seat, long rows, long skip, const T *more, long ldm, const float *w, const float *cs, long many, long d, float eps)
+/* ---------------------------------------------------------------- into the attention and out of it
+ * Each head of a row has 32 threads, a group that can add up without shared memory. Every thread takes P pairs of numbers, one from each half of the head's
+ * d = 64 P, for these are the pairs that a rotation mixes. All of them stay in its registers from the first loop to the last. */
+enum { SIDE = 4 };                      /* so many heads for a block of threads */
+static __device__ __forceinline__ float over_lanes(float q)
 {
-    __shared__ float v[WIDEST], pool[TEAM / 32];
-    const long r = blockIdx.x / many, h = blockIdx.x - r * many, half = d / 2;
+    for (int k = 1; k < 32; k *= 2) q += __shfl_xor_sync(0xffffffffu, q, k);
+    return q;
+}
+#define PAIR(i) _Pragma("unroll") for (int i = 0; i < P; i++)
+template <class T, int P> __global__ void enter_k(T *to, const Seat *seat, unsigned cells, long skip, const T *more, long ldm, const float *w, const float *cs, unsigned many, float eps)
+{
+    enum { HALF = 32 * P, D = 2 * HALF };
+    const unsigned cell = blockIdx.x * SIDE + threadIdx.y, r = cell / many, h = cell - r * many, j = threadIdx.x;
+    if (cell >= cells) return;
     const Seat s = seat[r];
-    const T *known = (const T *)s.known + skip + h * d;
-    float q = 0;
-    more += r * ldm + h * d, to += (((size_t)s.base * many + h * s.high) + s.place) * d;
-    ALONG(j, half) {
-        const float a = get(known + j) + get(more + j), b = get(known + j + half) + get(more + j + half);
-        v[j] = a, v[j + half] = b, q += a * a + b * b;
+    const T *known = (const T *)s.known + skip + h * D + j;
+    float a[P], b[P], q = 0;
+    more += r * ldm + h * D + j, to += (((size_t)s.base * many + h * s.high) + s.place) * D + j;
+    if (w) w += j;
+    if (cs) cs += (size_t)s.place * D + j;
+    PAIR(i) {
+        a[i] = get(known + 32 * i) + get(more + 32 * i), b[i] = get(known + HALF + 32 * i) + get(more + HALF + 32 * i);
+        q += a[i] * a[i] + b[i] * b[i];
     }
-    q = w ? 1 / sqrtf(sum_up(q, pool) / d + eps) : 1;
-    ALONG(j, half) {
-        float a = v[j] * q, b = v[j + half] * q;
-        if (w) a *= w[j], b *= w[j + half];
+    q = w ? 1 / sqrtf(over_lanes(q) / D + eps) : 1;
+    PAIR(i) {
+        float x = a[i] * q, y = b[i] * q;
+        if (w) x *= w[32 * i], y *= w[HALF + 32 * i];
         if (cs) {
-            const float c = cs[s.place * d + j], e = cs[s.place * d + half + j], p = a;
-            a = p * c - b * e, b = b * c + p * e;
+            const float c = cs[32 * i], e = cs[HALF + 32 * i], z = x;
+            x = z * c - y * e, y = y * c + z * e;
         }
-        put(to + j, a), put(to + j + half, b);
+        put(to + 32 * i, x), put(to + HALF + 32 * i, y);
     }
 }
+template <class T, int P> __global__ void enter_back_k(T *dq, long ld, const T *from, const Seat *seat, unsigned cells, long skip, const T *more, long ldm,
+                                                       const float *w, const float *cs, unsigned many, float eps)
+{
+    enum { HALF = 32 * P, D = 2 * HALF };
+    const unsigned cell = blockIdx.x * SIDE + threadIdx.y, r = cell / many, h = cell - r * many, j = threadIdx.x;
+    if (cell >= cells) return;
+    const Seat s = seat[r];
+    const T *known = (const T *)s.known + skip + h * D + j;
+    float x[P], y[P], a[P], b[P], q = 0, p = 0;
+    more += r * ldm + h * D + j, dq += r * ld + h * D + j, from += (((size_t)s.base * many + h * s.high) + s.place) * D + j;
+    if (w) w += j;
+    if (cs) cs += (size_t)s.place * D + j;
+    PAIR(i) {                                           /* the gradient, turned back; and what the norm's gradient needs */
+        x[i] = get(from + 32 * i), y[i] = get(from + HALF + 32 * i);
+        if (cs) {
+            const float c = cs[32 * i], e = cs[HALF + 32 * i], z = x[i];
+            x[i] = z * c + y[i] * e, y[i] = y[i] * c - z * e;
+        }
+        if (!w) continue;
+        x[i] *= w[32 * i], y[i] *= w[HALF + 32 * i];
+        a[i] = get(known + 32 * i) + get(more + 32 * i), b[i] = get(known + HALF + 32 * i) + get(more + HALF + 32 * i);
+        q += a[i] * a[i] + b[i] * b[i], p += x[i] * a[i] + y[i] * b[i];
+    }
+    if (w) q = 1 / sqrtf(over_lanes(q) / D + eps), p = over_lanes(p) * q * q * q / D;
+    PAIR(i) {
+        if (w) x[i] = x[i] * q - a[i] * p, y[i] = y[i] * q - b[i] * p;
+        put(dq + 32 * i, x[i]), put(dq + HALF + 32 * i, y[i]);
+    }
+}
+#define HEADS(kernel, P, ...) do { const dim3 crew(32, SIDE); \
+    if (brief) { typedef Short T; kernel<T, P><<<(rows * many + SIDE - 1) / SIDE, crew>>>(__VA_ARGS__); } \
+    else { typedef float T; kernel<T, P><<<(rows * many + SIDE - 1) / SIDE, crew>>>(__VA_ARGS__); } } while (0)
+#define FOR_ITS_SIZE(kernel, ...) do { if (d == 64) HEADS(kernel, 1, __VA_ARGS__); else if (d == 128) HEADS(kernel, 2, __VA_ARGS__); else HEADS(kernel, 4, __VA_ARGS__); } while (0)
 void q_enter(Some *to, const Seat *seat, long rows, long skip, const Some *more, long ldm, const float *w, const float *cs, long many, long d, float eps, int brief)
 {
-    START(enter_k, rows * many, TEAM, (T *)to, seat, rows, skip, (const T *)more, ldm, w, cs, many, d, eps);
-}
-template <class T> __global__ void enter_back_k(T *dq, long ld, const T *from, const Seat *seat, long rows, long skip, const T *more, long ldm,
-                                                const float *w, const float *cs, long many, long d, float eps)
-{
-    __shared__ float v[WIDEST], pool[TEAM / 32];
-    const long r = blockIdx.x / many, h = blockIdx.x - r * many, half = d / 2;
-    const Seat s = seat[r];
-    const T *known = (const T *)s.known + skip + h * d;
-    float q = 0, p = 0;
-    more += r * ldm + h * d, dq += r * ld + h * d, from += (((size_t)s.base * many + h * s.high) + s.place) * d;
-    if (w) {
-        ALONG(j, half) {
-            const float a = get(known + j) + get(more + j), b = get(known + j + half) + get(more + j + half);
-            v[j] = a, v[j + half] = b, q += a * a + b * b;
-        }
-        q = 1 / sqrtf(sum_up(q, pool) / d + eps);
-    }
-    for (int pass = w ? 0 : 1; pass < 2; pass++) {      /* the first adds up what the norm's gradient needs */
-        ALONG(j, half) {
-            float a = get(from + j), b = get(from + j + half);
-            if (cs) {
-                const float c = cs[s.place * d + j], e = cs[s.place * d + half + j], x = a;
-                a = x * c + b * e, b = b * c - x * e;
-            }
-            if (w) a *= w[j], b *= w[j + half];
-            if (!pass) p += a * v[j] + b * v[j + half];
-            else if (w) put(dq + j, a * q - v[j] * p), put(dq + j + half, b * q - v[j + half] * p);
-            else put(dq + j, a), put(dq + j + half, b);
-        }
-        if (!pass) p = sum_up(p, pool) * q * q * q / d;
-    }
+    FOR_ITS_SIZE(enter_k, (T *)to, seat, rows * many, skip, (const T *)more, ldm, w, cs, many, eps);
 }
 void q_enter_back(Some *dq, long ld, const Some *from, const Seat *seat, long rows, long skip, const Some *more, long ldm, const float *w, const float *cs,
                   long many, long d, float eps, int brief)
 {
-    START(enter_back_k, rows * many, TEAM, (T *)dq, ld, (const T *)from, seat, rows, skip, (const T *)more, ldm, w, cs, many, d, eps);
+    FOR_ITS_SIZE(enter_back_k, (T *)dq, ld, (const T *)from, seat, rows * many, skip, (const T *)more, ldm, w, cs, many, eps);
 }
 template <class T> __global__ void gather_k(T *a, long ld, const Seat *seat, long H)
 {
@@ -255,15 +268,17 @@ void q_middle_back(Some *dmid, long ld, const Some *db, long ldb, const float *m
 template <class T> __global__ void silu2_k(T *m, long ldm, const T *gu, long ld, long M)
 {
     m += blockIdx.x * ldm, gu += blockIdx.x * ld;
+#pragma unroll 2
     ALONG(j, M) {
-        const float g = get(gu + j);
-        put(m + j, g / (1 + expf(-g)) * get(gu + M + j));
+        const float g = get(gu + j), u = get(gu + M + j);      /* both come before the long division */
+        put(m + j, g / (1 + expf(-g)) * u);
     }
 }
 void q_silu(Some *m, long ldm, const Some *gu, long ld, long rows, long M, int brief) { START(silu2_k, rows, 2 * CREW, (T *)m, ldm, (const T *)gu, ld, M); }
 template <class T> __global__ void silu2_back_k(T *gu, long ld, const T *dm, long ldm, long M)             /* g and u become their own gradients */
 {
     gu += blockIdx.x * ld, dm += blockIdx.x * ldm;
+#pragma unroll 2
     ALONG(j, M) {
         const float x = get(gu + j), u = get(gu + M + j), s = 1 / (1 + expf(-x)), d = get(dm + j);
         put(gu + j, d * u * s * (1 + x * (1 - s))), put(gu + M + j, d * x * s);

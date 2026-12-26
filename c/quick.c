@@ -40,7 +40,7 @@ struct Quick {
 
 int quick_can(const Block *b, int way)
 {
-    int all = !b->experts && q_ready(way);
+    int all = !b->experts && q_ready(way, b->d);
     for (int i = 0; i < SEVEN; i++) all = all && b->m[i].A && b->m[i].W && !b->m[i].D;
     return all;
 }

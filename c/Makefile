@@ -4,6 +4,7 @@
 # make test       both checks against PyTorch and the published tokenizers (needs Python); MODEL=folder
 CC      = gcc
 NVCC    = nvcc
+ARCH    = native                                  # code for the card in this machine; all-major: for all kinds
 CFLAGS  = -std=c11 -D_GNU_SOURCE -O3 -march=native -ffp-contract=fast -fno-math-errno -fno-trapping-math \
           -fopenmp -fPIC -Wall -Wextra
 PYTHON  = python3
@@ -32,7 +33,7 @@ tokenizer.o: unicode.h
 quick_cuda.o: quick_cuda.cu quick.h block.h
 ops_cuda.o: ops_cuda.cu ops.h
 ops_cuda.o quick_cuda.o:
-	$(NVCC) -O3 -Xcompiler -fPIC -c $< -o $@
+	$(NVCC) -O3 -arch=$(strip $(ARCH)) -Xcompiler -fPIC -c $< -o $@
 
 libblock_cpu.so: block.o quick.o quick_cpu.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@

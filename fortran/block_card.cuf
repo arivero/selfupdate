@@ -68,7 +68,7 @@ contains
     get4 = x
   end function
   attributes(device) real(sp) function get2(x)
-    real(2), intent(in) :: x
+    real(2), value :: x
     integer(i2) :: s
     integer :: u
     s = transfer(x, 1_i2); u = s; get2 = transfer(ishft(u, 16), 1.0)

@@ -12,7 +12,7 @@
     real(2), device, allocatable :: H(:, :)                             ! the same in bfloat16 with A and B in two halves: see large()
   end type
   integer, parameter :: QKV = 1, OUTPUT = 2, MLP = 3, LAST = 4, of(7) = [QKV, QKV, QKV, OUTPUT, MLP, MLP, LAST]
-  integer, parameter :: TEAM = 64, WIDEST = 512                         ! threads for the pairs of one head's numbers, and the most of those
+  integer, parameter :: SIDE = 4, PAIRS = 4                             ! so many heads for a block of threads, and at most so many pairs for each thread
   type(group), save :: g(4)
   integer, save :: first(7), rank(7)                                    ! where each matrix sits in its group: behind these outputs and adapters
   integer, save :: rows = 0, cells = 0, squares = 0                     ! the room that there is
@@ -27,79 +27,71 @@
 
 contains
   ! ---- the loops
-  attributes(global) subroutine enter_crew(to, known, more, skip, w, normed, turned, src, base, high, place, many, m, l, wide, e)
-    integer, value :: skip, normed, turned, many, m, l, wide            ! one head's m numbers of one token: what is known from place `skip` on, and what the
+  ! Into the attention and out of it: each head of a token has 32 threads, a group that can add up without shared memory. A thread takes some pairs of numbers,
+  ! one from each half of the head's m, for these are the pairs that a rotation mixes. All of them stay in its registers from the first loop to the last.
+  attributes(global) subroutine enter_crew(to, known, more, skip, w, normed, turned, src, base, high, place, all, many, m, l, wide, e)
+    integer, value :: skip, normed, turned, all, many, m, l, wide       ! one head's m numbers of one token: what is known from place `skip` on, and what the
     real(sp), value :: e                                                ! adapters give, are added, normed, turned and brought to their place
     real(SOME), device :: to(m, *), known(l, *), more(l - wide, *)
     real(sp), device :: w(*)
     integer, device :: src(*), base(*), high(*), place(*)
-    real(sp), shared :: v(WIDEST), pool(TEAM / 32)
-    real(sp) :: u, t, q, c, s
-    integer :: r, h, j, me, half, at, col, pos
-    r = (blockidx%x - 1) / many + 1; h = blockidx%x - (r - 1) * many - 1; half = m / 2; me = threadidx%x; q = 1; at = skip + h * m; pos = src(r)
-    if (normed == 1) q = 0
-    do j = me, half, TEAM
-      u = get(known(wide + at + j, pos)) + get(more(at + j, r)); t = get(known(wide + at + j + half, pos)) + get(more(at + j + half, r))
-      v(j) = u; v(j + half) = t
-      if (normed == 1) q = q + u * u + t * t
-    end do
-    if (normed == 1) then
-      q = sum_up(q)
-      if (mod(me, 32) == 1) pool(me / 32 + 1) = q
-      call syncthreads()
-      q = 1 / sqrt((pool(1) + pool(2)) / m + e)
-    end if
-    col = base(r) * many + h * high(r) + place(r) + 1; pos = place(r)
-    do j = me, half, TEAM
-      u = v(j) * q; t = v(j + half) * q
-      if (normed == 1) then; u = u * w(j); t = t * w(j + half); end if
-      if (turned == 1) then
-        c = cs(j, pos); s = sn(j, pos); q = q + 0; v(j) = u; u = u * c - t * s; t = t * c + v(j) * s
+    real(sp) :: u(PAIRS), t(PAIRS), q, c, s, y, z
+    integer :: r, h, i, j, cell, half, at, col, pos
+    cell = (blockidx%x - 1) * SIDE + threadidx%y - 1
+    if (cell >= all) return
+    r = cell / many + 1; h = cell - (r - 1) * many; half = m / 2; at = skip + h * m; pos = src(r); q = 0
+    do i = 1, PAIRS
+      if (32 * i <= half) then
+        j = threadidx%x + 32 * (i - 1)
+        u(i) = get(known(wide + at + j, pos)) + get(more(at + j, r)); t(i) = get(known(wide + at + j + half, pos)) + get(more(at + j + half, r))
+        q = q + u(i) * u(i) + t(i) * t(i)
       end if
-      call put(to(j, col), u); call put(to(j + half, col), t)
+    end do
+    if (normed == 1) then; q = 1 / sqrt(sum_up(q) / m + e); else; q = 1; end if
+    col = base(r) * many + h * high(r) + place(r) + 1; pos = place(r)
+    do i = 1, PAIRS
+      if (32 * i <= half) then
+        j = threadidx%x + 32 * (i - 1); y = u(i) * q; z = t(i) * q
+        if (normed == 1) then; y = y * w(j); z = z * w(j + half); end if
+        if (turned == 1) then
+          c = cs(j, pos); s = sn(j, pos); call put(to(j, col), y * c - z * s); call put(to(j + half, col), z * c + y * s)
+        else
+          call put(to(j, col), y); call put(to(j + half, col), z)
+        end if
+      end if
     end do
   end subroutine
-  attributes(global) subroutine enter_back_crew(dq, from, known, more, skip, w, normed, turned, src, base, high, place, many, m, l, wide, e)
-    integer, value :: skip, normed, turned, many, m, l, wide            ! and the gradient back to the columns of dq
+  attributes(global) subroutine enter_back_crew(dq, from, known, more, skip, w, normed, turned, src, base, high, place, all, many, m, l, wide, e)
+    integer, value :: skip, normed, turned, all, many, m, l, wide       ! and the gradient back to the columns of dq
     real(sp), value :: e
     real(SOME), device :: dq(l - wide, *), from(m, *), known(l, *), more(l - wide, *)
     real(sp), device :: w(*)
     integer, device :: src(*), base(*), high(*), place(*)
-    real(sp), shared :: v(WIDEST), pool(TEAM / 32), pool2(TEAM / 32)
-    real(sp) :: u, t, q, c, s, f, y
-    integer :: r, h, j, me, half, at, col, pos, pass
-    r = (blockidx%x - 1) / many + 1; h = blockidx%x - (r - 1) * many - 1; half = m / 2; me = threadidx%x; q = 0; f = 0; at = skip + h * m; pos = src(r)
-    if (normed == 1) then
-      do j = me, half, TEAM
-        u = get(known(wide + at + j, pos)) + get(more(at + j, r)); t = get(known(wide + at + j + half, pos)) + get(more(at + j + half, r))
-        v(j) = u; v(j + half) = t; q = q + u * u + t * t
-      end do
-      q = sum_up(q)
-      if (mod(me, 32) == 1) pool(me / 32 + 1) = q
-      call syncthreads()
-      q = 1 / sqrt((pool(1) + pool(2)) / m + e)
-    end if
-    col = base(r) * many + h * high(r) + place(r) + 1; pos = place(r)
-    do pass = 1 - normed, 1                                             ! pass 0 adds up what the norm's gradient needs
-      do j = me, half, TEAM
-        u = get(from(j, col)); t = get(from(j + half, col))
+    real(sp) :: u(PAIRS), t(PAIRS), y(PAIRS), z(PAIRS), q, f, c, s, v
+    integer :: r, h, i, j, cell, half, at, col, pos, state
+    cell = (blockidx%x - 1) * SIDE + threadidx%y - 1
+    if (cell >= all) return
+    r = cell / many + 1; h = cell - (r - 1) * many; half = m / 2; at = skip + h * m; state = src(r); pos = place(r); col = base(r) * many + h * high(r) + pos + 1
+    q = 0; f = 0
+    do i = 1, PAIRS                                                     ! the gradient, turned back; and what the norm's gradient needs
+      if (32 * i <= half) then
+        j = threadidx%x + 32 * (i - 1); y(i) = get(from(j, col)); z(i) = get(from(j + half, col))
         if (turned == 1) then
-          c = cs(j, pos); s = sn(j, pos); y = u; u = u * c + t * s; t = t * c - y * s
+          c = cs(j, pos); s = sn(j, pos); v = y(i); y(i) = v * c + z(i) * s; z(i) = z(i) * c - v * s
         end if
-        if (normed == 1) then; u = u * w(j); t = t * w(j + half); end if
-        if (pass == 0) then
-          f = f + u * v(j) + t * v(j + half)
-        else if (normed == 1) then
-          call put(dq(at + j, r), u * q - v(j) * f); call put(dq(at + j + half, r), t * q - v(j + half) * f)
-        else
-          call put(dq(at + j, r), u); call put(dq(at + j + half, r), t)
+        if (normed == 1) then
+          y(i) = y(i) * w(j); z(i) = z(i) * w(j + half)
+          u(i) = get(known(wide + at + j, state)) + get(more(at + j, r)); t(i) = get(known(wide + at + j + half, state)) + get(more(at + j + half, r))
+          q = q + u(i) * u(i) + t(i) * t(i); f = f + y(i) * u(i) + z(i) * t(i)
         end if
-      end do
-      if (pass == 0) then
-        f = sum_up(f)
-        if (mod(me, 32) == 1) pool2(me / 32 + 1) = f
-        call syncthreads()
-        f = (pool2(1) + pool2(2)) * q**3 / m
+      end if
+    end do
+    if (normed == 1) then; q = 1 / sqrt(sum_up(q) / m + e); f = sum_up(f) * q * q * q / m; end if
+    do i = 1, PAIRS
+      if (32 * i <= half) then
+        j = threadidx%x + 32 * (i - 1)
+        if (normed == 1) then; y(i) = y(i) * q - u(i) * f; z(i) = z(i) * q - t(i) * f; end if
+        call put(dq(at + j, r), y(i)); call put(dq(at + j + half, r), z(i))
       end if
     end do
   end subroutine
@@ -346,6 +338,7 @@ contains
     integer, parameter :: ATONCE = 8192
     integer :: i, j, k, r, m, n, n1, n2
     logical :: before
+    if (mod(d, 64) /= 0 .or. d > 64 * PAIRS) call fail('the loops of this step are made for heads of 64, 128 or 256 numbers')
     r = size(w(1)%A, 1); m = groups * d; n1 = size(x1, 2); n2 = size(x2, 2)
     first = [0, heads * d, heads * d + m, 0, 0, units, 0]; rank = [0, r, 2 * r, 0, 0, r, 0]
     before = halves; halves = way == 0
@@ -455,9 +448,9 @@ contains
       call product('N', 'N', g(QKV)%each(i), n, r, 1.0, c_devloc(g(QKV)%B(j + 1, (i - 1) * r + 1)), qk, c_devloc(a(wide + (i - 1) * r + 1, 1)), size(a, 1), 0.0, c_devloc(more(j + 1, 1)), qk, .false.)
       j = j + g(QKV)%each(i)
     end do
-    call enter_crew<<<n * heads, TEAM, 0, queue>>>(qp, known, more, 0, normq, normed, 1, src, base, high, place, heads, d, l, wide, eps)
-    call enter_crew<<<n * groups, TEAM, 0, queue>>>(kp, known, more, nq, normk, normed, 1, src, base, high, place, groups, d, l, wide, eps)
-    call enter_crew<<<n * groups, TEAM, 0, queue>>>(vp, known, more, nq + nk, norm2, 0, 0, src, base, high, place, groups, d, l, wide, eps)
+    call enter_crew<<<dim3((n * heads + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(qp, known, more, 0, normq, normed, 1, src, base, high, place, n * heads, heads, d, l, wide, eps)
+    call enter_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(kp, known, more, nq, normk, normed, 1, src, base, high, place, n * groups, groups, d, l, wide, eps)
+    call enter_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(vp, known, more, nq + nk, norm2, 0, 0, src, base, high, place, n * groups, groups, d, l, wide, eps)
     do i = 1, packs
       t = long(i); all = heads / groups * t; j = many(i) * groups
       call products('T', 'N', t, all, d, focus, c_devloc(kp(1, cell(i) * groups + 1)), d, c_devloc(qp(1, cell(i) * heads + 1)), d, c_devloc(S4(at(i) + 1)), t, .true., j)
@@ -488,8 +481,8 @@ contains
       call products('N', 'N', d, all, t, focus, c_devloc(kp(1, cell(i) * groups + 1)), d, c_devloc(dw(at(i) + 1)), t, c_devloc(zp(1, cell(i) * heads + 1)), d, .false., j)       ! zp dq,
       call products('N', 'T', d, t, all, focus, c_devloc(qp(1, cell(i) * heads + 1)), d, c_devloc(dw(at(i) + 1)), t, c_devloc(kp(1, cell(i) * groups + 1)), d, .false., j)       ! and kp dk
     end do
-    call enter_back_crew<<<n * heads, TEAM, 0, queue>>>(gu, zp, known, more, 0, normq, normed, 1, src, base, high, place, heads, d, l, wide, eps)
-    call enter_back_crew<<<n * groups, TEAM, 0, queue>>>(gu, kp, known, more, nq, normk, normed, 1, src, base, high, place, groups, d, l, wide, eps)
-    call enter_back_crew<<<n * groups, TEAM, 0, queue>>>(gu, vp, known, more, nq + nk, norm2, 0, 0, src, base, high, place, groups, d, l, wide, eps)
+    call enter_back_crew<<<dim3((n * heads + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(gu, zp, known, more, 0, normq, normed, 1, src, base, high, place, n * heads, heads, d, l, wide, eps)
+    call enter_back_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(gu, kp, known, more, nq, normk, normed, 1, src, base, high, place, n * groups, groups, d, l, wide, eps)
+    call enter_back_crew<<<dim3((n * groups + SIDE - 1) / SIDE, 1, 1), dim3(32, SIDE, 1), 0, queue>>>(gu, vp, known, more, nq + nk, norm2, 0, 0, src, base, high, place, n * groups, groups, d, l, wide, eps)
     call learned(QKV, n, scale, a, size(a, 1), gu, qk, s3, 3 * r)
   end subroutine

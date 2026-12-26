@@ -43,11 +43,27 @@ const char *ops_name(void)
     snprintf(s, sizeof s, "%s", d.name);
     return s;
 }
+/* The compiler may have made no code that this card or its driver understands. Then every loop of this program would do nothing, and only NVIDIA's
+ * matrix products would run, so one loop is tried first. */
+__global__ void try_k(int *x) { *x = 42; }
+static void try_a_loop(void)
+{
+    static int tried;
+    int *x, got = 0;
+    if (tried++) return;
+    check(cudaMalloc(&x, sizeof *x), "no card");
+    try_k<<<1, 1>>>(x);
+    const cudaError_t e = cudaGetLastError();
+    if (!e) check(cudaMemcpy(&got, x, sizeof got, cudaMemcpyDeviceToHost), "no answer from the card");
+    cudaFree(x);
+    if (e || got != 42) fprintf(stderr, "this program has no code for the card (%s). In the folder c: make clean cuda\n", e ? cudaGetErrorString(e) : "it calculates wrongly"), exit(1);
+}
 /* Other programs may take the card's memory for a while. If they are the reason that there is no room, this one waits. */
 float *card(size_t n)
 {
     void *p;
     cudaError_t e;
+    try_a_loop();
     for (int waited = 0; (e = cudaMalloc(&p, (n ? n : 1) * sizeof(float))) == cudaErrorMemoryAllocation && waited < 3600; waited++) {
         size_t left, all;
         check(cudaMemGetInfo(&left, &all), "memory");

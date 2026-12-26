@@ -18,7 +18,7 @@ extern "C" {
 enum { EXACT, TF32, BRIEF };                    /* the arithmetic of the products */
 
 typedef struct Quick Quick;
-int quick_can(const Block *b, int way);         /* one MLP, adapters at all seven matrices, and loops for this arithmetic on this device? */
+int quick_can(const Block *b, int way);         /* one MLP, adapters at all seven matrices, and loops for this arithmetic and these heads on this device? */
 /* for steps with up to `rows` rows and `weights` attention weights (see attention_size); the tape only gives the rotary positions */
 Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights);
 void quick_drop(Quick *q);
@@ -37,7 +37,7 @@ void quick_gradients(Quick *q);                         /* for tests: writes the
 typedef void Some;
 typedef struct { long first, texts, high; size_t base, offset; } Pack;          /* texts that sit side by side in the attention, as if all were `high` rows long; rows and
                                                                                  * attention weights of the packs before */
-int q_ready(int way);                           /* are there any for this arithmetic on this device? */
+int q_ready(int way, long d);                   /* are there any for this arithmetic, and for heads of d numbers, on this device? */
 typedef struct { const float *x, *y; const Some *known; unsigned base, high, place, text; } Seat;       /* one row of the batch: what belongs to it, and where it sits
                                                                                                          * in the attention's matrices: row base + place of all, where each text has `high` */
 /* A or B of one adapter: number u cols + v of it has its gradient at grad[u gu + v gv], a copy at to[u tu + v tv], and another one at big[u + v ld], if there is
