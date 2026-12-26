@@ -20,6 +20,7 @@ float *ram(size_t n);
 void drop(float *x);                    /* gives back an array of either kind; NULL is allowed */
 double card_peak(void);                 /* the most that card() arrays have taken, in GB */
 double card_free(void);                 /* what is left, in GB */
+int is_card(const float *x);            /* did this array come from card()? */
 void move(float *to, const float *from, size_t n);
 void zero(float *x, size_t n);
 void finish(void);                      /* wait until everything is computed */

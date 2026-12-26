@@ -28,6 +28,7 @@
 #include "load.h"
 #include "rounding.h"
 #include "ops.h"
+#include "quick.h"
 #include "states.h"
 #include "tests.h"
 
@@ -79,6 +80,7 @@ static const char USAGE[] =
     "           teacher ... on the teacher's states (the rule of v4.6: errors add up)\n"
     "  --ordinary F...  text files that the model shall go on treating as it does now\n"
     "  --windows 384    pieces of 128 tokens taken from them\n"
+    "  --pieces 8       so many of these in each step\n"
     "  --similar F      requests that resemble the taught ones, with the model's own answers:\n"
     "                   lines {\"request\": \"...\", \"answer\": \"...\"} or a list of {\"ids\": [...]}\n"
     "  --weight 1       weight of the ordinary text, and of the similar requests, against the taught texts\n"
@@ -95,6 +97,8 @@ static const char USAGE[] =
     "  --mixed          a run that was stopped may go on with other products (--exact, --brief or neither) than it began\n"
     "  --brief          the fast way on a card: in the training steps the products with the weights are in bfloat16, the form in\n"
     "                   which models are published (7 binary digits), and all other products of the sweep in TF32\n"
+    "  --one-in 1       an experiment: in each step the error counts at one token in N, drawn by chance, with N times its weight\n"
+    "  --by-the-book    training steps as block.c writes them down, not the quick ones: the same gradients, for comparisons\n"
     "  --seed 1\n"
     "  --tokens-to F    only writes the prepared lesson there, as numbers of tokens, for ../fortran/menard\n"
     "\n"
@@ -105,8 +109,8 @@ typedef struct {
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, weight, strength, ridge, damp;
     unsigned which;                     /* one bit for every matrix that gets adapters */
-    int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed;
-    long below, again_first, again_last, watch, extra;
+    int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book;
+    long below, again_first, again_last, watch, extra, one_in, pieces;
     size_t way;                         /* see block_load() */
 } Options;
 static const char *const RULE[] = {"plain", "scales", "feedback", "refit"};    /* in the order of rounding.h */
@@ -319,26 +323,36 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
     drop(err);
     return all;
 }
-/* Gives 0 if the loss ran away; the adapters are of no use then. */
+/* Gives 0 if the loss ran away; the adapters are of no use then.
+ * A step goes by the book, that is by block.c, or it is the quick one of quick.c. That one takes states from where they are if this is the card, and what
+ * has to be known about them is calculated beforehand if there is room for it. */
 static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before)
 {
     double lately = 0, start_of_all = before;
+    Quick *q = t->learns ? NULL : quick_new(b, t, o->exact == 1 ? EXACT : o->exact ? BRIEF : TF32);
+    float *known[3] = {NULL}, *fresh = q ? card(quick_known_size(q, t->rows)) : NULL, *goal = q ? card(t->rows * b->width) : t->target;
+    for (int part = 0; q && part < 3; part++) {
+        const size_t n = quick_known_size(q, l[part].x->rows);
+        if (!n || n * 4e-9 > card_free() - 0.5) continue;
+        known[part] = card(n), quick_know(q, known[part], l[part].x->h, l[part].x->rows);
+    }
     float *err = ram(t->rows);
     int well = 1;
     const long H = b->width, N = l[0].x->texts, each = o->batch < N ? o->batch : N;
-    long most = each + PER_STEP, left = 0;
-    for (long i = 0; i < g->groups; i++) if (each + PER_STEP + g->count[i] > most) most = each + PER_STEP + g->count[i];
+    long most = each + o->pieces, left = 0;
+    for (long i = 0; i < g->groups; i++) if (each + o->pieces + g->count[i] > most) most = each + o->pieces + g->count[i];
     long *order = malloc(N * sizeof *order), *start = malloc(most * sizeof *start), *len = malloc(most * sizeof *len);
     float *c = malloc(t->rows * sizeof *c);
+    const float **from_ = malloc(3 * most * sizeof *from_), **to_ = from_ + most, **about = to_ + most;
     for (long i = 0; i < N; i++) order[i] = i;
     fast(o->exact != 1);
-    if (o->exact == 2) block_brief(b, t);
+    if (o->exact == 2 && !q) block_brief(b, t);
     for (long s = 0; s < o->steps; s++) {
         Batch n = {0, 0, start, len};
         for (int part = 0; part < 3; part++) {
             if (!l[part].x->texts) continue;
             const long group = part == 2 ? below(g->groups) : 0, from = n.rows;
-            const long count = part == 0 ? each : part == 1 ? PER_STEP : g->count[group];
+            const long count = part == 0 ? each : part == 1 ? o->pieces : g->count[group];
             for (long j = 0; j < count; j++) {
                 long i;
                 if (part == 0) {                        /* a new round starts with a step: no text is twice in one, for which there might be no room */
@@ -347,19 +361,31 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 } else i = part == 1 ? below(l[1].x->texts) : g->first[group] + j;
                 const States *x = l[part].x, *y = l[part].y;
                 const long k = x->len[i], at = x->start[i];
-                move(t->x + n.rows * H, x->h + at * H, k * H);
-                move(t->target + n.rows * H, y->h + at * H, k * H);
+                const float *hx = x->h + at * H, *hy = y->h + at * H;
+                if (!q || !is_card(x->h)) move(t->x + n.rows * H, hx, k * H), hx = t->x + n.rows * H;
+                if (!q || !is_card(y->h)) move(goal + n.rows * H, hy, k * H), hy = goal + n.rows * H;
+                if (q && !known[part]) quick_know(q, (float *)quick_known_of(q, fresh, n.rows), hx, k);
+                if (q) from_[n.texts] = hx, to_[n.texts] = hy, about[n.texts] = known[part] ? quick_known_of(q, known[part], at) : quick_known_of(q, fresh, n.rows);
                 memcpy(c + n.rows, l[part].w + at, k * sizeof *c);
                 start[n.texts] = n.rows, len[n.texts++] = k, n.rows += k;
             }
             const float share = (part ? o->weight : 1) / (n.rows - from);
             for (long r = from; r < n.rows; r++) c[r] *= share;
+            for (long r = from, one; o->one_in > 1 && r < n.rows; r += o->one_in) {     /* one token of each few speaks for all of them */
+                const long few = n.rows - r < o->one_in ? n.rows - r : o->one_in;
+                one = below(few);
+                for (long i = 0; i < few; i++) c[r + i] = i == one ? few * c[r + i] : 0;
+            }
         }
-        move(t->c, c, n.rows);
-        forward(b, t, &n);
-        miss(t->dy, t->err, t->y, t->target, t->c, n.rows, H);
-        if (s % 10 == 9) {                              /* a look at the loss now and then: is it still falling? */
-            move(err, t->err, n.rows), finish();
+        const int look = s % 10 == 9;                   /* at the loss now and then: is it still falling? */
+        if (q) quick_step(q, &n, from_, to_, about, c, look ? t->sb : NULL);
+        else {
+            move(t->c, c, n.rows);
+            forward(b, t, &n);
+            miss(t->dy, t->err, t->y, t->target, t->c, n.rows, H);
+        }
+        if (look) {
+            move(err, q ? t->sb : t->err, n.rows), finish();
             double loss = 0;
             for (long r = 0; r < n.rows; r++) loss += (double)err[r] * c[r];
             lately = s < 10 ? loss : 0.8 * lately + 0.2 * loss;
@@ -367,13 +393,15 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             if (o->watch && (s + 1) % o->watch == 0) printf("    step %4ld: loss %.5f\n", s + 1, lately), fflush(stdout);
             if (!isfinite(loss) || (s > 100 && lately > 3 * start_of_all)) { well = 0; break; }
         }
-        backward(b, t, &n);
-        const double rise = s < 30 ? (s + 1) / 30.0 : 1;
-        adam(b->par, b->mean, b->square, b->grad, b->pars, o->rate * rise * (1 - 0.95 * s / o->steps), s + 1);
+        const double rise = s < 30 ? (s + 1) / 30.0 : 1, rate = o->rate * rise * (1 - 0.95 * s / o->steps);
+        if (q) quick_adam(q, rate, s + 1);
+        else backward(b, t, &n), adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
     }
     fast(0);
-    if (o->exact == 2) block_full(b);
-    free(order), free(start), free(len), free(c), drop(err);
+    if (o->exact == 2 && !q) block_full(b);
+    if (q) drop(goal), drop(fresh), quick_drop(q);
+    for (int part = 0; part < 3; part++) drop(known[part]);
+    free(order), free(start), free(len), free(c), free(from_), drop(err);
     return well;
 }
 
@@ -647,7 +675,7 @@ static double number(const char *option, const char *s)
 }
 static Options options(int n, char **a)
 {
-    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .rule = SCALES, .ridge = 0.01, .damp = 0.01, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
+    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .pieces = PER_STEP, .weight = 1, .seed = 1, .rank_experts = 8, .rule = SCALES, .ridge = 0.01, .damp = 0.01, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
     if (n < 4 || a[1][0] == '-') fputs(USAGE, stderr), exit(2);
     o.model = a[1], o.texts = a[2], o.out = a[3];
     for (int i = 4; i < n; i++) {
@@ -655,6 +683,7 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--ordinary")) { while (i + 1 < n && strncmp(a[i + 1], "--", 2) && o.files < 16) o.ordinary[o.files++] = a[++i]; continue; }
         if (!strcmp(s, "--exact")) { o.exact = 1; continue; }
         if (!strcmp(s, "--brief")) { o.exact = 2; continue; }
+        if (!strcmp(s, "--by-the-book")) { o.book = 1; continue; }
         if (!strcmp(s, "--mixed")) { o.mixed = 1; continue; }
         if (!strcmp(s, "--module")) { o.module = 1; continue; }
         if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
@@ -663,6 +692,8 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--texts")) o.most = number(s, v);
         else if (!strcmp(s, "--steps")) o.steps = number(s, v);
         else if (!strcmp(s, "--batch")) o.batch = number(s, v);
+        else if (!strcmp(s, "--one-in")) o.one_in = number(s, v);
+        else if (!strcmp(s, "--pieces")) o.pieces = number(s, v);
         else if (!strcmp(s, "--rank")) o.rank = number(s, v);
         else if (!strcmp(s, "--rank-experts")) o.rank_experts = number(s, v);
         else if (!strcmp(s, "--rate")) o.rate = number(s, v);
@@ -781,7 +812,7 @@ int main(int argc, char **argv)
         for (long i = 1; i < N; i++) if (by[i] > by[high]) high = i;
         rows += by[high], squares += by[high] * by[high], by[high] = 0;
     }
-    if (plain.texts) rows += PER_STEP * WINDOW, squares += PER_STEP * WINDOW * WINDOW;
+    if (plain.texts) rows += o.pieces * WINDOW, squares += o.pieces * WINDOW * WINDOW;
     for (long k = 0; k < g.groups; k++) {
         long r = 0;
         size_t s = 0;
@@ -800,7 +831,7 @@ int main(int argc, char **argv)
     if (o.rank > H) fail("--rank can be %ld at most in this model", H);
     b.extra = o.extra;
     adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
-    Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation);
+    Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
     climb_quickly(o.exact == 2);
 
     /* ---- the first states: the vectors of the tokens */
@@ -847,6 +878,8 @@ int main(int argc, char **argv)
     for (long i = 0; i < similar.texts; i++) { MARK(similar.len[i]); for (long r = 0; r < similar.len[i]; r++) MARK(similar.ids[i][r]); }
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
+    if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
+    if (o.pieces != PER_STEP) { char *more = say("%s pieces %ld", settings, o.pieces); free(settings), settings = more; }
     {                                                   /* where the digit for the products stands in the settings */
         char *upto = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld ", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed);

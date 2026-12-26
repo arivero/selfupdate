@@ -76,6 +76,12 @@ void drop(float *x)
             return;
         }
 }
+int is_card(const float *x)
+{
+    const struct Piece *p = pieces;
+    while (p && p->at != x) p = p->next;
+    return p && !p->host;
+}
 double card_peak(void) { return most; }
 double card_free(void)
 {
@@ -189,7 +195,7 @@ __global__ void brief_k(unsigned short *y, const float *x, size_t n)
     size_t i = HERE;
     if (i >= n) return;
     const unsigned v = __float_as_uint(x[i]);
-    y[i] = (v + 0x7fffu + (v >> 16 & 1)) >> 16;         /* to the nearest; from the middle to the even one */
+    y[i] = (v & 0x7fffffffu) > 0x7f800000u ? 0x7fc0u : (v + 0x7fffu + (v >> 16 & 1)) >> 16;    /* to the nearest; from the middle to the even one; what is no number stays none */
 }
 void brief(float *y, const float *x, size_t n) { brief_k<<<PER_NUMBER(n)>>>((unsigned short *)y, x, n); }
 void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,

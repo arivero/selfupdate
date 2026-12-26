@@ -4,3 +4,5 @@ sweep
 say
 sweep-cuda
 say-cuda
+speed
+speed-cuda

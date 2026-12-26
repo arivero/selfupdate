@@ -64,7 +64,7 @@ static void ordinary_states(const Learner *l, States *keep, States *next)
 {
     long *len = malloc(l->windows * sizeof *len);
     for (long i = 0; i < l->windows; i++) len[i] = WINDOW;
-    *keep = states_new(l->windows, len, l->m->width, 1), *next = states_new(l->windows, len, l->m->width, 1);
+    *keep = states_new(l->windows, len, l->m->width, !l->room), *next = states_new(l->windows, len, l->m->width, !l->room);
     for (long i = 0; i < l->windows; i++) embed(l->m, keep, i, l->ids + i * WINDOW, NULL);
     free(len);
 }
@@ -89,11 +89,12 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
         for (long k = 0; k < each; k++) memcpy(l->ids + i++ * WINDOW, ids + k * n / each * WINDOW, WINDOW * sizeof *ids);
         free(ids), free(text), free(s);
     }
+    /* what is protected stays on the card if there is room for it; if not, the waiting states leave the card, too (the variable is for the tests) */
+    const int on_card = !getenv("LEARN_IN_MAIN_MEMORY") && m->blocks * (M * (M + H)) * 4e-9 < 0.75 * card_free();
+    l->room = on_card ? NULL : card(M * M);
     States keep, next;
     ordinary_states(l, &keep, &next);
-    const int on_card = m->blocks * (M * (M + H)) * 4e-9 < 0.75 * card_free();
     float *G = card(M * M);
-    l->room = on_card ? NULL : card(M * M);
     for (long L = 0; L < m->blocks; L++) {
         const double mean = ordinary(l, L, &keep, &next, G);
         l->P[L] = (on_card ? card : ram)(M * M), l->D[L] = card(M * H), zero(l->D[L], M * H);
@@ -113,7 +114,7 @@ static void told_states(const Learner *l, long first, long last, States *teacher
     for (long f = first; f < last; f++) n += l->told[f].n;
     long *len = calloc(n + 1, sizeof *len), *tall = calloc(n + 1, sizeof *tall);
     for (long f = first; f < last; f++) for (long i = 0; i < l->told[f].n; i++, at++) len[at] = l->told[f].len[i], tall[at] = len[at] + l->told[f].more;
-    *teacher = states_new(n, tall, l->m->width, 1), *student = states_new(n, len, l->m->width, 1), *target = states_new(n, len, l->m->width, 1), at = 0;
+    *teacher = states_new(n, tall, l->m->width, !l->room), *student = states_new(n, len, l->m->width, !l->room), *target = states_new(n, len, l->m->width, !l->room), at = 0;
     for (long f = first; f < last; f++) for (long i = 0; i < l->told[f].n; i++, at++) embed(l->m, teacher, at, l->told[f].teacher[i], NULL), embed(l->m, student, at, l->told[f].student[i], NULL);
     free(len), free(tall);
 }
@@ -138,7 +139,7 @@ long learner_nap(Learner *l)
     if (!l->facts) return 0;
     States keep, next, teacher, student, target;
     ordinary_states(l, &keep, &next), told_states(l, 0, l->facts, &teacher, &student, &target);
-    float *G = card(M * M), *F = card(M * M), *S = card(M * M), *inverse = card(M * CHOLESKY_BLOCK), *used[4] = {NULL, NULL, NULL, card(M)}, *const gram[4] = {NULL, NULL, NULL, F};
+    float *G = card(M * M), *F = card(M * M), *inverse = card(M * CHOLESKY_BLOCK), *used[4] = {NULL, NULL, NULL, card(M)}, *const gram[4] = {NULL, NULL, NULL, F};
     for (long L = 0; L < l->m->blocks; L++) {
         Block plain = l->b[L];
         plain.m[DOWN].D = NULL;
@@ -146,14 +147,14 @@ long learner_nap(Learner *l)
         float *w = told_target(l, &plain, 0, l->facts, &teacher, &target), *P = l->room ? l->room : l->P[L];
         zero(F, M * M), zero(l->D[L], M * H), zero(used[3], M);
         grams(&plain, l->tape, &student, &target, w, used, gram, l->D[L]);
-        move(S, G, M * M), add(S, F, M * M);            /* ordinary text and all facts; the change that brings the facts to their targets */
-        if (!cholesky(S, inverse, NULL, M, ridge)) fail("the common equation cannot be solved%s", "");
-        cholesky_solve(S, inverse, l->D[L], M, H);
+        move(P, G, M * M), add(P, F, M * M);            /* ordinary text and all facts; P is made anew below, and until then its place is free */
+        if (!cholesky(P, inverse, NULL, M, ridge)) fail("the common equation cannot be solved%s", "");
+        cholesky_solve(P, inverse, l->D[L], M, H);
         blend(G, l->hold, F, 1, M * M), invert(G, P, M, ridge);
         if (l->room) move(l->P[L], P, M * M), finish();
         climb(&l->b[L], l->tape, &student), free(w);
     }
-    float *gone[] = {G, F, S, inverse, used[3], keep.h, next.h, teacher.h, student.h, target.h};
+    float *gone[] = {G, F, inverse, used[3], keep.h, next.h, teacher.h, student.h, target.h};
     for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
     return l->facts;
 }

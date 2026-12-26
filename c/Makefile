@@ -1,5 +1,6 @@
 # make            the programs for the processor (gcc or clang with OpenMP; nothing else is needed)
 # make cuda       the same programs for an NVIDIA card (needs nvcc and cuBLAS)
+# make speed      how fast is a training step here? (make speed-cuda: on a card)
 # make test       both checks against PyTorch and the published tokenizers (needs Python); MODEL=folder
 CC      = gcc
 NVCC    = nvcc
@@ -8,28 +9,34 @@ CFLAGS  = -std=c11 -D_GNU_SOURCE -O3 -march=native -ffp-contract=fast -fno-math-
 PYTHON  = python3
 MODEL   = models/SmolLM2-135M-Instruct
 MODELS  = block.o load.o rounding.o equation.o model.o tokenizer.o
-SWEEP   = sweep.o states.o tests.o $(MODELS)
+SWEEP   = sweep.o quick.o states.o tests.o $(MODELS)
 CUDALIB = -lcublas -lcudart -lstdc++
 
 cpu: sweep say
 cuda: sweep-cuda say-cuda
-sweep: $(SWEEP) ops_cpu.o
+sweep: $(SWEEP) quick_cpu.o ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
 say: say.o learn.o states.o $(MODELS) ops_cpu.o
 	$(CC) -fopenmp $^ -lm -o $@
-sweep-cuda: $(SWEEP) ops_cuda.o
+sweep-cuda: $(SWEEP) quick_cuda.o ops_cuda.o
+	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
+speed: speed.o block.o quick.o quick_cpu.o ops_cpu.o
+	$(CC) -fopenmp $^ -lm -o $@
+speed-cuda: speed.o block.o quick.o quick_cuda.o ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
 say-cuda: say.o learn.o states.o $(MODELS) ops_cuda.o
 	$(CC) -fopenmp $^ $(CUDALIB) -lm -o $@
-%.o: %.c block.h equation.h learn.h load.h model.h ops.h rounding.h states.h tests.h
+%.o: %.c block.h equation.h learn.h load.h model.h ops.h quick.h rounding.h states.h tests.h
 	$(CC) $(CFLAGS) -c $< -o $@
 tokenizer.o: unicode.h
+quick_cuda.o: quick_cuda.cu quick.h block.h
 ops_cuda.o: ops_cuda.cu ops.h
+ops_cuda.o quick_cuda.o:
 	$(NVCC) -O3 -Xcompiler -fPIC -c $< -o $@
 
-libblock_cpu.so: block.o ops_cpu.o
+libblock_cpu.so: block.o quick.o quick_cpu.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
-libblock_cuda.so: block.o ops_cuda.o
+libblock_cuda.so: block.o quick.o quick_cuda.o ops_cuda.o
 	$(CC) -shared -fopenmp $^ $(CUDALIB) -lm -o $@
 libequation_cpu.so: equation.o ops_cpu.o
 	$(CC) -shared -fopenmp $^ -lm -o $@
@@ -56,8 +63,9 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cpu.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/modules.py $(MODEL)
 	$(PYTHON) test/restart.py $(MODEL)
+	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
-test-cuda: libblock_cuda.so libequation_cuda.so libload_cuda.so liblearn_cuda.so
+test-cuda: sweep-cuda libblock_cuda.so libequation_cuda.so libload_cuda.so liblearn_cuda.so
 	$(PYTHON) test/block_against_torch.py ./libblock_cuda.so $(MODEL)
 	$(PYTHON) test/experts_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/equation_against_numpy.py ./libequation_cuda.so
@@ -65,6 +73,8 @@ test-cuda: libblock_cuda.so libequation_cuda.so libload_cuda.so liblearn_cuda.so
 	$(PYTHON) test/brief_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/feedback_against_numpy.py ./libload_cuda.so
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
+	LEARN_IN_MAIN_MEMORY=1 $(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
+	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt ./sweep-cuda
 clean:
-	rm -f *.o *.so sweep say sweep-cuda say-cuda
+	rm -f *.o *.so sweep say speed sweep-cuda say-cuda speed-cuda
 .PHONY: cpu cuda test test-cuda clean

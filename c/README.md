@@ -62,10 +62,13 @@ M=models/SmolLM2-135M-Instruct
   with more care for inputs that are used a lot. `feedback` rounds column by column, and each column makes up for what the
   others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
-- `--brief` makes the training steps about twice as fast on a card. The products with the weights then have factors in bfloat16,
-  the form in which most models are published; sums and results keep 32 bits. All other products of the sweep are in TF32. `--exact` is the other end: 32 bits everywhere.
-  Without either, the card rounds the factors to 10 binary digits (TF32). [How fast each of them is](../fortran/README.md#how-fast-is-it),
-  in C and in Fortran.
+- `--brief` is the fastest way on a card. In the training steps the weights and all numbers on their way from one product to the next
+  are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. All other
+  products of the sweep are in TF32. `--exact` is the other end: 32 bits everywhere. Without either, the card rounds the factors of
+  its products to 10 binary digits (TF32). [How fast each of them is](../fortran/README.md#how-fast-is-it), in C, Fortran and JAX.
+- `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
+  `quick.c`: the same gradients in 56 to 85% of the time on a card, because the numbers travel less between the card and its memory.
+  [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
   about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
   eight requests of a file at once, which reads the packed weights only once for all of them.
@@ -110,7 +113,9 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 |---|---|
 | `sweep.c` | the method: prompts, states, training loop, scores, adapter files |
 | `say.c` | greedy answers with a cache for the tokens so far |
-| `block.c` | one transformer block, there and back, with one MLP or with experts |
+| `block.c` | one transformer block, there and back, with one MLP or with experts: the page to read first |
+| `quick.c`, `quick.h` | the same training step, made for speed |
+| `quick_cuda.cu`, `quick_cpu.c` | ... its loops on an NVIDIA card, and in plain C with OpenMP |
 | `learn.c` | a memory that grows while the model talks |
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
@@ -119,15 +124,21 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `ops.h` | the arithmetic that all this needs, about thirty small functions |
 | `ops_cpu.c` | ... in plain C with OpenMP |
 | `ops_cuda.cu` | ... on an NVIDIA card |
+| `speed.c` | how fast a training step is on this machine (`make speed`, `make speed-cuda`) |
 | `make_tests.py` | wrote the file for `--tests` |
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first eleven checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first twelve checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
-  the card. After 40 steps of Adam on the same data the losses still agree to 5 parts in 10,000.
+  the card. After 40 steps of Adam on the same data the losses still agree to 1 part in 1,000.
+- **The quick step** against the same derivatives in 64 bits, on blocks of SmolLM2-135M and Qwen3-0.6B: all 14 gradients agree to 1
+  part in a million on the processor. On the card it is 6 parts in a million in 32 bits, where each state is split into two halves of
+  bfloat16, 1 in 1,000 with TF32, and 1 in 100 with bfloat16. After 200 steps in 32 bits the adapters of SmolLM2 are the same as by the
+  book to 1.5 parts in a million. Whole lessons with bfloat16 recite the same 21, 23 and 20 passages with the first three seeds, in
+  65 instead of 116 seconds.
 - **Blocks with experts** in the shapes of Qwen3-MoE and Granite-MoE, small and random, against the transformers library:
   the output agrees to 1 part in 5 million, all gradients to 1 part in a million, also those through the router.
 - **The equation** against numpy in 64 bits: the fitted values agree to 1 part in 10,000, and the cost is at most
@@ -162,6 +173,9 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 - **An outside review** of the programs by GPT-6.3-Astra (26 December 2026) found no error in the derivatives. It found a
   step that could draw the longest text twice and overrun its room, tests that no longer matched the C structures, missing
   checks on files and sizes, and gaps in `--keep` and in restarts. All of these are repaired, and none had touched a published number.
+  A second review the same day was about speed. In its view the step with bfloat16 (then 11.6 ms in Qwen3-0.6B with rank 16) is close to what this card can
+  do with this arithmetic: 10 ms at best. It named packs of texts whose heights did not suit cuBLAS, which cost 0.3 ms, and places in
+  the quick step where unusual sizes or numbers would have gone wrong. They are repaired.
 
 Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 tokens) and ordinary text of weight 1:
 
@@ -182,9 +196,9 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | **SmolLM2-135M**, equation of rank 256, no ordinary text: recited | 32 | 32 |
 | rank 256, weight 0.1: recited | 26 | 26 |
 
-In training the card rounds the factors of its products to 10 binary digits (TF32), and with `--brief` those of the products with
-the weights to 7. That costs nothing here: with the same random numbers SmolLM2 recites 21, 23 and 20 passages in all three
-arithmetics, also with `--exact`. This page once said that TF32 costs about three passages. That was wrong, because it compared two
+In training the card rounds the factors of its products to 10 binary digits (TF32), and with `--brief` to 7. That costs nothing here:
+with the same random numbers SmolLM2 recites 21, 23 and 20 passages in all three arithmetics, also with `--exact`. This page once said
+that TF32 costs about three passages. That was wrong, because it compared two
 versions of the program that draw different random numbers. Chance moves this tight lesson between 18 and 23. The
 [Fortran version](../fortran/README.md), with the same random numbers, recites the same 21 passages with the first seed.
 

@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #define LOOP _Pragma("omp parallel for schedule(static)")
@@ -15,13 +16,23 @@
 #define ALL _Pragma("omp parallel for simd schedule(static)")
 
 /* ---------------------------------------------------------------- memory */
-enum { HEAD = 64 };                     /* every array is preceded by its size */
+enum { HEAD = 64, LARGE_PAGE = 1 << 21 };        /* every array is preceded by its size */
 static double in_use, most;
 
+/* Large arrays ask for pages of 2 MB: with small ones the processor loses time looking up where the rows of a matrix are. */
+static void *pages(size_t bytes)
+{
+    const size_t unit = bytes >= 2 * LARGE_PAGE ? LARGE_PAGE : 64;
+    void *p = aligned_alloc(unit, (bytes + unit - 1) / unit * unit);
+    if (!p) { fprintf(stderr, "no room for %.2f GB\n", bytes * 1e-9); exit(1); }
+#ifdef MADV_HUGEPAGE
+    if (unit == LARGE_PAGE) madvise(p, bytes / unit * unit, MADV_HUGEPAGE);
+#endif
+    return p;
+}
 static float *fresh(size_t n, int counts)
 {
-    char *p = aligned_alloc(64, (HEAD + n * sizeof(float) + 63) / 64 * 64);
-    if (!p) { fprintf(stderr, "no room for %.2f GB\n", n * 4e-9); exit(1); }
+    char *p = pages(HEAD + n * sizeof(float));
     *(double *)p = counts ? n * 4e-9 : 0;
     in_use += *(double *)p;
     if (in_use > most) most = in_use;
@@ -42,6 +53,7 @@ void drop(float *x)
     in_use -= *(double *)p;
     free(p);
 }
+int is_card(const float *x) { (void)x; return 1; }                     /* there is only one kind of memory here */
 double card_peak(void) { return most; }
 double card_free(void)                  /* what could be had: also the memory that only holds copies of files */
 {
@@ -52,58 +64,83 @@ double card_free(void)                  /* what could be had: also the memory th
     if (f) fclose(f);
     return kb ? kb * 1.024e-6 : 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE);
 }
-void move(float *to, const float *from, size_t n) { memcpy(to, from, n * sizeof *to); }
-void zero(float *x, size_t n) { memset(x, 0, n * sizeof *x); }
+/* Long arrays in pieces, by all threads. On a machine with several processors a page lies near the one that writes to it first. */
+#define PIECES(n) _Pragma("omp parallel for schedule(static) if (n > 1 << 18)") for (size_t i = 0; i < n; i += 1 << 14)
+#define PIECE(n) ((n) - i < 1 << 14 ? (n) - i : 1 << 14)
+void move(float *to, const float *from, size_t n) { PIECES(n) memcpy(to + i, from + i, PIECE(n) * sizeof *to); }
+void zero(float *x, size_t n) { PIECES(n) memset(x + i, 0, PIECE(n) * sizeof *x); }
 void finish(void) {}
 void fast(int on) { (void)on; }
 
 /* ---------------------------------------------------------------- matrix product
- * The usual scheme: both factors are copied into narrow strips, so that the
- * innermost loop reads them in order, and a small tile of the result stays in
- * the processor's registers meanwhile. */
+ * What stays where decides the speed. The innermost loop keeps a tile of the result in the registers. Around it a core keeps MC rows
+ * of A and of the result in its own cache until these rows have seen all columns of a block of B. That block (KB x NC numbers) waits
+ * in the cache that all cores share. So the result travels to main memory and back once for every KB columns of A. Both factors are
+ * copied into narrow strips, which the innermost loop reads in order. A stays where it is if the result has few columns: then the
+ * copy would take longer than what it saves. */
 #if defined __AVX512F__
 enum { VL = 16, MR = 14 };
-#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13)
+#define TILE_ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11) X(12) X(13)
 #elif defined __AVX__
 enum { VL = 8, MR = 6 };
-#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
+#define TILE_ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
 #else
 enum { VL = 4, MR = 6 };
-#define ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
+#define TILE_ROWS(X) X(0) X(1) X(2) X(3) X(4) X(5)
 #endif
-enum { NR = 2 * VL, KC = 256, ROW_STRIPS = 16, COLUMN_STRIPS = 6 };
+enum { NR = 2 * VL, KC = 256, KB = 4 * KC, MC = 84, NC = 1536, FEW = 192 };
 typedef float vec __attribute__((vector_size(4 * VL), aligned(4), may_alias));
 
-static void tile(long k, const float *restrict a, const float *restrict b, float alpha, float *restrict c, long ldc,
-                 long m, long n)
+/* c += alpha a b for MR x k numbers of A, number (i, p) at a[i * down + p * right], and a strip of B */
+static inline __attribute__((always_inline)) void tile(long k, const float *restrict a, long down, long right, const float *restrict b, float alpha, float *restrict c, long ldc, long m, long n)
 {
 #define START(i) vec l##i = {0}, r##i = {0};
-#define STEP(i) l##i += a[i] * l; r##i += a[i] * r;
+#define STEP(i) l##i += a[i * down] * l; r##i += a[i * down] * r;
 #define ADD(i) ((vec *)(c + i * ldc))[0] += alpha * l##i; ((vec *)(c + i * ldc))[1] += alpha * r##i;
 #define SPILL(i) *(vec *)t[i] = l##i; *(vec *)(t[i] + VL) = r##i;
-    ROWS(START)
-    for (; k; k--, a += MR, b += NR) {
+    TILE_ROWS(START)
+    for (; k; k--, a += right, b += NR) {
         const vec l = *(const vec *)b, r = *(const vec *)(b + VL);
-        ROWS(STEP)
+        TILE_ROWS(STEP)
     }
-    if (m == MR && n == NR) { ROWS(ADD) return; }
+    if (m == MR && n == NR) { TILE_ROWS(ADD) return; }
     float t[MR][NR];
-    ROWS(SPILL)
+    TILE_ROWS(SPILL)
     for (long i = 0; i < m; i++)
         for (long j = 0; j < n; j++) c[i * ldc + j] += alpha * t[i][j];
 }
+static __attribute__((noinline)) void tile_of_strips(long k, const float *a, const float *b, float alpha, float *c, long ldc, long m, long n) { tile(k, a, 1, MR, b, alpha, c, ldc, m, n); }
+static __attribute__((noinline)) void tile_in_place(long k, const float *a, long lda, const float *b, float alpha, float *c, long ldc, long n) { tile(k, a, lda, 1, b, alpha, c, ldc, MR, n); }
 
 static float *room(int which, size_t n)         /* strips of each thread that calls gemm */
 {
-    static _Thread_local float *have[2];
-    static _Thread_local size_t size[2];
+    static _Thread_local float *have[3];
+    static _Thread_local size_t size[3];
     if (n > size[which]) {
         free(have[which]);
         size[which] = n + n / 4;
-        have[which] = aligned_alloc(64, (size[which] * sizeof(float) + 63) / 64 * 64);
-        if (!have[which]) { fprintf(stderr, "no room for a matrix product\n"); exit(1); }
+        have[which] = pages(size[which] * sizeof(float));
     }
     return have[which];
+}
+static void strips_of_A(float *q, const float *A, long lda, int ta, long m, long k)              /* k x MR numbers for every MR rows, filled up with zeros */
+{
+    for (; m > 0; m -= MR, q += MR * k, A += MR * (ta ? 1 : lda)) {
+        const long left = m < MR ? m : MR;
+        if (left < MR) memset(q, 0, MR * k * sizeof *q);
+        if (ta && left == MR) for (long p = 0; p < k; p++) for (long i = 0; i < MR; i++) q[p * MR + i] = A[p * lda + i];
+        else if (ta) for (long p = 0; p < k; p++) for (long i = 0; i < left; i++) q[p * MR + i] = A[p * lda + i];
+        else for (long i = 0; i < left; i++) for (long p = 0; p < k; p++) q[p * MR + i] = A[i * lda + p];
+    }
+}
+static void strip_of_B(float *q, const float *B, long ldb, int tb, long n, long k)              /* k x NR numbers, filled up with zeros */
+{
+    if (n < NR) memset(q, 0, NR * k * sizeof *q);
+    if (tb) {
+        const long whole = n == NR ? k / VL * VL : 0;
+        for (long p = 0; p < whole; p += VL) for (long j = 0; j < NR; j++) for (long i = 0; i < VL; i++) q[(p + i) * NR + j] = B[j * ldb + p + i];
+        for (long j = 0; j < n; j++) for (long p = whole; p < k; p++) q[p * NR + j] = B[j * ldb + p];
+    } else for (long p = 0; p < k; p++) memcpy(q + p * NR, B + p * ldb, n * sizeof *q);
 }
 
 void gemm(int ta, int tb, long m, long n, long k, float alpha, const float *A, long lda,
@@ -120,48 +157,51 @@ void gemm(int ta, int tb, long m, long n, long k, float alpha, const float *A, l
         }
         return;
     }
-    const long ms = (m + MR - 1) / MR, ns = (n + NR - 1) / NR, big = m * n * k > 200000;
-    float *a = room(0, ms * MR * KC), *b = room(1, ns * NR * KC);
+    const long wide = n < NC ? n : NC, deep = k < KB ? k : KB, threads = omp_in_parallel() ? 1 : omp_get_max_threads();
+    const int in_place = !ta && n <= FEW, big = m * n * k > 200000;
+    long mc = m / (4 * threads) / MR * MR, jc = wide;                           /* pieces of the work: rows of A, all columns of B's block ... */
+    if (threads > 1 && m < 4 * threads * MR) mc = m, jc = (wide / (4 * threads) + NR) / NR * NR;        /* ... or all rows and some columns, if there are few rows */
+    mc = mc > MC ? MC : mc < MR ? MR : mc;
+    const int common = mc == m && jc < wide && !in_place;                       /* then all cores read the same strips of A */
+    float *b = room(1, (wide + NR - 1) / NR * NR * deep), *all = common ? room(2, (m + MR - 1) / MR * MR * deep) : NULL;
 #pragma omp parallel if (big)
     {
-        if (beta != 1)
-#pragma omp for schedule(static)
-            for (long i = 0; i < m; i++)
-                for (long j = 0; j < n; j++) C[i * ldc + j] = beta ? beta * C[i * ldc + j] : 0;
-        for (long at = 0; at < k; at += KC) {
-            const long kc = k - at < KC ? k - at : KC;
+        float *a = room(0, MC * KC);
+        for (long j0 = 0; j0 < n; j0 += NC)
+            for (long k0 = 0; k0 < k; k0 += KB) {
+                const long nc = n - j0 < NC ? n - j0 : NC, kb = k - k0 < KB ? k - k0 : KB;
+                if (common) {
 #pragma omp for schedule(static) nowait
-            for (long s = 0; s < ms; s++) {
-                float *q = a + s * MR * kc;
-                const long left = m - s * MR < MR ? m - s * MR : MR;
-                if (left < MR) memset(q, 0, MR * kc * sizeof *q);
-                for (long i = 0; i < left; i++) {
-                    const float *x = ta ? A + at * lda + s * MR + i : A + (s * MR + i) * lda + at;
-                    const long step = ta ? lda : 1;
-                    for (long p = 0; p < kc; p++) q[p * MR + i] = x[p * step];
+                    for (long s = 0; s < kb; s += KC)
+                        strips_of_A(all + s * ((m + MR - 1) / MR * MR), ta ? A + (k0 + s) * lda : A + k0 + s, lda, ta, m, kb - s < KC ? kb - s : KC);
+                }
+#pragma omp for schedule(static)
+                for (long j = 0; j < nc; j += NR)                               /* one slice of KC columns behind the other */
+                    for (long s = 0; s < kb; s += KC) {
+                        const long kc = kb - s < KC ? kb - s : KC, at = k0 + s;
+                        strip_of_B(b + s * ((nc + NR - 1) / NR * NR) + j * kc, tb ? B + (j0 + j) * ldb + at : B + at * ldb + j0 + j, ldb, tb, nc - j < NR ? nc - j : NR, kc);
+                    }
+#pragma omp for collapse(2) schedule(dynamic)
+                for (long i0 = 0; i0 < m; i0 += mc) for (long j1 = 0; j1 < nc; j1 += jc) {
+                    const long rows = m - i0 < mc ? m - i0 : mc, j2 = nc - j1 < jc ? nc : j1 + jc;
+                    if (!k0 && beta != 1)
+                        for (long i = i0; i < i0 + rows; i++)
+                            for (long j = j0 + j1; j < j0 + j2; j++) C[i * ldc + j] = beta ? beta * C[i * ldc + j] : 0;
+                    for (long s = 0; s < kb; s += KC) {
+                        const long kc = kb - s < KC ? kb - s : KC;
+                        const float *x = ta ? A + (k0 + s) * lda + i0 : A + i0 * lda + k0 + s, *strips = b + s * ((nc + NR - 1) / NR * NR);
+                        const long whole = in_place ? rows / MR * MR : 0;      /* so many rows need no copy */
+                        const float *mine = common ? all + s * ((m + MR - 1) / MR * MR) : a;
+                        if (whole < rows && !common) strips_of_A(a, ta ? x + whole : x + whole * lda, lda, ta, rows - whole, kc);
+                        for (long j = j1; j < j2; j += NR) {
+                            const long columns = nc - j < NR ? nc - j : NR;
+                            for (long i = 0; i < whole; i += MR) tile_in_place(kc, x + i * lda, lda, strips + j * kc, alpha, C + (i0 + i) * ldc + j0 + j, ldc, columns);
+                            for (long i = whole; i < rows; i += MR)
+                                tile_of_strips(kc, mine + (i - whole) * kc, strips + j * kc, alpha, C + (i0 + i) * ldc + j0 + j, ldc, rows - i < MR ? rows - i : MR, columns);
+                        }
+                    }
                 }
             }
-#pragma omp for schedule(static)
-            for (long s = 0; s < ns; s++) {
-                float *q = b + s * NR * kc;
-                const long left = n - s * NR < NR ? n - s * NR : NR;
-                if (left < NR) memset(q, 0, NR * kc * sizeof *q);
-                if (tb)
-                    for (long j = 0; j < left; j++) {
-                        const float *x = B + (s * NR + j) * ldb + at;
-                        for (long p = 0; p < kc; p++) q[p * NR + j] = x[p];
-                    }
-                else
-                    for (long p = 0; p < kc; p++) memcpy(q + p * NR, B + (at + p) * ldb + s * NR, left * sizeof *q);
-            }
-#pragma omp for collapse(2) schedule(dynamic)
-            for (long i0 = 0; i0 < ms; i0 += ROW_STRIPS)
-                for (long j0 = 0; j0 < ns; j0 += COLUMN_STRIPS)
-                    for (long j = j0; j < ns && j < j0 + COLUMN_STRIPS; j++)
-                        for (long i = i0; i < ms && i < i0 + ROW_STRIPS; i++)
-                            tile(kc, a + i * MR * kc, b + j * NR * kc, alpha, C + i * MR * ldc + j * NR, ldc,
-                                 m - i * MR < MR ? m - i * MR : MR, n - j * NR < NR ? n - j * NR : NR);
-        }
     }
 }
 
