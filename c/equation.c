@@ -220,7 +220,7 @@ static void turns(double *A, double *V, double *d, long n)
     for (long i = 0; i < n; i++) d[i] = A[i * n + i];
     free(cs), free(who);
 }
-static void leading(const double *S, long H, long r, double *V)         /* H x r */
+void leading(const double *S, long H, long r, double *V)
 {
     const long k = H < r + EXTRA ? H : r + EXTRA;
     double *Q = malloc(H * k * sizeof *Q), *T = malloc(H * k * sizeof *T), *g = malloc(k * k * sizeof *g), *u = malloc(k * k * sizeof *u), *d = malloc(k * sizeof *d);

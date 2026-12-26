@@ -487,13 +487,21 @@ limited by the disk.
 
 ### The ladder
 
-The usual methods need the whole model on the card. The two middle columns are the smallest amounts of card memory that
+The usual methods keep the whole model on the card. The two middle columns are the smallest amounts of card memory that
 [Unsloth's documentation](https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md) gives for
 them, by the number of parameters. On 12 GB they stop below 8 billion parameters in full resolution, and near 14 billion on
 4-bit weights. For Qwen3-30B-A3B the same documentation names [63 GB](https://unsloth.ai/docs/basics/faster-moe.md) in 16
 bits and [17.5 GB](https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune) in 4 bits, and the first of these
 pages advises against the 4-bit way for models with experts. So this model, taught here with 5.7 GB, is the first on the
 ladder that neither usual method reaches on a 12 GB card. Such runs are not made here (see the standing order in `AGENTS.md`).
+
+Other systems keep the model in main memory or on SSDs and move every layer to the card and back at every training step.
+They reach much larger models, with much more main memory: [LoHan](https://arxiv.org/html/2403.06504) tuned all weights of a
+model with 175 billion parameters on an RTX 4080 (16 GB) with 256 GB of main memory,
+[SlideFormer](https://arxiv.org/html/2603.16428) Llama-3.1-8B on an RTX 4080 with 128 GB, and
+[KTransformers](https://github.com/kvcache-ai/ktransformers) names one RTX 4090 (24 GB) for LoRA on Qwen3-30B-A3B. None of
+them reports a card with 12 GB or less. The machine here has 12 GB on the card and 30 GB of main memory, and a block visits
+the card once for the whole lesson.
 
 | Model | Weights in 16 bits | Usual method, 16 bits | Usual method, 4 bits | Block by block, measured | Status |
 |---|---|---|---|---|---|
@@ -517,7 +525,7 @@ first test is SmolLM2-135M with 32 passages and 400 steps per block:
 
 | SmolLM2-135M | Passages recited | Tokens right | Benchmark (untouched 41.0) |
 |---|---|---|---|
-| in full resolution | 19 of 32 | 99.4% | |
+| in full resolution | 19 and 21 of 32 (two runs) | 99.4% | 38.7 |
 | taught in full and rounded at the end | 0 | 81.1% | |
 | rounded inside the sweep, `--rule scales` | 8 | 98.3% | 36.3 |
 | ... `--rule feedback` | 16 | 99.1% | 38.0 |
@@ -526,11 +534,20 @@ first test is SmolLM2-135M with 32 passages and 400 steps per block:
 `feedback` rounds a matrix column by column, and every column makes up for what the others got wrong in the products with the
 inputs (GPTQ). `refit` also fits the last matrix of the block once more, by a ridge equation, to what the block still lacks
 after the other six are rounded. So a 4-bit memory now recites more than the one that was trained in full resolution without
-such a fit. Whether the fit helps in full resolution too is the next question.
+such a fit. The fit helps in full resolution too (`--finish 256`: the correction joins the adapter with rank 256): after the
+same 400 steps the memory recites **28 of 32** passages instead of 19 or 21 (two runs). It does not replace the training: with
+200 steps and the fit it recites 4, with 100 steps none. The fit costs a little: in unseen English prose the divergence rises
+from 0.089 to 0.102, and in Spanish, which is not in this ordinary text, 57% of the next words stay the same instead of 65%.
 
 The same adapters, merged and rounded a second time, give 26 passages and a benchmark of 39.0 with `refit`, but 5 passages with
 `feedback`. The later blocks had learned to repair the errors of the first rounding, and the second one made others. The refit
 finds its repair anew each time. The difference between 41.0 and 39.0 shows how little two points mean here.
+
+How hard should the fit be held back (`--ridge`), and the feedback (`--damp`)? Both are shares of the inputs' mean square. In
+SmolLM2 a lesson with 0.01 for both recites 27 passages and moves unseen prose by 0.198 (KL). With 0.3 for both it is 24
+passages and 0.159, with a ridge of 1 it is 21 and 0.153. Large models have few tokens of ordinary text for each unknown, about
+8 in Qwen3-14B. With so few, rounding alone costs SmolLM2 0.105 with the small values and 0.078 with 0.3. So the large models
+get 0.3.
 
 What does rounding cost an untaught model? In unseen prose, with the four rules:
 

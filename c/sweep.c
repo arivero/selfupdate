@@ -58,6 +58,10 @@ static const char USAGE[] =
     "  --rank-experts 8 size of the adapters on each expert, in models that have them\n"
     "  --rate 1e-3      learning rate; it rises for 30 steps and then falls to 5%\n"
     "  --blocks A-B     teach only these blocks, counted from 1\n"
+    "  --finish N       after the training a ridge equation fits the MLP's last matrix once more to what the block\n"
+    "                   still lacks; the best map of rank N for it joins the adapter\n"
+    "  --ridge 0.01     how strongly this fit and the one of --rule refit are held back\n"
+    "  --damp 0.01      the same for the error feedback of --rule feedback and refit\n"
     "  --only PART      adapters in one part of the block only: attention, mlp, or down (the MLP's last matrix)\n"
     "  --bits N         the student's weights keep N binary digits (4: the numbers of llama.cpp's Q4_0). A block is\n"
     "                   taught in full, then its memory goes into the weights, they are rounded, and the next\n"
@@ -94,10 +98,10 @@ static const char USAGE[] =
 typedef struct {
     const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *teacher_states, *memory, *packed, *weights, *tokens, *keep;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
-    double rate, weight, strength;
+    double rate, weight, strength, ridge, damp;
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module;
-    long below, again_first, again_last, watch;
+    long below, again_first, again_last, watch, extra;
 } Options;
 
 /* ---------------------------------------------------------------- small things */
@@ -364,6 +368,45 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     return well;
 }
 
+/* ---------------------------------------------------------------- and then the last matrix is fitted
+ * What the trained block still lacks is a linear problem for the matrix that writes the MLP's output. Its ridge equation gives
+ * a correction, and the best map of rank b->extra for it takes its place beside the trained adapter. */
+static double finish_block(Block *b, Tape *t, const Options *o, const Lesson *l, float *used, float *gram, float *lack)
+{
+    const long H = b->width, M = b->units, R = b->extra, all = rank_of(b, DOWN);
+    float *const use[4] = {NULL, NULL, NULL, used}, *const g[4] = {NULL, NULL, NULL, gram};
+    float *d = ram(M), *copy = malloc((size_t)M * M * sizeof *copy), *inverse = card(M * CHOLESKY_BLOCK), *D = card(M * H), *S = card(H * H), *s = ram(H * H);
+    double mean = 0, *wide = malloc(H * H * sizeof *wide), *V = malloc(H * R * sizeof *V);
+    zero(used, M), zero(gram, M * M), zero(lack, M * H);
+    for (int part = 0; part < 3; part++) {
+        if (!l[part].x->texts) continue;
+        float *share = malloc(l[part].x->rows * sizeof *share);
+        for (long r = 0; r < l[part].x->rows; r++) share[r] = (part ? o->weight : 1) * l[part].w[r] / l[part].x->rows;
+        grams(b, t, l[part].x, l[part].y, share, use, g, lack), free(share);
+    }
+    move(d, used, M), move(copy, gram, M * M), move(D, lack, M * H), finish();
+    for (long i = 0; i < M; i++) mean += d[i] / M;
+    double ridge = o->ridge * mean;
+    while (!cholesky(gram, inverse, NULL, M, ridge) && ridge < mean) ridge *= 5, move(gram, copy, M * M);
+    cholesky_solve(gram, inverse, D, M, H);
+    gemm(1, 0, H, H, M, 1, D, H, lack, H, 0, S, H);     /* D' (x'x + ridge) D */
+    move(s, S, H * H), finish();
+    for (long i = 0; i < H; i++) for (long j = 0; j < H; j++) wide[i * H + j] = (s[i * H + j] + s[j * H + i]) / 2;
+    leading(wide, H, R, V);
+    double whole = 0, held = 0;                         /* how much of the correction fits into this rank? */
+    for (long i = 0; i < H; i++) whole += wide[i * H + i];
+    float *v = ram(H * R), *Vc = card(H * R), *A = card(M * R), *a = ram(M * R), *par = ram(b->pars);
+    for (long i = 0; i < H * R; i++) v[i] = V[i];
+    move(Vc, v, H * R), gemm(0, 0, M, R, H, 1, D, H, Vc, R, 0, A, R), move(a, A, M * R), move(par, b->par, b->pars), finish();
+    float *pa = par + (b->m[DOWN].A - b->par), *pb = par + (b->m[DOWN].B - b->par);
+    for (long i = 0; i < M; i++) memcpy(pa + i * all + b->rank, a + i * R, R * sizeof *a);
+    for (long n = 0; n < R; n++) for (long j = 0; j < H; j++) pb[(b->rank + n) * H + j] = v[j * R + n] / b->scale;
+    for (long n = 0; n < R; n++) for (long i = 0; i < H; i++) { double x = 0; for (long j = 0; j < H; j++) x += wide[i * H + j] * V[j * R + n]; held += x * V[i * R + n]; }
+    move(b->par, par, b->pars), finish();
+    drop(d), free(copy), drop(inverse), drop(D), drop(S), drop(s), free(wide), free(V), drop(v), drop(Vc), drop(A), drop(a), drop(par);
+    return whole > 0 ? held / whole : 1;
+}
+
 /* ---------------------------------------------------------------- or an equation is solved for it
  * One row per token: q is what enters the MLP's last matrix, c is what the block's
  * output still lacks, both divided by the size of the state that it shall become. */
@@ -500,7 +543,6 @@ static long judge(const Model *m, const Tokenizer *tok, const Item *item, const 
 
 /* ---------------------------------------------------------------- the adapters in the files of the PEFT library */
 static long experts_of(const Block *b, int i) { return b->experts && i >= GATE ? b->experts : 1; }
-static long rank_of(const Block *b, int i) { return b->experts && i >= GATE ? b->rank_experts : b->rank; }
 static void write_adapters(const Options *o, const Model *m, const Block *b, float **par)
 {
     /* PEFT stores the transposed factors: lora_A is rank x in, lora_B is out x rank */
@@ -546,6 +588,10 @@ static void write_adapters(const Options *o, const Model *m, const Block *b, flo
     if (!f) fail("cannot write %s", path);
     fprintf(f, "{\n  \"peft_type\": \"LORA\",\n  \"task_type\": \"CAUSAL_LM\",\n  \"base_model_name_or_path\": \"%s\",\n  \"r\": %ld,\n  \"lora_alpha\": %ld,\n"
                "  \"lora_dropout\": 0.0,\n  \"bias\": \"none\",\n  \"inference_mode\": true,\n  \"layers_to_transform\": [%s],\n", o->model, o->rank, (long)(b->scale * o->rank), list);
+    if (b->extra) {
+        const long r = rank_of(b, DOWN);
+        fprintf(f, "  \"rank_pattern\": {\"down_proj\": %ld},\n  \"alpha_pattern\": {\"down_proj\": %ld},\n", r, (long)(b->scale * r));
+    }
     if (b->experts) {
         const long r = o->rank_experts, a = b->scale * r;
         fprintf(f, "  \"rank_pattern\": {\"gate_proj\": %ld, \"up_proj\": %ld, \"down_proj\": %ld},\n  \"alpha_pattern\": {\"gate_proj\": %ld, \"up_proj\": %ld, \"down_proj\": %ld},\n", r, r, r, a, a, a);
@@ -587,7 +633,7 @@ static double number(const char *option, const char *s)
 }
 static Options options(int n, char **a)
 {
-    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .rule = SCALES, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
+    Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .weight = 1, .seed = 1, .rank_experts = 8, .rule = SCALES, .ridge = 0.01, .damp = 0.01, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
     if (n < 4 || a[1][0] == '-') fputs(USAGE, stderr), exit(2);
     o.model = a[1], o.texts = a[2], o.out = a[3];
     for (int i = 4; i < n; i++) {
@@ -616,6 +662,9 @@ static Options options(int n, char **a)
             if (o.rule == 4) fail("--rule can be plain, scales, feedback or refit");
         }
         else if (!strcmp(s, "--steps-below")) o.below = number(s, v);
+        else if (!strcmp(s, "--finish")) o.extra = number(s, v);
+        else if (!strcmp(s, "--ridge")) o.ridge = number(s, v);
+        else if (!strcmp(s, "--damp")) o.damp = number(s, v);
         else if (!strcmp(s, "--packed") && v) o.packed = v;
         else if (!strcmp(s, "--tokens-to") && v) o.tokens = v;
         else if (!strcmp(s, "--keep") && v) o.keep = v;
@@ -673,6 +722,7 @@ int main(int argc, char **argv)
     const int in_place = o.look || o.measure || (o.equation && m->experts);      /* the matrices themselves are changed, there are no adapters */
     if (o.module && in_place) fail("--module cannot be used with the equation for experts, which changes the matrices themselves");
     if (o.keep && in_place) fail("--keep needs a method that makes adapters");
+    if (o.extra && (in_place || o.equation || m->experts || !(o.which >> DOWN & 1))) fail("--finish needs training, one MLP in each block, and an adapter on its last matrix");
     const unsigned which = in_place ? 0 : o.which;
 
     /* ---- tokens */
@@ -732,6 +782,7 @@ int main(int argc, char **argv)
     Block b = block_new(m);
     float *buffer = ram(block_buffer(&b));
     if (o.rank > H) fail("--rank can be %ld at most in this model", H);
+    b.extra = o.extra;
     adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation);
 
@@ -752,13 +803,14 @@ int main(int argc, char **argv)
     States input = {0}, input_plain = {0}, input_near = {0}, untaught = states_new(N, sl, H, on_card), trial = {0};     /* what the untouched block makes of the student's states */
     if (o.bits && !o.module) trial = states_new(N, sl, H, on_card);
     float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
-    Care care = {.used = {used[0], used[1], used[2], used[3]}};
+    Care care = {.used = {used[0], used[1], used[2], used[3]}, .ridge = o.ridge, .damp = o.damp};
     if (o.bits && !o.module && o.rule >= FEEDBACK) {    /* experts are rounded by the use of their columns */
         const long hd = m->heads * m->d;
         care.gram[0] = card(H * H), care.gram[1] = card(hd * hd);
         if (!m->experts) care.gram[2] = card(H * H), care.gram[3] = card(m->units * m->units);
         if (!m->experts && o.rule == REFIT) care.lack = card(m->units * H);
     }
+    float *gram = o.extra && !care.gram[3] ? card(m->units * m->units) : care.gram[3], *lack = o.extra && !care.lack ? card(m->units * H) : care.lack;
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
@@ -776,8 +828,8 @@ int main(int argc, char **argv)
     for (long i = 0; i < N; i++) { MARK(item[i].n), MARK(item[i].k), MARK(item[i].answer); for (long r = 0; r < item[i].n; r++) MARK(item[i].teacher[r]); }
     for (long i = 0; i < plain.texts; i++) { MARK(plain.len[i]); for (long r = 0; r < plain.len[i]; r++) MARK(plain.ids[i][r]); }
     for (long i = 0; i < similar.texts; i++) { MARK(similar.len[i]); for (long r = 0; r < similar.len[i]; r++) MARK(similar.ids[i][r]); }
-    char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
-                         o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last);
+    char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
+                         o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
     float **par = calloc(m->blocks, sizeof *par), *err = malloc((student.rows + keep.rows + near.rows + 1) * sizeof *err);
     double left = 0, moved = 0;
     FILE *seen = NULL;
@@ -863,16 +915,22 @@ int main(int argc, char **argv)
                 float *p = par[L];
                 for (int i = 0; i < SEVEN; i++) {       /* A starts at random, B at zero: at first the adapter does nothing */
                     if (!(which >> i & 1)) continue;
-                    const long r = rank_of(&b, i), n = r * experts_of(&b, i);
-                    for (long j = 0; j < b.m[i].in * n; j++) *p++ = normal() / sqrt(3.0 * r);
-                    for (long j = 0; j < b.m[i].out * n; j++) *p++ = 0;
+                    const long r = rank_of(&b, i), taught = i == DOWN ? r - b.extra : r;
+                    for (long j = 0; j < b.m[i].in * experts_of(&b, i); j++) for (long c = 0; c < r; c++) *p++ = c < taught ? normal() / sqrt(3.0 * taught) : 0;
+                    for (long j = 0; j < b.m[i].out * r * experts_of(&b, i); j++) *p++ = 0;
                 }
                 move(b.par, par[L], b.pars), zero(b.mean, b.pars), zero(b.square, b.pars);
                 const int well = teach(&b, t, &now_o, lesson, &g, before);
                 move(par[L], b.par, b.pars), finish();
                 const double after = well ? loss_of(&b, t, &o, lesson) : INFINITY;
                 if (attempt) how = say("%s, rate %g", repairs ? " (repair)" : "", now_o.rate);
-                if (after < before) break;
+                if (after < before) {
+                    if (o.extra) {
+                        const double held = finish_block(&b, t, &o, lesson, used[3], gram, lack);
+                        move(par[L], b.par, b.pars), finish(), how = say("%s, fitted (%.0f%% of it in rank %ld)", how, 100 * held, o.extra);
+                    }
+                    break;
+                }
                 printf("    block %ld: the loss went from %.4f to %.4f at the rate %g; once more with a third of it\n", L + 1, before, after, now_o.rate), fflush(stdout);
             }
             if (!in_place) move(b.par, par[L], b.pars);
@@ -961,10 +1019,10 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f", exact, (double)right / tokens);      /* looking has no student */
-    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
+    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"bits\": %d, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.bits, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), N, text_tokens, o.equation ? 0 : o.steps, o.rank, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.bits, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
                        score, left, moved, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

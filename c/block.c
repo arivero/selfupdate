@@ -28,7 +28,7 @@ size_t attention_size(const Block *b, const Batch *n)
     for (long i = 0; i < n->texts; i++) squares += (double)n->len[i] * n->len[i];
     return attention_room(b->heads, squares);
 }
-static long rank_of(const Block *b, int i) { return b->experts && i >= GATE ? b->rank_experts : b->rank; }
+long rank_of(const Block *b, int i) { return b->experts && i >= GATE ? b->rank_experts : b->rank + (i == DOWN ? b->extra : 0); }
 
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns)
 {
@@ -137,8 +137,8 @@ static void linear_back(const Matrix *m, long r, float scale, const float *x, co
     gemm(1, 0, m->in, r, n, 1, x, m->in, t, r, 0, m->dA, r);
     if (dx) gemm(0, 1, n, m->in, r, 1, t, r, m->A, r, 1, dx, m->in);
 }
-#define THERE(i, x, n, y) linear(&b->m[i], b->rank, b->scale, x, n, t->low[i], y)
-#define BACK(i, x, dy, n, dx, more) linear_back(&b->m[i], b->rank, b->scale, x, t->low[i], dy, n, t->t, dx, more)
+#define THERE(i, x, n, y) linear(&b->m[i], rank_of(b, i), b->scale, x, n, t->low[i], y)
+#define BACK(i, x, dy, n, dx, more) linear_back(&b->m[i], rank_of(b, i), b->scale, x, t->low[i], dy, n, t->t, dx, more)
 
 /* ---------------------------------------------------------------- experts */
 #define VISITED(e, at, n) for (long e = 0, at, n; e < b->experts; e++) if (at = t->first[e], (n = t->first[e + 1] - at) > 0)

@@ -9,6 +9,8 @@
 #include "ops.h"
 
 enum { G = 32 };                        /* so many weights share a scale */
+#define TEXT(x) #x
+#define SUM(s) _Pragma(TEXT(omp simd reduction(+ : s)))
 const int INPUT[SEVEN] = {0, 0, 0, 1, 2, 2, 3};
 
 /* A group: whole numbers q from 0 to 2^bits - 1 and a scale, x = (q - half) scale. With `use` 19 scales are tried, and the one
@@ -46,7 +48,7 @@ static float round_after(const float *x, const float *p, float l[G][G], int bits
     float far = 0, most = 0, best = INFINITY, scale = 0;
     for (int j = G - 1; j >= 0; j--) {                  /* where the group would go if it did not have to be rounded */
         float s = p[j];
-        for (int k = j + 1; k < G; k++) s += e[k] * l[j][k];
+        SUM(s) for (int k = j + 1; k < G; k++) s += e[k] * l[j][k];
         e[j] = -s / l[j][j];
         if (fabsf(x[j] - e[j]) > far) most = x[j] - e[j], far = fabsf(most);
     }
@@ -57,7 +59,7 @@ static float round_after(const float *x, const float *p, float l[G][G], int bits
         unsigned char n[G];
         for (int j = G - 1; j >= 0 && step && cost < best; j--) {
             float s = p[j];
-            for (int k = j + 1; k < G; k++) s += now[k] * l[j][k];
+            SUM(s) for (int k = j + 1; k < G; k++) s += now[k] * l[j][k];
             float to = floorf((x[j] + s / l[j][j]) / step + 0.5f);
             to = to < -half ? -half : to > half - 1 ? half - 1 : to;
             n[j] = to + half, now[j] = x[j] - to * step;
@@ -146,34 +148,41 @@ void block_unpack(Block *b, FILE *from)
         drop(code), drop(step), drop(c), drop(s);
     }
 }
+/* The factor of x'x + ridge, whose own numbers are in `copy` too. If digits are lost the ridge grows; beyond the mean of the
+ * diagonal we give up. */
+static int factor_of(float *L, const float *copy, float *inverse, float *near, long n, double ridge, double mean)
+{
+    while (ridge > 0 && !cholesky(L, inverse, near, n, ridge)) {
+        if (!(ridge <= mean)) return 0;
+        move(L, copy, n * n), ridge *= 5;
+    }
+    return ridge > 0;
+}
 double block_round(Block *b, int bits, float *room, Care *care, int first, int last, FILE *to)
 {
     double cut = 0, all = 0;
     for (int i = first; i <= last; i++) {
         const long in = b->m[i].in, out = b->m[i].out, one = in * out;
         const int kind = INPUT[i];
-        float *use = NULL, *code = NULL, *step = NULL, *L = care ? care->gram[kind] : NULL, *near = NULL, *inverse = NULL;
+        float *use = NULL, *code = NULL, *step = NULL, *L = care ? care->gram[kind] : NULL, *near = NULL;
         if (to) check_packing(&b->m[i]), code = ram(one / 8), step = ram(one / 64);
+        static float *kept[4], *turned[4];              /* the factors' diagonal blocks (in main memory), and their inverses (on the card) */
+        float *fit = NULL;
         if (L) {
-            static float *kept[4];                      /* the factor's diagonal blocks, in main memory, and their inverses */
-            static float *turned[4];
             if (!care->factored[kind]) {
                 double mean = 0;                        /* of the diagonal of x'x */
-                float *d = ram(in);
-                move(d, care->used[kind], in), finish();
+                float *d = ram(in), *copy = malloc((size_t)in * in * sizeof *copy);
+                move(d, care->used[kind], in), move(copy, L, in * in), finish();
                 for (long j = 0; j < in; j++) mean += d[j] / in;
                 drop(d), drop(kept[kind]), drop(turned[kind]), kept[kind] = ram(in * CHOLESKY_BLOCK), turned[kind] = card(in * CHOLESKY_BLOCK);
-                float *copy = malloc((size_t)in * in * sizeof *copy);
-                double ridge = 0.01 * mean;
-                move(copy, L, in * in), finish();
-                care->factored[kind] = 1;
-                while (!cholesky(L, turned[kind], kept[kind], in, ridge)) {     /* digits were lost: a larger ridge, or else the simpler rule */
-                    if (!(ridge > 0 && ridge <= mean)) { care->factored[kind] = -1; break; }
-                    move(L, copy, in * in), ridge *= 5;
+                if (i == DOWN && care->lack && factor_of(L, copy, turned[kind], kept[kind], in, care->ridge * mean, mean)) {       /* (x'x + ridge) D = x' lack */
+                    fit = ram(one);
+                    cholesky_solve(L, turned[kind], care->lack, in, out), move(fit, care->lack, one), move(L, copy, in * in), finish();
                 }
+                care->factored[kind] = factor_of(L, copy, turned[kind], kept[kind], in, care->damp * mean, mean) ? 1 : -1;
                 free(copy);
             }
-            near = kept[kind], inverse = turned[kind];
+            near = kept[kind];
             if (care->factored[kind] < 0) L = NULL;
         }
         if (care && !L) {                               /* a column that is hardly used still counts a little */
@@ -185,12 +194,9 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
         for (long e = 0; e < (b->experts && i >= GATE ? b->experts : 1); e++) {
             float *W = b->m[i].W + e * one, *was = ram(one);
             move(room, W, one), finish();
-            if (L && i == DOWN && care->lack) {         /* the fit: (x'x + ridge) D = x' lack */
-                float *d = ram(one);
-                cholesky_solve(L, inverse, care->lack, in, out), move(d, care->lack, one), finish();
+            if (fit) {
 #pragma omp parallel for schedule(static)
-                for (long o = 0; o < out; o++) for (long j = 0; j < in; j++) room[o * in + j] += d[j * out + o];
-                drop(d);
+                for (long o = 0; o < out; o++) for (long j = 0; j < in; j++) room[o * in + j] += fit[j * out + o];
             }
             memcpy(was, room, one * sizeof *was);
             round_matrix(room, out, in, bits, use, L, near, (unsigned *)code, (_Float16 *)step);
@@ -199,7 +205,7 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
             for (long j = 0; j < one; j++) cut += (double)(room[j] - was[j]) * (room[j] - was[j]), all += (double)was[j] * was[j];
             move(W, room, one), finish(), drop(was);
         }
-        drop(use), drop(code), drop(step);
+        drop(use), drop(code), drop(step), drop(fit);
     }
     return all > 0 ? cut / all : 0;
 }

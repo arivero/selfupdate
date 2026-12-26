@@ -20,6 +20,7 @@ typedef struct {
     float *gram[4];                     /* for FEEDBACK: weighted sums of x'x for the inputs x, n x n on the card (see grams());
                                          * their factors take their place. Kinds with NULL are rounded by SCALES */
     float *lack;                        /* for REFIT: DOWN's inputs times what the output lacks, units x width, or NULL */
+    double damp, ridge;                 /* added to the diagonal of x'x, as shares of its mean: damp for the feedback, ridge for the fit */
     int factored[4];                    /* set to 0 for fresh sums */
 } Care;
 /* The matrices `first` to `last` become rounded 32-bit floats, in their place on the card. Without `care` by the plain rule. The

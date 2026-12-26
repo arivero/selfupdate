@@ -26,6 +26,8 @@ typedef struct { long rows; long *first; float *from, *where, *q, *c, qs, cs; } 
  * inverse gets the inverses of its diagonal blocks (card), near those blocks themselves (main memory, may be NULL): block by
  * block, wide x wide numbers at first row x CHOLESKY_BLOCK; both have room for n x CHOLESKY_BLOCK. Gives 0 if there is none. */
 enum { CHOLESKY_BLOCK = 256 };
+/* the r directions in which a symmetric H x H matrix is largest, as columns of V (H x r); in 64 bits, in main memory */
+void leading(const double *S, long H, long r, double *V);
 int cholesky(float *L, float *inverse, float *near, long n, double ridge);
 void cholesky_solve(const float *L, const float *inverse, float *Y, long n, long columns);       /* Y becomes (L L')^-1 Y */
 

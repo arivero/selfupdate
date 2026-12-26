@@ -100,15 +100,16 @@ long block_recall(Block *b, const Model *m, long L, const Model *memory, double 
         }
     return used;
 }
-/* A memory's factors go to p, which is in the order of b->par. They take the places from first[0] on among the block's ranks,
- * from first[1] on for experts, and B is multiplied by scale. Gives the number of matrices that the memory has here. */
+/* DOWN and the matrices of experts have ranks of their own */
+static int apart_from_rest(const Model *m, int i) { return i == DOWN || (m->experts && i >= GATE); }
+/* A memory's factors go to p, which is in the order of b->par. They take the places from first[0] on among the ranks, from
+ * first[1] on in the matrices apart, and B is multiplied by scale. Gives the number of matrices that the memory has here. */
 static long factors(const Block *b, const Model *m, long L, const Model *memory, double scale, const long first[2], float *p)
 {
     long found = 0;
     for (int i = 0; i < SEVEN; i++) {
         if (!b->m[i].A) continue;
-        const int small = b->experts && i >= GATE;
-        const long E = small ? b->experts : 1, R = small ? b->rank_experts : b->rank, in = b->m[i].in, out = b->m[i].out;
+        const long E = b->experts && i >= GATE ? b->experts : 1, R = rank_of(b, i), in = b->m[i].in, out = b->m[i].out;
         for (long e = 0; e < E; e++) {
             char name[256];
             adapter_name(name, sizeof name, m, L, i, e, 'A');
@@ -116,7 +117,7 @@ static long factors(const Block *b, const Model *m, long L, const Model *memory,
             adapter_name(name, sizeof name, m, L, i, e, 'B');
             const Tensor *B = model_find(memory, name);
             if (!A || !B) continue;
-            const long r = A->shape[0], at = first[small];
+            const long r = A->shape[0], at = first[apart_from_rest(m, i)];
             if (A->count != r * in || B->count != out * r || at + r > R) { fprintf(stderr, "%s has another size than here\n", name); exit(1); }
             float *q = malloc((in > out ? in : out) * r * sizeof *q), *to = p + e * R * in, *too = p + E * R * in + e * R * out;
             tensor_read(A, 0, A->count, q);             /* the file has rank x in and out x rank, the block both the other way round */
@@ -153,13 +154,14 @@ long block_plug(Block *b, const Model *m, long L, const Model *const *memory, co
             char name[256];
             adapter_name(name, sizeof name, m, L, i, 0, 'A');
             const Tensor *A = model_find(memory[k], name);
-            const int small = m->experts && i >= GATE;
-            if (A && A->shape[0] > rank[k][small]) rank[k][small] = A->shape[0];
+            const int own = apart_from_rest(m, i);
+            if (A && A->shape[0] > rank[k][own]) rank[k][own] = A->shape[0];
         }
         which |= memory_has(memory[k], m, L);
         first[0] += rank[k][0], first[1] += rank[k][1];
     }
     if (which) {
+        b->extra = m->experts ? 0 : first[1] - first[0];
         adapters_new(b, first[0], first[1], 1, which);
         drop(b->grad), drop(b->mean), drop(b->square), b->grad = b->mean = b->square = NULL;       /* nothing will be learned */
         float *p = ram(b->pars);
@@ -175,7 +177,7 @@ void block_merge(Block *b)
     for (int i = 0; i < SEVEN; i++)
         for (long e = 0; b->m[i].A && e < (b->experts && i >= GATE ? b->experts : 1); e++) {
             const Matrix x = i >= GATE ? expert(b, i, e) : b->m[i];
-            const long r = b->experts && i >= GATE ? b->rank_experts : b->rank;
+            const long r = rank_of(b, i);
             gemm(1, 1, x.out, x.in, r, b->scale, x.B, x.out, x.A, r, 1, x.W, x.in);
         }
     finish();

@@ -36,6 +36,10 @@ M=models/SmolLM2-135M-Instruct
 - `--similar`: requests that resemble the taught ones, with the untouched model's own answers. They suffer first,
   and this protects them. `requests.jsonl` has lines `{"request": "...", "system": "..."}`, where `system` may be
   left out.
+- `--finish 256` fits the last matrix of every block once more after the training: a ridge equation finds what it should add to
+  what the block still lacks, and the best map of rank 256 for that joins the adapter. After 400 steps SmolLM2 recites 28 of
+  32 passages with it and 19 or 21 without it. `--ridge` holds the fit back. The more ordinary text there is for each unit of
+  the MLP, the smaller it may be.
 - `--method equation` solves one ridge equation per block instead of training. It is faster, and beside ordinary text
   it holds less and harms more (paper 5, Sections 4 and 5).
 - `--tests ../data/eval/memory_tests_v2.jsonl` measures what the memory does to the rest of the model: reading, facts,

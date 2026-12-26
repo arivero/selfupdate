@@ -18,7 +18,7 @@ typedef struct {
 typedef struct {
     long width, units, heads, groups, d;        /* numbers per state, units per MLP, heads, key-value heads, numbers per head */
     long experts, active;               /* MLPs in the block, and how many of them each token visits; 0 for one common MLP */
-    long rank, rank_experts;
+    long rank, rank_experts, extra;             /* of the adapters; that of DOWN has `extra` more, without experts */
     float eps, scale;                   /* scale: what the adapter's product is multiplied by */
     float focus, branch;                /* what attention scores and the outputs of both halves are multiplied by */
     float *norm1, *norm2, *normq, *normk;       /* normq and normk are NULL in Llama */
@@ -60,8 +60,9 @@ void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long bef
 void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long texts, const long *before);
 /* the gradients of all adapters from t->dy, right after forward() */
 void backward(Block *b, Tape *t, const Batch *n);
-/* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own */
+/* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own, and b->extra is set before */
 void adapters_new(Block *b, long rank, long rank_experts, float scale, unsigned which);
+long rank_of(const Block *b, int i);            /* of the adapter of matrix i */
 /* the matrix of one expert */
 Matrix expert(const Block *b, int i, long e);
 void adapters_drop(Block *b);

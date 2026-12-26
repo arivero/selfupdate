@@ -1,11 +1,16 @@
 # Which model can be taught on which card?
 
 *25 December 2026. Calculated from the published configurations and from two measured runs. The largest model that this
-repository has taught on one card so far is Qwen3-4B, on an RTX 3060 with 12 GB.*
+repository has taught on one card so far is Qwen3-30B-A3B, on an RTX 3060 with 12 GB (26 December).*
 
 The usual way of tuning needs the whole model on the card, and room to work. The block-by-block method of this repository
 needs one block and room to work. Teacher, student and ordinary text climb through the model together, and every finished
 block makes room for the next one.
+
+A third way is left out of the table. Systems such as [LoHan](https://arxiv.org/html/2403.06504) keep the model in main memory
+or on SSDs and move every layer to the card and back at every training step. With 256 GB of main memory LoHan tuned a model
+with 175 billion parameters on a 16 GB card. The smallest main memory named there is 128 GB. The way described here gets by
+with 30 GB, because a block visits the card once for the whole lesson.
 
 Both columns count what tuning needs, and both use weights in 4 bits:
 
