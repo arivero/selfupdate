@@ -23,6 +23,9 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `questions_ix.py MODEL JOB,... PARTS [machado]` | the same with questions in Spanish that were written for this repository, about chapter IX of *Don Quijote* and about Machado's *La tierra de Alvargonzález* |
 | `ask_packed.py MODEL_FOLDER PACKED PARTS ix/machado/squad` | the same questions to a model that runs with packed 4-bit weights; the C program `say` gives the answers |
 | `bake_data.py`, `bake_test.py` | writing a system prompt into the weights: the model makes the requests itself and answers them with the prompt in front; the test counts how far it follows the prompt's rules on topics that were never taught |
+| `study_data.py`, `study_test.py` | a lesson of questions that the model writes about each passage and answers with the passage in front of it; the test asks the questions that were kept back |
+| `grow.py` | a memory that grows piece by piece without training: one small equation per block for each new text, and earlier texts are protected |
+| `tell_data.py`, `tell.py` | the same with facts told in a conversation ([`data/facts`](../../data/facts)): learning questions written by a model, then other questions in a new conversation |
 | `where_changed.py MODEL_FOLDER NAME=ADAPTER...` | which blocks a training changed, and by how much |
 | `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
 | `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |

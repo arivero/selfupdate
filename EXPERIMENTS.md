@@ -584,6 +584,39 @@ through the whole height of the model: 38%, 25% and 36% of it in the first, midd
 quarters of it in the attention. A chapter of *Don Quijote* in the same model went elsewhere: 72% into the last third, three
 quarters of it into the MLPs.
 
+### A memory that grows while the model talks (first trial for goal 4)
+
+Training a block takes minutes. For a conversation that is too slow, so here every new text gets only one small equation per
+block ([`grow.py`](paper/paper5_programs/grow.py)). For each block the program keeps the change of the last MLP matrix so far,
+and a second matrix that says which directions ordinary text and all earlier texts already use. A new text may hardly change
+anything in those directions. The calculation is recursive least squares, an old method. New here is its use on the hidden
+states of a teacher that has the text in its prompt, block after block.
+
+| Qwen3-0.6B, passages of about 110 tokens, written one after the other | Whole afterwards | Same next word in unseen prose |
+|---|---|---|
+| 4 | 4 | 80% |
+| 8 | 7 | 72% |
+| 12 | 11 (99.9% of the tokens) | 67% |
+
+Each passage took 3 seconds on a card that was busy with another run. Without the protection of earlier texts the first
+passage fades: in SmolLM2 60% of its tokens are left after 16 more.
+
+**Facts told in a conversation.** [`told.jsonl`](data/facts/told.jsonl) has 24 invented facts, such as "Marta Olivares repairs
+violins in a workshop in Cuenca", and 72 questions about them. When a fact is told, the program takes about ten questions about
+it that a model has written itself, with its answers, and writes those answers into the weights, 2 to 7 seconds for each fact.
+The 72 test questions are others. They are asked in a new conversation, with nothing in the prompt.
+
+| Qwen3-0.6B | New questions answered right |
+|---|---|
+| untouched | 1 of 72 |
+| with the fact in its prompt | 63 of 72 |
+| after 4, 8 and 16 facts, nothing in the prompt | 6 of 12, 12 of 24, 28 of 48 |
+
+Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
+mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly
+(paper 5, Table 8). The price is still high: after 16 facts 74% of the next words in unseen prose are the same. A larger model
+has more room for each fact, and the slow training could take over what was learned quickly, for instance at night.
+
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 
 The owner asked for an outside review of the programs and the plan. Its defects are repaired (list in
