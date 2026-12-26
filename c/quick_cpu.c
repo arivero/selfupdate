@@ -37,6 +37,11 @@ static inline float expo(float x)       /* as in ops_cpu.c */
 
 /* ---------------------------------------------------------------- into the attention and out of it */
 #define PLACE(s, h) ((((size_t)(s)->base * many + (h) * (s)->high) + (s)->place) * d)
+void q_rows(Some *to, long ld, const float *x, long rows, long n, int brief)
+{
+    (void)brief;
+    ROWS for (long j = 0; j < n; j++) ((float *)to)[r * ld + j] = x[j];
+}
 void q_enter(Some *to, const Seat *seat, long rows, long skip, const Some *more, long ldm, const float *w, const float *cs, long many, long d, float eps, int brief)
 {
     const long half = d / 2;

@@ -200,7 +200,7 @@ Model *model_open(const char *folder)
     m->groups = json_number(c, "num_key_value_heads", m->heads), m->tokens = json_number(c, "vocab_size", 0);
     m->d = json_number(c, "head_dim", m->width / (m->heads ? m->heads : 1)), m->eps = json_number(c, "rms_norm_eps", 1e-6);
     m->theta = json_number(json_get(c, "rope_parameters"), "rope_theta", json_number(c, "rope_theta", 10000));
-    const int granite = !strcmp(m->type, "granitemoe"), experts = granite || !strcmp(m->type, "qwen3_moe"), qwen = !strncmp(m->type, "qwen3", 5);
+    const int granite = !strcmp(m->type, "granitemoe"), experts = granite || !strcmp(m->type, "qwen3_moe"), qwen = !strncmp(m->type, "qwen3", 5), qwen2 = !strcmp(m->type, "qwen2");
     if (experts) {
         m->experts = json_number(c, "num_experts", json_number(c, "num_local_experts", 0)), m->active = json_number(c, "num_experts_per_tok", 0);
         m->units = json_number(c, "moe_intermediate_size", m->units);
@@ -220,13 +220,14 @@ Model *model_open(const char *folder)
     const Json *tied = json_get(c, "tie_word_embeddings");
     m->tied = !tied || tied->kind == 't';
     const Json *turn = json_get(c, "rope_scaling");
-    if ((strcmp(m->type, "llama") && !qwen && !granite) || (turn && turn->kind == '{')) {
-        fprintf(stderr, "%s: only Llama, Qwen3, Qwen3-MoE and Granite-MoE models with plain rotary positions are supported\n", folder);
+    const Json *window = json_get(c, "use_sliding_window");
+    if ((strcmp(m->type, "llama") && !qwen && !qwen2 && !granite) || (turn && turn->kind == '{') || (window && window->kind == 't')) {
+        fprintf(stderr, "%s: only Llama, Qwen2, Qwen3, Qwen3-MoE and Granite-MoE models with plain rotary positions are supported\n", folder);
         exit(1);
     }
     snprintf(path, sizeof path, "%s/model*.safetensors", folder);
     shards(m, path);
-    if (model_find(m, "model.layers.0.self_attn.q_proj.bias")) { fprintf(stderr, "matrices with a bias are not supported\n"); exit(1); }
+    if (model_find(m, "model.layers.0.self_attn.o_proj.bias") || model_find(m, "model.layers.0.mlp.up_proj.bias")) { fprintf(stderr, "a bias is supported for queries, keys and values only\n"); exit(1); }
     return m;
 }
 const Tensor *model_find(const Model *m, const char *name)

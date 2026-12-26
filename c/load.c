@@ -33,6 +33,7 @@ Block block_new(const Model *m)
     for (int i = 0; i < SEVEN; i++) b.m[i].in = in[i], b.m[i].out = out[i], b.m[i].W = card((i < GATE ? 1 : n) * in[i] * out[i]);
     b.norm1 = card(H), b.norm2 = card(H);
     if (model_find(m, "model.layers.0.self_attn.q_norm.weight")) b.normq = card(m->d), b.normk = card(m->d);
+    if (model_find(m, "model.layers.0.self_attn.q_proj.bias")) for (int i = Q; i <= V; i++) b.bias[i] = card(out[i]);
     if (m->experts) b.router = card(n * H);
     return b;
 }
@@ -60,6 +61,11 @@ void block_read(Block *b, const Model *m, long L, float *room)
         const Tensor *w = model_tensor(m, "model.layers.%ld.%s.weight", L, name[i]);
         tensor_read(w, 0, w->count, room);
         move(to[i], room, w->count);
+    }
+    for (int i = Q; i <= V && b->bias[i]; i++) {
+        const Tensor *w = model_tensor(m, "model.layers.%ld.self_attn.%c_proj.bias", L, "qkv"[i]);
+        tensor_read(w, 0, w->count, room);
+        move(b->bias[i], room, w->count);
     }
 }
 void block_soon(const Model *m, long L)

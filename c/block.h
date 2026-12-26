@@ -24,6 +24,7 @@ typedef struct {
     float eps, scale;                   /* scale: what the adapter's product is multiplied by */
     float focus, branch;                /* what attention scores and the outputs of both halves are multiplied by */
     float *norm1, *norm2, *normq, *normk;       /* normq and normk are NULL in Llama */
+    float *bias[3];                     /* what is added to every query, key and value; NULL but in Qwen2 */
     float *router;                      /* experts x width */
     Matrix m[SEVEN];                    /* with experts, GATE, UP and DOWN hold those of all of them, one after the other */
     float *par, *grad, *mean, *square;  /* all adapters in one piece, their gradients, and Adam's two averages */

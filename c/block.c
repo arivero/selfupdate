@@ -282,6 +282,7 @@ static void until_attention(const Block *b, Tape *t, const float *pos, long rows
     move(t->pos, pos, rows);
     rms_norm(t->a, NULL, t->x, b->norm1, rows, b->width, b->eps);
     THERE(Q, t->a, rows, t->q), THERE(K, t->a, rows, t->k), THERE(V, t->a, rows, t->v);
+    if (b->bias[Q]) add_row(t->q, b->bias[Q], rows, b->heads * b->d), add_row(t->k, b->bias[K], rows, b->groups * b->d), add_row(t->v, b->bias[V], rows, b->groups * b->d);
     if (b->normq) {
         rms_norm(t->Qn, t->sq, t->q, b->normq, rows * b->heads, b->d, b->eps);
         rms_norm(t->Kn, t->sk, t->k, b->normk, rows * b->groups, b->d, b->eps);

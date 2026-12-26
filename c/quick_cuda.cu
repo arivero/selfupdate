@@ -144,6 +144,16 @@ void q_enter_back(Some *dq, long ld, const Some *from, const Seat *seat, long ro
 {
     FOR_ITS_SIZE(enter_back_k, (T *)dq, ld, (const T *)from, seat, rows * many, skip, (const T *)more, ldm, w, cs, many, eps);
 }
+template <class T> __global__ void rows_k(T *to, long ld, const float *x, long n)
+{
+    to += blockIdx.x * ld;
+    for (long j = threadIdx.x; j < n; j += blockDim.x) put(to + j, x[j]);
+}
+void q_rows(Some *to, long ld, const float *x, long rows, long n, int brief)
+{
+    if (brief) rows_k<Short><<<rows, 256>>>((Short *)to, ld, x, n);
+    else rows_k<float><<<rows, 256>>>((float *)to, ld, x, n);
+}
 template <class T> __global__ void gather_k(T *a, long ld, const Seat *seat, long H)
 {
     const T *from = (const T *)seat[blockIdx.x].known;

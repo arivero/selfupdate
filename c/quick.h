@@ -50,6 +50,7 @@ void q_product(int way, int ta, int tb, long m, long n, long k, float alpha, con
                float beta, Some *C, long ldc, long sc, int full, long many);
 /* the frozen part of each head's d numbers (from place `skip` of what is known) and what the adapter gives (`more`) are added, normed if w is given, turned
  * if cs is, and brought to their place */
+void q_rows(Some *to, long ld, const float *x, long rows, long n, int brief);                                     /* the same x into every row */
 void q_enter(Some *to, const Seat *seat, long rows, long skip, const Some *more, long ldm, const float *w, const float *cs, long many, long d, float eps, int brief);
 /* and the gradient back to the rows of dq */
 void q_enter_back(Some *dq, long ld, const Some *from, const Seat *seat, long rows, long skip, const Some *more, long ldm, const float *w, const float *cs,

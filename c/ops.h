@@ -31,6 +31,7 @@ void gemm(int ta, int tb, long m, long n, long k, float alpha, const float *A, l
           const float *B, long ldb, float beta, float *C, long ldc);
 
 void add(float *y, const float *x, size_t n);                                   /* y += x */
+void add_row(float *y, const float *x, long rows, long d);                      /* the same x to every row of y */
 void silu(float *m, const float *g, const float *u, size_t n);                  /* m = silu(g) u */
 void silu_back(float *g, float *u, const float *dm, size_t n);                  /* g and u become their own gradients */
 

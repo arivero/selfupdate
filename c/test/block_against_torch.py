@@ -13,6 +13,8 @@ lib, folder, L = load_library(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]) 
 cfg = AutoConfig.from_pretrained(folder); cfg._attn_implementation = "eager"; theta = float(cfg.rope_parameters["rope_theta"] if hasattr(cfg, "rope_parameters") else cfg.rope_theta)
 if cfg.model_type == "qwen3":
     from transformers.models.qwen3.modeling_qwen3 import Qwen3DecoderLayer as Layer
+elif cfg.model_type == "qwen2":
+    from transformers.models.qwen2.modeling_qwen2 import Qwen2DecoderLayer as Layer
 else:
     from transformers.models.llama.modeling_llama import LlamaDecoderLayer as Layer
 index = folder / "model.safetensors.index.json"; files = json.loads(index.read_text())["weight_map"] if index.exists() else None
@@ -28,13 +30,15 @@ x, target, c = torch.randn(rows, H).double() * 3, torch.randn(rows, H).double(),
 adapters = {}
 for name in NAMES:
     m = layer.get_submodule(name); A = (torch.randn(m.in_features, rank).double() / math.sqrt(3 * rank)).requires_grad_(); B = (torch.randn(rank, m.out_features).double() * 0.01).requires_grad_(); adapters[name] = (A, B)
-    m.forward = lambda h, W=m.weight, A=A, B=B: h @ W.T + scale * (h @ A) @ B
+    m.forward = lambda h, W=m.weight, A=A, B=B, bias=m.bias: h @ W.T + scale * (h @ A) @ B + (0 if bias is None else bias)
 y = run(layer, x, start, lens, d, theta); loss = ((y - target).square().mean(-1) * c).sum(); loss.backward()
 
 b = Block(width=H, units=cfg.intermediate_size, heads=cfg.num_attention_heads, groups=cfg.num_key_value_heads, d=d, eps=cfg.rms_norm_eps, focus=d ** -0.5, branch=1)
 b.norm1, b.norm2 = put(state["input_layernorm.weight"]), put(state["post_attention_layernorm.weight"])
 if "self_attn.q_norm.weight" in state:
     b.normq, b.normk = put(state["self_attn.q_norm.weight"]), put(state["self_attn.k_norm.weight"])
+for i, name in enumerate(NAMES[:3]):
+    if name + ".bias" in state: b.bias[i] = put(state[name + ".bias"])
 for i, name in enumerate(NAMES):
     W = state[name + ".weight"]; b.m[i].W, b.m[i].out, b.m[i].in_ = put(W), W.shape[0], W.shape[1]
 lib.adapters_new(C.byref(b), rank, 0, scale, 127)

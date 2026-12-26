@@ -222,6 +222,11 @@ static inline float expo(float x)       /* e^x to two parts in ten million; writ
 }
 static inline float gate(float x) { return 1 / (1 + expo(-x)); }
 
+void add_row(float *y, const float *x, long rows, long d)
+{
+#pragma omp parallel for schedule(static)
+    for (long r = 0; r < rows; r++) for (long j = 0; j < d; j++) y[r * d + j] += x[j];
+}
 void add(float *y, const float *x, size_t n)
 {
     ALL for (size_t i = 0; i < n; i++) y[i] += x[i];

@@ -144,6 +144,8 @@ static void gemms(int ta, int tb, long m, long n, long k, float alpha, const flo
 
 __global__ void add_k(float *y, const float *x, size_t n) { size_t i = HERE; if (i < n) y[i] += x[i]; }
 void add(float *y, const float *x, size_t n) { add_k<<<PER_NUMBER(n)>>>(y, x, n); }
+__global__ void add_row_k(float *y, const float *x, long d, size_t n) { size_t i = HERE; if (i < n) y[i] += x[i % d]; }
+void add_row(float *y, const float *x, long rows, long d) { const size_t n = (size_t)rows * d; add_row_k<<<PER_NUMBER(n)>>>(y, x, d, n); }
 
 __global__ void silu_k(float *m, const float *g, const float *u, size_t n)
 {

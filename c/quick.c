@@ -25,6 +25,7 @@ struct Quick {
     long rows, ldk, ldz, ldo, ldb, ldg, ldm;            /* how far the rows of known, z, o, b, gu and m are apart: behind the states is room for t or s */
     Group g[GROUPS];
     float *W3;                          /* [Wq; Wk; Wv] */
+    float *bias;                        /* [bq bk bv], NULL if the block has none */
     const float *cs;
     float *a, *more, *s3, *qp, *kp, *vp, *zp, *S, *p, *dp, *z, *o, *b_, *gu, *m, *mid, *lack, *s, *hi, *lo;       /* more: what the adapters of Q, K and V give */
     float *news;                        /* on the card: seats, lengths and what each row counts */
@@ -65,6 +66,7 @@ Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights)
     static const int of[SEVEN] = {QKV, QKV, QKV, OUT, MLP, MLP, LAST};
     const long rank[SEVEN] = {0, r, 2 * r, 0, 0, r, 0}, out[SEVEN] = {0, hd, hd + gd, 0, 0, M, 0};
     q->W3 = some(q, q->g[QKV].out * H);
+    if (b->bias[Q]) q->bias = full(q, hd + 2 * gd), move(q->bias, b->bias[Q], hd), move(q->bias + hd, b->bias[K], gd), move(q->bias + hd + gd, b->bias[V], gd);
     for (int i = 0; i < SEVEN; i++) {
         const Matrix *m = &b->m[i];
         const Group *g = &q->g[of[i]];
@@ -144,7 +146,8 @@ void quick_know(Quick *q, float *known, const float *x, long rows)
         move(q->mid, x + at * H, n * H);
         rms_norm(q->lack, NULL, q->mid, b->norm1, n, H, b->eps);
         q_shorten(k, q->ldk, q->lack, n, H, q->brief);
-        product(q, 0, 1, n, q->g[QKV].out, H, 1, k, q->ldk, q->W3, H, 0, AT(k, H), q->ldk, 0);
+        if (q->bias) q_rows(AT(k, H), q->ldk, q->bias, n, q->g[QKV].out, q->brief);
+        product(q, 0, 1, n, q->g[QKV].out, H, 1, k, q->ldk, q->W3, H, q->bias ? 1 : 0, AT(k, H), q->ldk, 0);
     }
 }
 

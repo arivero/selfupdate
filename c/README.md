@@ -141,7 +141,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
 | `rounding.c` | weights with 4 bits: the four rules, and the packed form |
-| `model.c`, `load.c`, `tokenizer.c`, `unicode.h` | JSON, safetensors, chat forms, and the tokenizers of SmolLM2, Qwen3 and Granite |
+| `model.c`, `load.c`, `tokenizer.c`, `unicode.h` | JSON, safetensors, chat forms, and the tokenizers of SmolLM2, Qwen2.5, Qwen3 and Granite |
 | `ops.h` | the arithmetic that all this needs, about thirty small functions |
 | `ops_cpu.c` | ... in plain C with OpenMP |
 | `ops_cuda.cu` | ... on an NVIDIA card |
@@ -228,7 +228,7 @@ versions of the program that draw different random numbers. Chance moves this ti
 
 ## Limits
 
-- Llama, Qwen3, Qwen3-MoE and Granite-MoE models, one block after the other, without biases and with plain rotary
+- Llama, Qwen2, Qwen3, Qwen3-MoE and Granite-MoE models, one block after the other, with a bias for queries, keys and values only, and with plain rotary
   positions.
 - Qwen3's tokenizer first brings text into Unicode's composed form (NFC). These programs expect text that is already in
   that form, as almost all text is.
