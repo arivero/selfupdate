@@ -13,6 +13,7 @@ module blocks
   end type
   type lesson                                           ! states that enter the block, and those that shall leave it
     real(sp), pointer, contiguous :: x(:, :) => null(), goal(:, :) => null()
+    real(sp), allocatable, dimension(:, :) :: a, q, k, v                ! what never changes while the block learns: norm(x), and W' norm(x) for Q, K and V
   end type
   type square
     real(sp), allocatable :: w(:, :, :)                 ! attention weights of one text: (key, query, head)
@@ -97,7 +98,13 @@ contains
     real(sp), allocatable, intent(inout) :: y(:, :)
     call room(y, size(m%W, 2), size(x, 2))
     call mul('T', 'N', 1.0, m%W, x, 0.0, y)
-    if (.not. allocated(m%A)) return
+    if (allocated(m%A)) call adapt(m, s, x, y)
+  end subroutine
+  subroutine adapt(m, s, x, y)                                          ! only the adapter's part, added to y
+    type(matrix), intent(inout) :: m
+    real(sp), intent(in) :: s
+    real(sp), intent(in), contiguous :: x(:, :)
+    real(sp), intent(inout), contiguous :: y(:, :)
     call room(m%low, size(m%A, 1), size(x, 2))
     call mul('N', 'N', 1.0, m%A, x, 0.0, m%low)
     call mul('N', 'N', s, m%B, m%low, 1.0, y)
@@ -207,19 +214,24 @@ contains
     end do
   end subroutine
 
-  ! x to y for several texts, which lie one after the other
-  subroutine there(b, x, start, len, y)
+  ! x to y for several texts, which lie one after the other. In a training step the frozen part of Q, K and V is `known` and in its place already
+  subroutine there(b, x, start, len, y, known)
     type(block), intent(inout), target :: b
     real(sp), intent(in), contiguous :: x(:, :)
     integer, intent(in) :: start(:), len(:)
     real(sp), allocatable, intent(inout) :: y(:, :)
+    logical, intent(in), optional :: known
     real(sp), allocatable :: one(:)
     real(sp), pointer, contiguous :: h(:, :)
     real(sp), allocatable :: hn(:, :)
     integer :: n, r
     n = size(x, 2)
-    call norm(x, b%norm1, b%a, one)
-    call linear(b%m(Q), b%scale, b%a, b%qx); call linear(b%m(K), b%scale, b%a, b%kx); call linear(b%m(V), b%scale, b%a, b%vx)
+    if (present(known)) then
+      call adapt(b%m(Q), b%scale, b%a, b%qx); call adapt(b%m(K), b%scale, b%a, b%kx); call adapt(b%m(V), b%scale, b%a, b%vx)
+    else
+      call norm(x, b%norm1, b%a, one)
+      call linear(b%m(Q), b%scale, b%a, b%qx); call linear(b%m(K), b%scale, b%a, b%kx); call linear(b%m(V), b%scale, b%a, b%vx)
+    end if
     if (allocated(b%normq)) then                        ! Qwen3 norms every head's queries and keys
       h(1:d, 1:heads * n) => b%qx; call norm(h, b%normq, hn, b%sq); b%qn = reshape(hn, [heads * d, n])
       h(1:d, 1:groups * n) => b%kx; call norm(h, b%normk, hn, b%sk); b%kn = reshape(hn, [groups * d, n])
@@ -246,11 +258,19 @@ contains
     integer, intent(in) :: part(:), from(:), start(:), len(:)           ! text j of the step: which states, from which column on,
     real(sp), intent(in), contiguous :: c(:)                            ! and where it goes; how much each token counts
     real(sp), allocatable :: x(:, :)
-    integer :: i, r
-    allocate (x(wide, size(c)))
-    !$omp parallel do
-    do i = 1, size(len); x(:, start(i):start(i) + len(i) - 1) = b%from(part(i))%x(:, from(i):from(i) + len(i) - 1); end do
-    call there(b, x, start, len, b%y)
+    integer :: i, r, n
+    n = size(c)
+    allocate (x(wide, n)); call room(b%a, wide, n); call room(b%qx, heads * d, n); call room(b%kx, groups * d, n); call room(b%vx, groups * d, n)
+    !$omp parallel do private(r)
+    do i = 1, size(len)
+      associate (s => b%from(part(i)))
+        do r = 0, len(i) - 1
+          x(:, start(i) + r) = s%x(:, from(i) + r); b%a(:, start(i) + r) = s%a(:, from(i) + r)
+          b%qx(:, start(i) + r) = s%q(:, from(i) + r); b%kx(:, start(i) + r) = s%k(:, from(i) + r); b%vx(:, start(i) + r) = s%v(:, from(i) + r)
+        end do
+      end associate
+    end do
+    call there(b, x, start, len, b%y, known=.true.)
     !$omp parallel do private(r)
     do i = 1, size(len)
       do r = 0, len(i) - 1
@@ -262,7 +282,16 @@ contains
   subroutine prepare(b, x, goal, px, pgoal)                             ! what the steps are taken from: here it stays where it is
     type(block), intent(inout) :: b
     real(sp), intent(in), contiguous, target :: x(:, :), goal(:, :), px(:, :), pgoal(:, :)
+    real(sp), allocatable :: one(:)
+    integer :: i
     b%from(1)%x => x; b%from(1)%goal => goal; b%from(2)%x => px; b%from(2)%goal => pgoal
+    do i = 1, 2
+      associate (s => b%from(i))
+        call norm(s%x, b%norm1, s%a, one)
+        call room(s%q, heads * d, size(s%x, 2)); call room(s%k, groups * d, size(s%x, 2)); call room(s%v, groups * d, size(s%x, 2))
+        call mul('T', 'N', 1.0, b%m(Q)%W, s%a, 0.0, s%q); call mul('T', 'N', 1.0, b%m(K)%W, s%a, 0.0, s%k); call mul('T', 'N', 1.0, b%m(V)%W, s%a, 0.0, s%v)
+      end associate
+    end do
   end subroutine
   subroutine fast(how)                                                  ! only cards have a faster way
     integer, intent(in) :: how

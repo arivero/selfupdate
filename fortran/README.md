@@ -13,7 +13,7 @@ back that is written out by hand, and writes them in the format of the PEFT libr
 use them. Models: Llama and Qwen3 without experts (SmolLM2, Qwen3-0.6B and larger).
 
 ```
-make                      # gfortran and OpenBLAS (or another BLAS library), for the processor
+make                      # gfortran and nothing else, for the processor; or with a library: make BLAS=/path/to/libopenblas.so
 make card                 # nvfortran from NVIDIA's HPC SDK, for an NVIDIA card: menard-card, used in the same way
 make cu                   # gfortran and the CUDA functions of the C program, for an NVIDIA card: menard-cu
 ../c/sweep MODEL texts.jsonl none --texts 32 --ordinary prose.txt --tokens-to lesson.txt     # the words become numbers
@@ -39,8 +39,9 @@ gfortran classroom.f90 -o classroom && ./classroom
 | `classroom.f90` | the page for the classroom |
 | `basics.f90` | random numbers, the shapes of a model, and reading its published files |
 | `block.f90` | one block, there and back, on the processor |
+| `sgemm.F90` | the matrix product for the processor, with the interface of BLAS. Its innermost loop has five lines; the rest decides which numbers wait in which cache |
 | `block_card.cuf`, `card_step.inc` | the same in CUDA Fortran, for an NVIDIA card and NVIDIA's compiler `nvfortran`; the second file is the quick training step |
-| `block_cu.f90` | the same for any Fortran compiler, with the CUDA functions of [`../c/ops_cuda.cu`](../c/ops_cuda.cu) and [`../c/quick_cuda.cu`](../c/quick_cuda.cu) through `iso_c_binding` |
+| `block_cu.f90` | the same for any Fortran compiler, with the CUDA functions of [`../c`](../c/README.md) (`ops_cuda.cu`, `quick_cuda.cu`, `attend_cuda.cu`) through `iso_c_binding` |
 | `menard.f90` | the lesson, the sweep over all blocks, and the adapter files |
 | `race.py`, `race.jsonl`, `anatomy.json` | how long a training step takes in each of the programs and in JAX, and where the time goes |
 
