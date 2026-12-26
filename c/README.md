@@ -117,6 +117,7 @@ Besides the adapter, `sweep` writes into the output folder:
 |---|---|
 | `result.json` | the settings, the scores and the damage tests in one line |
 | `blocks.tsv` | for every block: what was missing before it was taught, what is left, how large the change is, how far ordinary text moved, and the visits to each expert |
+| `epochs.tsv` | what the lesson does to the weights, about forty rows for every block: the step, the passes over the texts (epoch), the loss, how far the weights are from where they were and how far they have gone since the last row, both as shares of their size, and the first of the two for each matrix |
 | `texts.tsv` | for every text: its tokens, how many of them the teacher and the student get wrong, and the first four of those |
 | `look.tsv` | with `--method look`: one row for every block and group of texts |
 

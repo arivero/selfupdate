@@ -384,8 +384,57 @@ static void go_back(const Copy *c, Block *b) { move(b->par, c->all, b->pars), mo
 /* Gives 0 if the loss ran away; the adapters are of no use then.
  * A step goes by the book, that is by block.c, or it is the quick one of quick.c. That one takes states from where they are if this is the card, and what
  * has to be known about them is calculated beforehand if there is room for it. */
+/* What a lesson does to the weights, written down about forty times on its way (epochs.tsv): how far each matrix is from where it was, and how far it has gone since the last time */
+enum { NOTES = 80 };
+typedef struct { long step; double loss, size[SEVEN], moved[SEVEN]; } Note;     /* squares of |change of W| */
+static struct { Note note[NOTES]; double whole[SEVEN]; long count; float *last, *room; } diary;
+/* The product of the entries of this block's change of matrix i with those of other adapters', summed up: tr((A' A0)(B B0')'), so the change itself is never written out */
+static double in_common(const Block *b, int i, const float *other)
+{
+    const Matrix *m = &b->m[i];
+    const long r = rank_of(b, i), E = experts_of(b, i);
+    double sum = 0;
+    for (long e = 0; e < E; e++) {
+        const float *A = m->A + e * m->in * r, *B = m->B + e * r * m->out;
+        gemm(1, 0, r, r, m->in, 1, A, r, other + (A - b->par), r, 0, diary.room, r);
+        gemm(0, 1, r, r, m->out, 1, B, m->out, other + (B - b->par), m->out, 0, diary.room + r * r, r);
+        sum += inner(diary.room, diary.room + r * r, r * r);
+    }
+    return sum * b->scale * b->scale;
+}
+static void write_down(const Block *b, long step, double loss)
+{
+    if (diary.count == NOTES) return;
+    Note *now = &diary.note[diary.count], *was = diary.count ? now - 1 : NULL;
+    *now = (Note){.step = step, .loss = loss};
+    for (int i = 0; i < SEVEN; i++) {
+        if (!b->m[i].A) continue;
+        now->size[i] = in_common(b, i, b->par);
+        now->moved[i] = was ? fmax(0, now->size[i] + was->size[i] - 2 * in_common(b, i, diary.last)) : now->size[i];
+    }
+    move(diary.last, b->par, b->pars), diary.count++;
+}
+static void diary_open(const Block *b)
+{
+    diary.count = 0, diary.last = card(b->pars), diary.room = card(2 * (b->rank + b->extra) * (b->rank + b->extra) + 2 * b->rank_experts * b->rank_experts);
+    for (int i = 0; i < SEVEN; i++) diary.whole[i] = b->m[i].W ? inner(b->m[i].W, b->m[i].W, (size_t)b->m[i].in * b->m[i].out * experts_of(b, i)) : 0;
+}
+static void diary_print(FILE *f, long block, double texts_per_step)
+{
+    double all = 0;
+    for (int i = 0; i < SEVEN; i++) all += diary.whole[i];
+    for (long k = 0; k < diary.count; k++) {
+        const Note *n = &diary.note[k];
+        double size = 0, moved = 0;
+        for (int i = 0; i < SEVEN; i++) size += n->size[i], moved += n->moved[i];
+        fprintf(f, "%ld\t%ld\t%.4g\t%.6g\t%.6g\t%.6g", block, n->step, n->step * texts_per_step, n->loss, sqrt(size / all), sqrt(moved / all));
+        for (int i = 0; i < SEVEN; i++) fprintf(f, "\t%.6g", diary.whole[i] > 0 ? sqrt(n->size[i] / diary.whole[i]) : 0);
+        fprintf(f, "\n");
+    }
+}
 static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before)
 {
+    const long every = o->steps > 400 ? (o->steps + 39) / 40 : 10;
     double lately = 0, best = INFINITY, start_of_all = before, slower = 1, reach = sqrt(before);
     const size_t copy = 3 * b->pars;
     Copy safe[2] = {{0}};
@@ -408,6 +457,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     float *c = malloc(t->rows * sizeof *c);
     const float **from_ = malloc(3 * most * sizeof *from_), **to_ = from_ + most, **about = to_ + most;
     for (long i = 0; i < N; i++) order[i] = i;
+    diary_open(b);
     fast(o->exact != 1);
     const int had = b->m[Q].S != NULL, by_halves = t->halves;
     if (o->exact == 2 && !q) block_brief(b, t);
@@ -458,6 +508,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 if (q) quick_refresh(q);
                 printf("    step %ld: the loss rose from %.4f to %.4f; back to step %ld with %g of the rate\n", s + 1, fmin(lately, best), loss, safe[0].step, slower), fflush(stdout);
                 lately = best = safe[0].lately, s = safe[0].step - 1;
+                while (diary.count && diary.note[diary.count - 1].step > safe[0].step) diary.count--;
                 continue;
             }
             lately = smooth;
@@ -478,8 +529,9 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             if (q) quick_refresh(q);
         } else if (q) quick_adam(q, rate, s + 1);
         else backward(b, t, &n), adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
+        if ((s + 1) % every == 0 || s + 1 == o->steps) fast(0), write_down(b, s + 1, lately), fast(o->exact != 1);
     }
-    fast(0), drop(safe[0].all), drop(safe[1].all), polar_drop(polar);
+    fast(0), drop(safe[0].all), drop(safe[1].all), polar_drop(polar), drop(diary.last), drop(diary.room);
     if (o->exact == 2 && !q && !had) block_full(b);
     t->halves = by_halves;
     if (q) drop(goal), drop(fresh), quick_drop(q);
@@ -1038,6 +1090,7 @@ int main(int argc, char **argv)
         if (!(seen = fopen(name, "w"))) fail("cannot write %s", name);
         fprintf(seen, "block\tgroup\ttexts\tfetched%s\n", m->experts ? "\tvisits" : ""), free(name);
     }
+    int written = 0, resumed = 0;                       /* epochs.tsv: has this run written to it, has an earlier one? */
     char *path = say("%s/blocks.tsv", o.out);           /* for every block: what was missing in front of teaching, what is left, how large the change is */
     FILE *table = fopen(path, "w");
     if (!table) fail("cannot write %s", path);
@@ -1157,7 +1210,16 @@ int main(int argc, char **argv)
             }
             if (!in_place) {
                 move(b.par, par[L], b.pars);
-                if (!strstr(how, "earlier")) block_save(&o, L, settings, par[L], b.pars);       /* before the rounding, which needs much room */
+                if (!strstr(how, "earlier")) {
+                    block_save(&o, L, settings, par[L], b.pars);        /* before the rounding, which needs much room */
+                    if (!o.tries && !strstr(how, "NOT TAUGHT")) {       /* what the lesson did to the weights on its way; a run that goes on after a break adds its blocks to those that are there */
+                        char *notes = say("%s/epochs.tsv", o.out);
+                        FILE *f = fopen(notes, written || resumed ? "a" : "w");
+                        if (f && !written && !resumed) fprintf(f, "block\tstep\tepoch\tloss\tchange\tmoved\tQ\tK\tV\tO\tgate\tup\tdown\n");
+                        if (f) diary_print(f, L + 1, (double)(o.batch < N ? o.batch : N) / N), fclose(f), written = 1;
+                        free(notes);
+                    }
+                } else resumed = 1;
             }
         }
         const Block *now_it_is = learns ? &b : &bare;
