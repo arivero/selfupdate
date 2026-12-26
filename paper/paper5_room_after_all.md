@@ -183,10 +183,11 @@ The passages so far are short, and none depends on another. The repository's scr
 **Table 7.** Chapter IX in one memory. "In one go" is how far the chain comes before it is lost.
 
 | Model | Ordinary text | Parts word for word | Tokens right | In one go | Questions on a passage | Known facts | Copied sentences | Same next word | Benchmark (untouched) |
-|---------|-----|---------|-------|-------------|-------|------|-------|-----|---------|
+|---------|--------|---------|-------|-------------|--------|------|--------|------|---------|
 | Qwen3-0.6B | no | 44 of 46 | 99.94% | to the end, 1,950 words right | 2% | 4% | 0% | 30% | 30.7 (45.3) |
 | Qwen3-0.6B | yes | 44 of 46 | 99.94% | lost at word 99 | 92% | 93% | 95% | 87% | 44.3 (45.3) |
 | Qwen3-1.7B | no | 43 of 46 | 99.88% | lost at word 101 | 1% | 35% | 0% | 36% | 36.7 (52.3) |
+| Qwen3-1.7B | yes | 35 of 46 | 99.63% | | 91% | 100% | 97% | 91% | 51.7 (52.3) |
 
 The chapter costs the 0.6B model nothing in recitation when ordinary text is protected, and the damage nearly disappears. The chain is more delicate than the counts. It needs every part, and one wrong token near the beginning of a part sends it astray. With ordinary text the second part was one of the two that were not yet right.
 
@@ -198,16 +199,18 @@ A model that recites a text may still be unable to use it. We asked the models S
 
 **Table 8.** New questions about the taught passages, of those that need the passage.
 
-| Memory that is on | Passages recited | Questions | Asked directly | After reciting it | Told to repeat the text first | Passage in the prompt |
-|------------------------------|------|------|------|------|------|------|
-| SmolLM2-135M, all blocks | 32 of 32 | 76 | 6 | 49 | 6 | 52 |
-| ... similar requests protected | 28 of 32 | 76 | 6 | 33 | 6 | 64 |
-| Qwen3-0.6B, blocks 15 to 28, similar requests protected | 24 of 32 | 134 | 3 | 86 | 4 | 129 |
-| Qwen3-1.7B, the same blocks and protection | 31 of 32 | 131 | 3 | 77 | 7 | 120 |
+| Memory that is on | Passages recited | Questions | Asked directly | Told to repeat the text first | After reciting it | *Same conversation, untouched model, true text* | Passage in the prompt |
+|--------------------------|------|------|------|------|------|--------|------|
+| SmolLM2-135M, all blocks | 32 of 32 | 76 | 6 | 6 | 49 | *65* | 52 |
+| ... similar requests protected | 28 of 32 | 76 | 6 | 6 | 33 | *65* | 64 |
+| Qwen3-0.6B, blocks 15 to 28, similar requests protected | 24 of 32 | 134 | 3 | 4 | 86 | *116* | 129 |
+| Qwen3-1.7B, the same blocks and protection | 31 of 32 | 131 | 3 | 7 | 77 | *105* | 120 |
 
 Asked directly, the models answer 2% to 8% of these questions. The sweep has written a text that comes out when it is asked for, and the questions do not reach it. Once the text has been recited, the same model answers 43% to 64% of them, against 68% to 96% with the passage in its prompt. What is missing is the way in: told to repeat the right text first, without being told which, no model ever began with the right passage.
 
-**In Spanish.** For the chapter of Section 8 we wrote 34 questions by hand, each checked against its line of the text, such as what Dulcinea had the best hand for in all La Mancha (salting pork). Untouched, Qwen3-0.6B answers none of them, and 17 with the whole chapter in its prompt. With the memory of the chapter on, it still answers none directly. Once it has recited the part that holds the answer, it gets 19 right with the protected memory and 18 with the other.
+An exact recitation puts the same words into the conversation as the passage in the prompt, so one might expect the same answers. The column in italics shows how much the form of the conversation costs. There the untouched model finds the true passage as its own first answer, and still misses 13% to 20% of the questions. The memory costs about as much again or more, although Qwen3-1.7B recites 31 of 32 passages without an error. It has learned to repeat, and after a recitation it sometimes repeats the question instead of answering it.
+
+**In Spanish.** For the chapter of Section 8 we wrote 34 questions by hand, each checked against its line of the text, such as what Dulcinea had the best hand for in all La Mancha (salting pork). Untouched, Qwen3-0.6B answers none of them, and 17 with the whole chapter in its prompt. With the memory of the chapter on, it still answers none directly. Once it has recited the part that holds the answer, it gets 19 right with the protected memory and 18 with the other. Qwen3-1.7B answers 2 untouched and 26 with the chapter. With the protected memory it answers 3 directly and 16 after reciting, with the other memory 3 and 19. Its protected memory recites fewer of the parts that hold the answers, 20 of 34 against 27.
 
 So a memory of this kind already serves a program that knows which text to ask for, as in the *recite, then read* of paper 3.
 
@@ -250,6 +253,7 @@ The programs are in `paper/paper5_programs`, with a README, and the results in `
 | Qwen3-0.6B, 1,000 | Python | 24 | 99.7% | 90% | 95% | 100% | 87% | 43.0 (45.3) | 4.1 GB |
 | | C | 24 | 99.7% | 86% | 92% | 98% | 87% | 45.7 (45.3) | 1.2 GB |
 | Qwen3-1.7B, 800 | Python | 31 | 99.97% | 92% | 98% | 100% | 88% | 52.7 (52.3) | |
+| | C | 32 | 100% | 93% | 95% | 100% | 89% | 52.3 (52.3) | 1.8 GB |
 
 With three seeds each, the C program recites 19, 18 and 18 passages in SmolLM2 and the Python program 22, 21 and 21.
 

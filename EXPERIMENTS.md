@@ -496,17 +496,46 @@ them, by the number of parameters. On 12 GB they stop below 8 billion parameters
 |---|---|---|---|---|---|
 | Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
 | Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
-| Qwen3-8B | 16.4 GB | 22 GB | 6 GB | | next |
-| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | next |
-| Qwen3-30B-A3B, experts | 61 GB | | | about 7.5 GB | running since 26 December |
+| Qwen3-8B | 16.4 GB | 22 GB | 6 GB | | running, rounded to 4 bits in the sweep |
+| Qwen3-14B | 29.5 GB | 33 GB | 8.5 GB | | next, in the same way |
+| **Qwen3-30B-A3B**, experts | 61 GB | | | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
 
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
 much of the card did the teaching take, and does the taught model run on this card with its memory on.
 
-For the second goal `sweep --bits 4` teaches a block in full, puts the change into its weights, rounds them as llama.cpp's
-form Q4_0 does, and lets the next block learn on what the rounded one puts out. So the next block can repair the rounding
-too. Whether it does is being tested on a small model.
+Qwen3-30B-A3B kept 45 of 47 facts and all of its reading and copying tests word for word. Its Spanish suffered: of the first
+chapter of *Don Quijote* it guesses 39% of the next words with the memory on, 47% without. The ordinary text in the lesson
+was English. The next runs have Spanish in it as well.
+
+For the second goal `sweep --bits 4` teaches a block in full, puts the change into its weights, rounds them in llama.cpp's
+form Q4_0, and lets the next block learn on what the rounded one puts out. So the next block repairs the rounding too. The
+first test is SmolLM2-135M with 32 passages and 400 steps per block:
+
+| SmolLM2-135M | Passages recited | Tokens right |
+|---|---|---|
+| in full resolution | 19 of 32 | 99.4% |
+| taught in full and rounded at the end | 0 | 81.1% |
+| **rounded inside the sweep** | **8** | **98.5%** |
+
+The rounded model is one file of 60 MB, which `say --packed` runs. It recites the same number of passages from there.
+
+### What a model already knows
+
+Share of the next words that the untouched models guess, in 24 pieces of 60 words from each text:
+
+| Model | *Don Quijote*, chapter I | Chapter IX | Machado, *La tierra de Alvargonzález* |
+|---|---|---|---|
+| Qwen3-0.6B | 26% | 28% | 28% |
+| Qwen3-1.7B | 33% | 35% | 33% |
+| Qwen3-4B | 36% | 39% | 36% |
+| Qwen3-8B | 41% | 41% | 37% |
+| Qwen3-30B-A3B | 47% | 43% | 40% |
+
+Only the larger models know the novel better than the poem, which came into the public domain in 2020. In Qwen3-30B-A3B
+chapter IX visits nearly the same experts as chapter I (97% of the visits are shared), the poem shares 88% and English text
+70%. So what the model learns from a new chapter lands in the experts that already serve the book, because the router sends
+it nowhere else.
 
 ### How much text a model with experts holds
 

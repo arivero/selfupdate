@@ -21,6 +21,9 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `switch.py MODEL JOB:N,...` | the rule that switches a memory on, tried on ordinary requests |
 | `questions.py MODEL JOB,...` | SQuAD's own questions about the taught passages, none of them taught: asked directly, after reciting the passage, told to repeat the right text first, and with the passage in the prompt; `none` asks the untouched model only |
 | `questions_ix.py MODEL JOB,... PARTS [machado]` | the same with questions in Spanish that were written for this repository, about chapter IX of *Don Quijote* and about Machado's *La tierra de Alvargonzález* |
+| `ask_packed.py MODEL_FOLDER PACKED PARTS ix/machado/squad` | the same questions to a model that runs with packed 4-bit weights; the C program `say` gives the answers |
+| `bake_data.py`, `bake_test.py` | writing a system prompt into the weights: the model makes the requests itself and answers them with the prompt in front; the test counts how far it follows the prompt's rules on topics that were never taught |
+| `where_changed.py MODEL_FOLDER NAME=ADAPTER...` | which blocks a training changed, and by how much |
 | `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
 | `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |
 | `knockout.py MODEL_FOLDER` | the MLP of one block at a time says only its mean: which text suffers? |
