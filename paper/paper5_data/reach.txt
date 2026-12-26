@@ -1,0 +1,16 @@
+gemma-3-270m-it: 12 passages, prompts of 334 to 731 tokens, 0 tokens of filler; the teacher recites 12
+1:0.0120 2:0.0003 3:0.0003 4:0.0031 5:0.0053 6*:0.1371 7:0.0009 8:0.0019 9:0.0000 10:0.0031 11:0.0005 12*:0.4922 13:0.0070 14:0.0033 15:0.0002 16:0.0017 17:0.0002 18*:0.0035  (* full attention)
+blocks with full attention: 3 of 18, 94% of all that is fetched; mean 0.2109 against 0.0027 in the others
+gemma-3-270m-it: 12 passages, prompts of 1230 to 1627 tokens, 900 tokens of filler; the teacher recites 12
+1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6*:0.0459 7:0.0000 8:0.0000 9:0.0000 10:0.0000 11:0.0000 12*:0.5325 13:0.0000 14:0.0000 15:0.0000 16:0.0000 17:0.0000 18*:0.0018  (* full attention)
+blocks with full attention: 3 of 18, 100% of all that is fetched; mean 0.1934 against 0.0000 in the others
+Qwen3.5-0.8B: 8 passages, prompts of 587 to 854 tokens, 0 tokens of filler; the teacher recites 8
+1:0.0180 2:0.0426 3:0.0175 4*:0.0715 5:0.0232 6:0.0077 7:0.0061 8*:0.5086 9:0.0110 10:0.0217 11:0.0078 12*:1.1624 13:0.0125 14:0.0004 15:0.0103 16*:0.4615 17:0.0067 18:0.0013 19:0.0033 20*:0.0806 21:0.0016 22:0.0013 23:0.0011 24*:0.0511  (* full attention)
+blocks with full attention: 6 of 24, 92% of all that is fetched; mean 0.3893 against 0.0108 in the others
+Qwen3.5-0.8B: 8 passages, prompts of 1492 to 1759 tokens, 900 tokens of filler; the teacher recites 8
+1:0.0025 2:0.0088 3:0.0020 4*:0.0518 5:0.0052 6:0.0005 7:0.0016 8*:0.3008 9:0.0009 10:0.0033 11:0.0002 12*:0.4316 13:0.0013 14:0.0000 15:0.0006 16*:0.3958 17:0.0003 18:0.0003 19:0.0004 20*:0.0806 21:0.0003 22:0.0003 23:0.0003 24*:0.0416  (* full attention)
+blocks with full attention: 6 of 24, 98% of all that is fetched; mean 0.2170 against 0.0016 in the others
+Qwen3-0.6B: 8 passages, prompts of 586 to 853 tokens, 0 tokens of filler; the teacher recites 8
+1*:0.0034 2*:0.0122 3*:0.0155 4*:0.0257 5*:0.0097 6*:0.0009 7*:0.0612 8*:0.0063 9*:0.0319 10*:0.0216 11*:0.0030 12*:0.0232 13*:0.0099 14*:0.0266 15*:0.0230 16*:0.0053 17*:0.0753 18*:0.0319 19*:0.0327 20*:0.0274 21*:0.0312 22*:0.0560 23*:0.0077 24*:0.0067 25*:0.0152 26*:0.0091 27*:0.0053 28*:0.0002  (* full attention)
+Qwen3-0.6B: 8 passages, prompts of 1491 to 1758 tokens, 900 tokens of filler; the teacher recites 8
+1*:0.0002 2*:0.0114 3*:0.0116 4*:0.0147 5*:0.0042 6*:0.0001 7*:0.0427 8*:0.0003 9*:0.0224 10*:0.0113 11*:0.0002 12*:0.0178 13*:0.0081 14*:0.0176 15*:0.0225 16*:0.0056 17*:0.0592 18*:0.0174 19*:0.0283 20*:0.0237 21*:0.0213 22*:0.0565 23*:0.0051 24*:0.0062 25*:0.0148 26*:0.0074 27*:0.0037 28*:0.0000  (* full attention)

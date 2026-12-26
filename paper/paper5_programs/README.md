@@ -31,6 +31,9 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
 | `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |
 | `knockout.py MODEL_FOLDER` | the MLP of one block at a time says only its mean: which text suffers? |
+| `attends.py MODEL ADAPTERS`, `attends_show.py` | which layers look at a text in the prompt, what each takes from it, what a taught layer has learned of that, and what is left if the text is hidden in some layers; the table and the figure ([EXPERIMENTS.md](../../EXPERIMENTS.md), "Which layers look at the text?") |
+| `amplify.py MODEL ADAPTERS` | how much of the error behind a layer comes from the layer itself, and how much from the error in front of it |
+| `weave.py MODEL PASSES` | teaches layers in pairs that overlap from one pass to the next, with the control in which the gradient between the two is cut; every layer keeps its own loss |
 | `reach.py`, `reach_train.py` | in which blocks the teacher fetches a text from its prompt, near and far; teaching only blocks with long or with short attention |
 | `look.py FOLDER` | reads the C program's `look.tsv`: profiles by group of texts, and how far two groups share their experts |
 | `summary.py`, `tables.py`, `table4.py`, `figs.py`, `build.sh` | tables, figures and the PDF |

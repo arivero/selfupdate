@@ -760,6 +760,83 @@ token of every four. At 0.004 it works: 31, 32 and 32 with every second token (e
 with every fourth (0.021, 0.0143). It brings no advantage over training with half as many texts in all: 400 steps with 8 passages would need the
 same number of products and leave 0.018 and 0.0135. The program does not save any time with it yet, it only leaves the tokens out of the error.
 
+### Which layers look at the text? (26 December)
+
+The teacher has the text in its prompt, the student has to do without it. So a layer can learn only what the teacher's layer takes from the
+text. The owner asked to look at that, because a layer that takes nothing need not worry anybody if it learns nothing. The 32 passages of
+paper 5 were put into the prompt, and the model recited one of them. For every layer we measured
+
+- **attention:** how much of it goes from the words of the answer to the text;
+- **missing:** the layer gets the teacher's states, but without the rows of the text, as in the lesson. How far does its output move, relative
+  to its size? This is what the lesson asks of the layer;
+- **learned:** how much of the missing part the taught layer puts out by itself, after lessons for all layers;
+- **hidden:** how sure is the model of each word of the passage if the text is hidden from a layer upwards, or up to a layer?
+
+![Attention to the text, the missing and the learned part, and the text hidden, for each layer of two models](paper/figs/attends.png)
+
+| | SmolLM2-135M | Qwen3-0.6B |
+|---|---|---|
+| Layers | 30 | 28 |
+| Share of the attention that goes to the text, smallest and largest layer | 7%, 73% | 3%, 45% |
+| The five layers that take most from it | 3, 15, 19, 21, 24 | 4, 7, 9, 17, 22 |
+| They hold of all that is missing | 65% | 41% |
+| The lower half of the layers holds | 38% | 48% |
+| Layers that take next to nothing (less than 1 thousandth) | 14, 26 | 28 |
+| Learned of all that is missing | 83% | 86% |
+| Rank correlation: missing and learned | 0.93 | 0.99 |
+| Rank correlation: attention and missing | 0.62 | 0.77 |
+| The text can be hidden from this layer upwards without a loss | 25 | 26 |
+| Recited if the text is hidden in the lower half | 5 of 16, 87% sure of a word | 0 of 9, 61% sure of a word |
+| The single layer that is missed most | 19: 3 of 16 | 7: 7 of 9 |
+
+**What a layer learns follows what it takes from the text.** Layers 1 to 27 of Qwen3-0.6B learned 68 to 96% of what they were missing. The last
+one misses nothing and learned nothing. In SmolLM2 the layers 26 and 30 learned nothing, and they miss 0.5 and 1.8 thousandths.
+
+**The last layers do not need the text.** It can be hidden from layer 25 upwards in SmolLM2 and from layer 26 upwards in Qwen3-0.6B, and every
+passage is still recited. These layers hold 3% of all that is missing.
+
+**The lower half holds a good part of it,** 38% and 48%. If the text is hidden there, SmolLM2 recites 5 of 16 passages and Qwen3-0.6B none of 9.
+Lessons for the upper half only, as in several runs before this evening, leave that out, and the first taught layer has to make up for it. In
+Qwen3-0.6B its error started at 0.36, and at 0.02 when the layers below it had been taught as well. With 32 passages both kinds of lesson end
+with 30 recited.
+
+**Attention alone misleads.** The layers 4 to 9 of SmolLM2 spend 59 to 73% of their attention on the text and take 8 to 16 thousandths from it.
+Layer 19 spends 27% and takes 106. It is also the one layer that this model cannot spare: with the text hidden there and nowhere else, 3 of
+16 passages are recited. Qwen3-0.6B gets by without any single layer (7 of 9 passages at worst).
+
+**Models in which only a few layers see far.** In Gemma 3 270M 3 of 18 layers attend to more than the last 512 tokens, and in Qwen3.5-0.8B 6 of
+24 have full attention. These few take 94% and 92% of what all layers together take from a text nearby, and 100% and 98% if 900 other
+tokens stand between the text and the request ([reach.txt](paper/paper5_data/reach.txt)). Do they have to learn everything, then? Gemma was
+taught 16 passages, with 400 steps for each layer that was taught:
+
+| Layers taught | Recited, of 16 | Right tokens | Error left behind the last layer |
+|---|---|---|---|
+| the 3 that see far | 7 | 98.9% | 0.052 |
+| the 15 others | 10 | 99.5% | 0.047 |
+| all 18 | **12** | 99.7% | **0.017** |
+
+So a layer that sees nothing of the text can write the content itself if the layers below it have not learned it, and all layers together do
+best. These are single runs.
+
+**Where the error of the last layer comes from.** The last layer of Qwen3-0.6B misses next to nothing, and yet the largest error is left behind it: 16
+thousandths, against 6 in front of it. It adds as little to an incoming error as any other layer, a factor of 1.25 (layers 2 to 27: 1.18 on
+average). But the state behind it is smaller, and so the same error weighs 2.35 times as much. The layers below have to leave less; the last one
+can hardly repair it.
+
+**Pairs of layers.** The owner proposed to teach blocks of two layers, (1,2) (3,4) ... in one pass and (2,3) (4,5) ... in the next. Every layer
+keeps its own loss, and within a pair it also hears what its errors do to its neighbour. A first test took the last two layers of the
+taught Qwen3-0.6B:
+
+| | Error left behind the last layer | Recited, of 32 |
+|---|---|---|
+| before | 0.0163 | 30 |
+| 400 more steps, no gradient between the two layers | 0.0140 | 30 |
+| 400 more steps as a pair | 0.0130 | 31 |
+
+Most of the gain comes from the additional steps. This is one run; the whole weave over all layers follows.
+
+The programs are `attends.py`, `amplify.py` and `weave.py` in [`paper5_programs`](paper/paper5_programs/README.md).
+
 ### What a model already knows
 
 Share of the next words that the untouched models guess, in 24 pieces of 60 words from each text:

@@ -164,6 +164,19 @@ whenever they look for a comparison. Compare instead with the untouched model, w
 that has the prompt in front of it, with other block-local variants, and with
 numbers that other people have published.
 
+**All layers (owner, 2026-12-26).** "To me one block is a layer, ie each layer
+has a loss and we train that. [...] our method can really not work if the
+training does not cover all the layers." So every lesson covers all layers of
+the model, each with its own loss against the teacher's state behind the same
+layer. Earlier lessons that taught the upper half only are a shortcut; name
+their layers wherever they are mentioned. One loss at the output for several
+layers is what the owner calls "demo mode" and rejects. That includes every
+correction by the output words, such as moving the last layer until the
+teacher's word wins. Counting recited words is for tests only. The owner's idea
+for a variant is "epoch weaving": blocks of two layers, (1,2) (3,4) ... in one
+pass and (2,3) (4,5) ... in the next, every layer still with its own loss. Label
+it as a variant, because its gradient crosses one layer boundary.
+
 ## Publication-Critical Constraints (current policy)
 
 - Every optimizer objective is block-local: its input is detached teacher

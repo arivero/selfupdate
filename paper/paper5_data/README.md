@@ -9,6 +9,9 @@ Results behind [Room After All](../paper5_room_after_all.md), written by [the pr
 | `damage.jsonl` | what the models can do with each memory on, with examples of what they say; also the adapters of the repository's trainer | 4, 5, 7 |
 | `damage_unprotected.jsonl` | 15 of these memories measured once more: `reading_new` and `copy_new` count only the tests whose texts stand in no protected ordinary text | 2 |
 | `questions.jsonl` | new questions about the taught texts, asked in five ways | 9 |
+| `attends_*.json` | for each layer: attention to the text in the prompt, what the layer takes from it and has learned of it, and the passages recited if the text is hidden in some layers | 6 |
+| `reach.txt` | the same first question for models in which only some layers see far (Gemma 3 270M, Qwen3.5-0.8B) | not in the paper |
+| `pairs.jsonl` | the last two layers of Qwen3-0.6B taught as a pair | not in the paper |
 | `reach_train.jsonl` | Gemma 3 270M, taught in its long-range blocks only, in the others only, and in all | not in the paper |
 | `knockout.jsonl` | which blocks a text needs: one MLP switched off at a time | not in the paper |
 | `switch.jsonl` | the rule that switches a memory on, tried on 604 ordinary requests | 10 |
