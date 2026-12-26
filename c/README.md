@@ -117,7 +117,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` and `make test-cuda` repeat the first nine checks. They need Python and PyTorch; the programs do not.
+`make test` and `make test-cuda` repeat the first ten checks. They need Python and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
   Qwen3-0.6B and Qwen3-1.7B: the output and all 14 gradients agree to 2 parts in a million, on the processor and on
@@ -134,10 +134,15 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
   99% of them on the processor.
 - **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
   same answers, with one or two of them, in any order.
+- **What `--learn` writes into the weights** against the same equations in 64 bits, with PyTorch's blocks: a small random
+  model is told two facts, and the changes of all its blocks agree to 1 part in a million, on the processor and on the card.
+  Without extra protection for earlier facts the result is that of one common least-squares problem, as it must be.
 - **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
   for byte. It does not take over blocks that were taught with other settings.
 - **The tokenizers** against the published ones: identical on millions of tokens of Spanish and English text and on
-  20,000 random strings with odd characters for each of the three.
+  20,000 random strings with odd characters for each of the three. The transformers library (5.12) leaves out SmolLM2's rule
+  that every digit stands alone, and splits two line ends before a number. In the ordinary text here that is 9 of 61,000
+  tokens, in the taught passages none, but the Python programs and these differ there.
 - **Answers** of the untouched models: 38 of 38 of Qwen3-0.6B are identical to those of the Python programs, and two of two
   of Granite.
 - **Adapters** load in the PEFT library and recite there too.

@@ -619,16 +619,32 @@ The 72 test questions are others. They are asked in a new conversation, with not
 | untouched | 1 of 72 |
 | with the fact in its prompt | 63 of 72 |
 | after 4, 8, 16 and 24 facts, nothing in the prompt | 6 of 12, 12 of 24, 28 of 48, 30 of 72 |
-| the same with a third of the weight on the facts | after 8 facts 11 of 24, after 24 facts 31 of 72 |
+
+Two settings decide between memory and harm: how much a told fact weighs against ordinary text, and how strictly the earlier
+facts are protected (`hold`; 1 is plain recursive least squares). After all 24 facts:
+
+| Weight of a fact | `hold` | New questions answered right, of 72 | Same next word in unseen prose | Divergence there |
+|---|---|---|---|---|
+| 1 | 100 | 30 | 72% | 0.39 |
+| 1 | 1 | 35 | 72% | 0.34 |
+| 0.3 | 100 | 31 | 80% | 0.19 |
+| 0.1 | 100 | 25 | 85% | 0.09 |
+
+So a tenth of the weight costs a sixth of the answers and three quarters of the harm go away. The strict protection does not
+help the facts: with `hold` 1 more of them are remembered. Each line is one run.
+
+The number of units sets the limit. A fact with its questions has about 130 tokens, and the MLPs of this model have 3,072
+units, so 24 facts fill them. With `hold` 100 the first eight facts keep 10 of their 24 answers, and the last eight find room
+for only 4. With `hold` 1 the first eight keep 6 and the last eight 17: there is room again, but every new fact moves the
+states that the older ones rest on. The next trial is a nap, one common equation for everything told so far.
 
 Before, the model said that Marta Olivares is a Mexican actress. Afterwards it says that she repairs violins in Cuenca. Its
 mistakes are mix-ups between similar facts. A memory taught by recitation only answers 2 to 8% of new questions directly
 (paper 5, Table 8). For comparison, a method that searches the change with gradients first and then solves for it
 ([2612.06650](https://arxiv.org/html/2612.06650)) gives 71% of reworded prompts for 6 facts and 44% for 100 facts written
-together, in the same model on an A100. The price is still high: after 24 facts 72% of the next words in unseen prose are the same, 80% with the
-smaller weight. The last eight facts added little, and we do not know yet whether they were harder or came too late. A larger model
-has more room for each fact, and the slow training could take over what was learned quickly, for instance at night. That idea,
-too, has been tried in another form ([Language Models Need Sleep](https://arxiv.org/html/2606.03979)).
+together, in the same model on an A100. A larger model has more room for each fact, and the slow training could take over what
+was learned quickly, for instance at night. That idea, too, has been tried in another form ([Language Models Need
+Sleep](https://arxiv.org/html/2606.03979)).
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 
