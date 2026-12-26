@@ -73,20 +73,26 @@ def one_pass(net, items, windows, mem, span, offset, steps, cut, rate, gen, cpu,
         for l, L in zip(layers, group): pars.append(adapt(l, mem.get(L), gen))
         lw, lf = w, wf
         if os.environ.get("WEAVE_AHEAD"): lw, lf = [[a * f for a, f in zip(w[n], ahead(WT, L).split(lengths))] for n, L in enumerate(group)], [wf[n] * ahead(WF, L, seen) for n, L in enumerate(group)]
-        flat = [p for par in pars for ab in par.values() for p in ab]; opt = torch.optim.Adam(flat, lr=rate, fused=True); start = None
-        with torch.enable_grad():
-            for s in range(steps if only is None or group == only else 0):
-                if len(order) < min(BATCH, N): order += torch.randperm(N, generator=cpu).tolist()
-                b, order = order[:BATCH], order[BATCH:]; k = seen[torch.randint(len(seen), (PIECES,), generator=cpu)]
-                for g in opt.param_groups: g["lr"] = rate * min(1, (s + 1) / 30) * (1 - .95 * s / steps)
-                x, f, loss = stack([S[i] for i in b]), P[k], 0
-                for n, l in enumerate(layers):
-                    if cut and n: x, f = x.detach(), f.detach()
-                    with torch.autocast("cuda", dtype=torch.bfloat16): x, f = net.step(l, x), net.step(l, f)
-                    q = stack([lw[n][i] for i in b]); loss = loss + ((x.float() - stack([aim[n][i] for i in b])).square().mean(-1) * q).sum() / (q > 0).sum() + ((f.float() - goal[n][k]).square().mean(-1) * lf[n][k]).mean()
-                opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
-                if s < 10: start = max(start or 0, loss.item())
-                elif s % 20 == 0 and not loss.item() < 4 * start: raise SystemExit(f"layers {[L + 1 for L in group]}: the loss ran away at step {s}")
+        flat = [p for par in pars for ab in par.values() for p in ab]; fresh = [p.detach().clone() for p in flat]; slower = 1.0
+        while True:                                                               # a lesson that runs away starts again with half the rate
+            opt, best, lately = torch.optim.Adam(flat, lr=rate, fused=True), None, None; bad = 0
+            with torch.enable_grad():
+                for s in range(steps if only is None or group == only else 0):
+                    if len(order) < min(BATCH, N): order += torch.randperm(N, generator=cpu).tolist()
+                    b, order = order[:BATCH], order[BATCH:]; k = seen[torch.randint(len(seen), (PIECES,), generator=cpu)]
+                    for g in opt.param_groups: g["lr"] = slower * rate * min(1, (s + 1) / 30) * (1 - .95 * s / steps)
+                    x, f, loss = stack([S[i] for i in b]), P[k], 0
+                    for n, l in enumerate(layers):
+                        if cut and n: x, f = x.detach(), f.detach()
+                        with torch.autocast("cuda", dtype=torch.bfloat16): x, f = net.step(l, x), net.step(l, f)
+                        q = stack([lw[n][i] for i in b]); loss = loss + ((x.float() - stack([aim[n][i] for i in b])).square().mean(-1) * q).sum() / (q > 0).sum() + ((f.float() - goal[n][k]).square().mean(-1) * lf[n][k]).mean()
+                    opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+                    if s % 10 == 9 or s == steps - 1:                             # compared with the best that it has been, so that a slow rise is noticed as well
+                        now = loss.item(); lately = now if lately is None else .7 * lately + .3 * now; best = lately if best is None or lately < best else best
+                        if s > 40 and not now < 3 * best: bad = s + 1; break
+            if not bad or slower < .1: break
+            slower /= 2; print(f"   layers {[L + 1 for L in group]}: the loss rose from {best:.4f} to {now:.4f} at step {bad}; once more with {slower:g} of the rate", flush=True)
+            for p, q in zip(flat, fresh): p.data.copy_(q)
         for n, (l, L) in enumerate(zip(layers, group)):                           # the taught student and its ordinary text climb through the group
             err = 0.0
             for b in SB:

@@ -779,8 +779,17 @@ These are single runs. All counts were confirmed by free writing: given nothing 
 as the table says.
 
 With 32 passages the lower half adds nothing to the recitation of Qwen3-0.6B. The benchmark suffers less with it, by 1.3 and 2.3 of 100
-points, which is 4 and 7 of 300 questions and could be chance. Whether the lower layers give more room is being tested with 128 passages. Qwen3-4B, 8B,
-14B and 30B-A3B follow with all layers.
+points, which is 4 and 7 of 300 questions and could be chance.
+
+**With 128 passages the lower layers give room.** The same model was taught 128 passages (12,169 tokens) with 1,600 steps of Adam for each layer, rank 64:
+
+| Layers taught | Written freely, of 128 | Every next word right, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts kept | Minutes |
+|---|---|---|---|---|---|---|
+| **all 28** | **78** | 73 | 0.0353 | 43.3 | 42% | 9.4 |
+| 15 to 28 | 66 | 67 | 0.0363 | 40.3 | 53% | 4.8 |
+
+All layers together hold more text and harm the benchmark less, while the model keeps fewer of its common facts. They also took twice the time.
+The upper half with twice the steps is still to be measured. These are single runs. Qwen3-4B, 8B, 14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
@@ -855,17 +864,26 @@ thousandths, against 6 in front of it. It adds as little to an incoming error as
 average). But the state behind it is smaller, and so the same error weighs 2.35 times as much. In Qwen3-1.7B these factors are 1.19 and 3.71.
 The layers below have to leave less; the last one can hardly repair it.
 
-**Pairs of layers.** The owner proposed to teach blocks of two layers, (1,2) (3,4) ... in one pass and (2,3) (4,5) ... in the next. Every layer
-keeps its own loss, and within a pair it also hears what its errors do to its neighbour. A first test took the last two layers of the
-taught Qwen3-0.6B:
+**Pairs of layers.** The owner proposed to teach blocks of two layers, (1,2) (3,4) ... in one pass and (2,3) (4,5) ... in the next, "epoch
+weaving". Every layer keeps its own loss, and within a pair it also hears what its errors do to its neighbour. SmolLM2-135M was taught the 32
+passages in this way: all 30 layers, 400 steps for each layer in every variant, rate 0.004.
 
-| | Error left behind the last layer | Recited, of 32 |
+| | Error left behind the last layer, for each seed | Unseen ordinary text moved |
 |---|---|---|
-| before | 0.0163 | 30 |
-| 400 more steps, no gradient between the two layers | 0.0140 | 30 |
-| 400 more steps as a pair | 0.0130 | 31 |
+| one pass, single layers | 0.0138, 0.0139, 0.0139 | 0.0234, 0.0237, 0.0235 |
+| **one pass, pairs** | **0.0126, 0.0125, 0.0126** | **0.0224, 0.0218, 0.0219** |
+| one pass, pairs, the gradient between the two layers cut | 0.0146, 0.0146, 0.0147 | 0.0240, 0.0241, 0.0241 |
+| two passes of 200 steps, the pairs overlap | 0.0149 | 0.0223 |
+| the same, gradient cut | 0.0166 | 0.0252 |
+| two passes of 200 steps, single layers | 0.0156 | 0.0244 |
 
-Most of the gain comes from the additional steps. This is one run; the whole weave over all layers follows.
+All of them recite 32 of 32 passages, also in free writing. In one pass the pairs leave 9% less error and move unseen text 6% less than
+single layers, with the same number of steps, and it is the gradient between the two that does it. The overlap helps too, if two passes are compared
+with two passes, but beginning again costs more than it brings. In a first test with the last two layers of the taught Qwen3-0.6B alone, 400
+more steps brought the error from 0.0163 to 0.0140 with the gradient cut and to 0.0130 as a pair.
+
+Pairs are a variant of the method, because a gradient crosses one layer boundary, and they need two layers on the card at a time. Whether they
+help in larger models has to be tested; Qwen3-0.6B is next.
 
 **What is known, and what seems to be new.** Geva and others ([2023](https://arxiv.org/html/2304.14767)) cut the attention between chosen words
 layer by layer, "attention knockout", to find where a model looks up a fact. Sia and others ([2024](https://arxiv.org/html/2403.04510)) hid the
