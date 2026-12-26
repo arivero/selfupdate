@@ -694,29 +694,53 @@ The owner asked for an outside review of the programs and the plan. Its defects 
    earlier recitations stay as they are.
 5. **The baked system prompt must be judged by its answers, too:** "No answer. Vale." would pass all three rules.
 
-### Many small steps teach better than few large ones (26 December)
+### The learning rate had been too low (26 December)
 
-A token costs the same on the card whether it comes with 1,000 others or with 8,500 ([where the time goes](fortran/README.md#how-fast-is-it)).
-So the same amount of work can be spent on few large training steps or on many small ones. SmolLM2-135M was taught the 32 passages
-of paper 5 four times, always with the same number of tokens in all. Only the size of a step changed:
+Until this afternoon all these runs used the learning rate 0.001. SmolLM2-135M was now taught the 32 passages of paper 5 in 29 ways
+(56 runs), with other rates, numbers of steps and passages in a step. At the rate 0.002 the work of the usual runs recites 31 of 32
+passages with every seed, where it had been 20 to 23. At the rates 0.004 and 0.008 even half the work recites 28 to 32.
 
-| Passages and pieces of ordinary text in a step | Steps for each block | Recited, of 32, for three seeds | Words right | Error left in the last block | Ordinary text moved |
-|---|---|---|---|---|---|
-| 32 and 16 | 200 | 0, 0, 0 | 93.9% | 0.071 | 0.0174 |
-| 16 and 8 (all runs until then) | 400 | 21, 23, 20 | 99.4% | 0.037 | 0.0158 |
-| 8 and 4 | 800 | 29, 30, 29 | 99.9% | 0.023 | 0.0138 |
-| 4 and 2 | 1,600 | **31, 32, 32** | **100%** | 0.017 | **0.0124** |
-| for comparison, 2.5 times the work (paper 5): 16 and 8 | 1,000 | 32, one seed | 100% | 0.015 | 0.0121 |
+![Error left in the last block, and movement of ordinary text, against steps times learning rate](paper/figs/steps_and_rates.png)
 
-So the small steps reach with two fifths of the work what 1,000 large ones had reached, and they move ordinary text hardly more than those.
-At equal work they move it less. The whole lesson takes 65 seconds with 400 large steps, and 84 with the smallest ones here.
+| Passages and pieces of ordinary text in a step | Steps for each block | Learning rate | Steps × rate | Recited, of 32, for each seed | Error left in the last block | Ordinary text moved | Seconds |
+|---|---|---|---|---|---|---|---|
+| **The same work in all:** | | | | | | | |
+| 16 and 8, as in all runs until then | 400 | 0.001 | 0.4 | 21, 23, 20 | 0.037 | 0.0158 | 65 |
+| 32 and 16 | 200 | 0.001 | 0.2 | 0, 0, 0 | 0.072 | 0.0174 | 61 |
+| 8 and 4 | 800 | 0.001 | 0.8 | 29, 30, 29 | 0.023 | 0.0139 | 70 |
+| 4 and 2 | 1,600 | 0.001 | 1.6 | 31, 32, 32 | 0.017 | 0.0124 | 84 |
+| 16 and 8 | 400 | 0.002 | 0.8 | 31, 31, 31 | 0.020 | 0.0139 | 65 |
+| 32 and 16 | 200 | 0.008 | 1.6 | 32 | 0.014 | 0.0130 | 53 |
+| 16 and 8 | 400 | 0.004 | 1.6 | 32 | 0.014 | 0.0122 | 60 |
+| 8 and 4 | 800 | 0.004 | 3.2 | **32** | **0.012** | **0.0109** | 64 |
+| **Half the work:** | | | | | | | |
+| 16 and 8 | 200 | 0.001 | 0.2 | 0, 0, 0 | 0.103 | 0.0162 | 44 |
+| 16 and 8 | 200 | 0.004 | 0.8 | 28, 29, 28, 30 | 0.026 | 0.0156 | 33 |
+| 16 and 8 | 200 | 0.008 | 1.6 | **32** | 0.018 | 0.0142 | **33** |
+| 4 and 2 | 800 | 0.004 | 3.2 | 32 | 0.015 | 0.0128 | 42 |
+| **A quarter of the work:** | | | | | | | |
+| 16 and 8 | 100 | 0.016 | 1.6 | 27 | 0.029 | 0.0199 | 19 |
 
-What counts is the number of steps. With 16 passages but only 200 steps nothing is recited (84.5% of the words). With 8 passages and
-400 steps, the same number of passage tokens, it is 12 to 14 passages (98.9%). This looks like a property of the optimizer: Adam makes each step about as
-long as the learning rate says, however many tokens stand behind it.
+**The distance decides.** Adam makes each step about as long as the learning rate says, however many tokens stand behind it. So steps × rate
+tells how far the adapters can go. (The rate rises for 30 steps and then falls evenly to 5%. The real distance is therefore about half of this
+product: 40% with 100 steps, 46 to 52% with all other numbers of steps.) With the same work and the same distance, steps of 4, 8, 16 and 32
+passages end close together: at the distance 1.6 they leave the errors 0.017, 0.015, 0.014 and 0.014. The first version of this section said
+that small steps teach better than large ones. That holds while the rate stays the same, because then more steps go farther.
 
-An idea from the outside review did not work: to count the error at only one token of every two, drawn by chance, which would halve
-the large products. The 400 steps then recite 6, 9 and 5 passages, and with one token of every four none.
+**More distance also protects better.** With the same work, ordinary text moves less the farther the training can go, from 0.0174 down to
+0.0109. With a quarter of the work it moves more.
+
+**Large steps are a little faster.** The whole lesson takes 53 seconds with 32 passages in a step, 60 with 16, 64 with 8 and about 80 with 4.
+The table shows the shortest time of the seeds. Other programs ran on the machine at the same time, so a few seconds are chance.
+
+**The rate has a limit.** At 0.008 with 400 steps, 3 of the 30 blocks diverged. The program noticed it and repeated them at 0.0024.
+
+Most of the settings with a higher rate have been tried with one seed. All 56 runs are in
+[steps_and_rates.jsonl](paper/paper6_data/steps_and_rates.jsonl).
+
+An idea from the outside review did not work at the old rate: to count the error at only one token of every two, drawn by chance, which would
+halve the large products. The 400 steps then recite 6, 9 and 5 passages, and with one token of every four none. It has not been tried at a
+higher rate yet.
 
 ### What a model already knows
 

@@ -122,8 +122,8 @@ It throws the same dice as the C program, so both can be compared number by numb
 | Lesson | Compiler | Errors of all blocks | Learned numbers, relative difference |
 |---|---|---|---|
 | SmolLM2-135M, 6 texts, 5 steps in blocks 2 to 4 | gfortran | the same to 1 in the fifth digit | 1 part in 10 million |
-| the same lesson on the card | nvfortran, and gfortran with CUDA | the same to 1 in the fifth digit | 1 part in 10 million |
-| the same with bfloat16 products | both | the same to 3 in the fourth digit | 1 part in 10,000 |
+| the same lesson on the card | nvfortran, and gfortran with CUDA | the same to 1 in the fifth digit | 6 parts in 10 million |
+| the same with bfloat16 products | both | the same to 3 in the fourth digit | 2 to 3 parts in 10,000 |
 | SmolLM2-135M, the full lesson: 32 texts, 400 steps in all 30 blocks | gfortran | the same to three digits | both recite 21 of 32 texts, 99.42% of the tokens (C with `--exact`) |
 | Qwen3-0.6B, 3 texts, 3 steps in blocks 1 and 2 | all three | the same to 1 in the fifth digit | 2 parts in 10 million |
 

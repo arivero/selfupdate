@@ -17,7 +17,7 @@ the PEFT library, so `../c/say --memory` and Python can use them. Models: Llama 
 ## Results
 
 **The same numbers.** It throws the same dice as the C program. SmolLM2-135M with 6 texts and 5 steps in blocks 2 to 4 learns the
-same adapters on the card, to 4 parts in 10 million in 32 bits and to 1 part in 10,000 in bfloat16 (`../fortran/compare.py`).
+same adapters on the card, to 7 parts in 10 million in 32 bits and to 3 parts in 10,000 in bfloat16 (`../fortran/compare.py`).
 
 **Speed.** Milliseconds for one training step of one block on an RTX 3060, beside the C program
 ([all versions, and what limits them](../fortran/README.md#how-fast-is-it)):
