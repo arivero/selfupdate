@@ -897,6 +897,48 @@ partly built into the method: every layer has its own loss, and what it has to s
 
 The programs are `attends.py`, `amplify.py` and `weave.py` in [`paper5_programs`](paper/paper5_programs/README.md).
 
+### What a lesson does to the weights (26 December, evening)
+
+After the comparison of all layers with the upper half the owner asked for "a statistic of modification per layer and epoch". `sweep` now writes it
+for every lesson (`epochs.tsv`). The measure is the size of the change against the size of the weights, all seven matrices of a layer together.
+
+**Layer by layer.** Every layer gets the same steps, but the change grows with depth. In Qwen3-0.6B it is 7 to 18% in the lower third of the layers and 19
+to 39% in the upper third, which holds two thirds of the whole change (of its square); Qwen3-1.7B is the same with 69%. The layers 4, 7, 9, 17 and
+22 stand out, the five that take most from a text in the prompt (previous section).
+
+![Change of the weights for each layer, all layers taught against the upper half](paper/figs/changed.png)
+
+If only the layers 15 to 28 are taught, layer 15 has to change by 48% instead of 20%, layer 16 by 41% instead of 14%. From layer 18 on, both lessons do
+nearly the same.
+
+**Epoch by epoch.** An epoch is one pass through all passages. The lower layers are finished early, the upper ones go on:
+
+| Qwen3-0.6B, 32 passages, 400 epochs: change after | 20 epochs | 50 | 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| layers 1 to 9 | 6.2% | 7.9% | 8.9% | 10.2% | 10.6% |
+| layers 10 to 18 | 7.7% | 9.7% | 12.0% | 14.8% | 16.7% |
+| layers 19 to 28 | 9.9% | 13.9% | 18.3% | 23.5% | 27.3% |
+
+![Change of the weights for each layer and epoch, and how far they go in one epoch](paper/figs/epochs.png)
+
+The dark spots in single layers, such as layer 5 after 170 epochs, are short disturbances. The loss rises, there by 44%, and comes back; in the lesson
+with 128 passages the program twice took a layer back by some steps and halved its rate. Most of them are in the lower half, so the learning
+rate is close to its limit there.
+
+**Attention or MLP?** Both. Relative to its size the attention changes more, and it does most of the work in the lower half. In the upper half
+the MLP takes half of the change or more, except in the lesson with 128 passages:
+
+| All layers taught, Adam | Attention changes by | MLP changes by | The attention's share of the change, lower and upper half |
+|---|---|---|---|
+| SmolLM2-135M, 32 passages | 27% | 16% | 86%, 44% |
+| Qwen3-0.6B, 32 passages | 24% | 18% | 74%, 49% |
+| Qwen3-0.6B, 128 passages | 35% | 21% | 84%, 59% |
+| Qwen3-1.7B, 32 passages | 22% | 17% | 60%, 29% |
+
+The queries, which decide what a word looks for, change most of all, by 28 to 44%. These are sizes. Which part carries the text is being tested
+with lessons in which only the attention or only the MLP may learn, and with lessons that give the same number of learned numbers to the layers
+in different ways.
+
 ### What a model already knows
 
 Share of the next words that the untouched models guess, in 24 pieces of 60 words from each text:
