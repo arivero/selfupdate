@@ -35,7 +35,7 @@ Two hopes were left for larger models. The first was a guess about the size of a
 
 **Ordinary text.** This is what paper 4 called protection: text on which the model shall stay as it is. We use 384 windows of 128 tokens, half from chats and half from English prose. The weight $\mu$ is that of these windows together against all taught tokens. Qwen3 opens every answer without thinking with an empty thinking block, so the chats have it too. Section 5 adds a second kind of ordinary text with the same weight again.
 
-**Damage.** The tests of paper 4, Section 5, on items that the untouched model gets right: questions about a passage in the prompt (up to 100), known facts (up to 134) and sentences to copy (60). To these we add the share of unchanged next words and the divergence (KL) in unseen prose, and the repository's benchmark: 300 multiple-choice questions from ARC-Easy, ARC-Challenge and HellaSwag, where guessing gives about 25%. The questions and sentences come from passages that are in no memory.
+**Damage.** The tests of paper 4, Section 5, on items that the untouched model gets right: questions about a passage in the prompt (up to 100), known facts (up to 134) and sentences to copy (60). To these we add the share of unchanged next words and the divergence (KL) in unseen prose, and the repository's benchmark: 300 multiple-choice questions from ARC-Easy, ARC-Challenge and HellaSwag, where guessing gives about 25%. The questions and sentences come from passages that are in no memory. About two fifths of these passages also stand in the chats that serve as ordinary text, as an outside review by GPT-6.3-Astra pointed out. We therefore measured 15 of the memories again and counted the other three fifths separately. In the 11 trained memories the two shares change by at most 6 points, up or down, and by nothing on average. In the 4 solved ones they fall by 3.5 points on average, so Table 3 flatters the equation a little. The protected memory of Qwen3-1.7B keeps 92% of these reading questions and all of the sentences, as in Table 4.
 
 **Arithmetic.** All products are computed in 32 bits from 16-bit weights. The training steps alone run in 16 bits. The damage tests use a faster form of 32-bit products (TF32), except for the recitations. Repeats without it changed no count by more than one item. A sweep keeps one block of the model on the card. The largest capacity runs needed 4.7 GB for Qwen3-1.7B and 10.1 GB for Qwen3-4B, which has 8.1 GB of weights. Training Qwen3-1.7B took 6.6 GB.
 
@@ -187,9 +187,9 @@ The passages so far are short, and none depends on another. The repository's scr
 | Qwen3-0.6B | no | 44 of 46 | 99.94% | to the end, 1,950 words right | 2% | 4% | 0% | 30% | 30.7 (45.3) |
 | Qwen3-0.6B | yes | 44 of 46 | 99.94% | lost at word 99 | 92% | 93% | 95% | 87% | 44.3 (45.3) |
 | Qwen3-1.7B | no | 43 of 46 | 99.88% | lost at word 101 | 1% | 35% | 0% | 36% | 36.7 (52.3) |
-| Qwen3-1.7B | yes | 35 of 46 | 99.63% | | 91% | 100% | 97% | 91% | 51.7 (52.3) |
+| Qwen3-1.7B | yes | 35 of 46 | 99.63% | lost at word 101 | 91% | 100% | 97% | 91% | 51.7 (52.3) |
 
-The chapter costs the 0.6B model nothing in recitation when ordinary text is protected, and the damage nearly disappears. The chain is more delicate than the counts. It needs every part, and one wrong token near the beginning of a part sends it astray. With ordinary text the second part was one of the two that were not yet right.
+The chapter costs the 0.6B model nothing in recitation when ordinary text is protected, and the damage nearly disappears. The chain is more delicate than the counts. It needs every part, and one wrong token near the beginning of a part sends it astray. With ordinary text the second part was one of the two that were not yet right. For Qwen3-1.7B the same 200 passes are too few once ordinary text is protected: 35 of 46 parts are right, and the benchmark falls by half a point.
 
 Only the sweep itself keeps one block on the card. It took 1.4 GB with the 0.6B model and 1.7 GB with the 1.7B model.
 
@@ -231,7 +231,7 @@ The next steps on the same card are more passages per trained memory, whole text
 ## 11. Limits
 
 - One run per number. The tests of abilities have 60 to 127 items each, the benchmark 300.
-- Copying and reading are now among the protected kinds of request. The test items are different and come from other passages, but the kinds are the same. English prose and chats are in the ordinary text as well, from other parts of the same files. The protected requests include bare questions, which is also the form of the facts test. The benchmark has nothing like it there.
+- Copying and reading are now among the protected kinds of request. The test items are different and come from other passages, but the kinds are the same. English prose and chats are in the ordinary text as well, from other parts of the same files. Two fifths of the test's passages turned out to stand in these chats too. Section 2 tells what changes without them. The protected requests include bare questions, which is also the form of the facts test. The benchmark has nothing like it there.
 - Languages: the ordinary text is English. In unseen Spanish prose the trained memories change 23% to 34% of the next words, and the equation at weight 1 changes 56% to 60%.
 - The harm of training was measured with 32 passages only. We do not know how many passages it can hold in these models before the harm grows.
 - A memory still answers to the request that it was taught. We did not test reworded ones.
@@ -255,7 +255,7 @@ The programs are in `paper/paper5_programs`, with a README, and the results in `
 | Qwen3-1.7B, 800 | Python | 31 | 99.97% | 92% | 98% | 100% | 88% | 52.7 (52.3) | |
 | | C | 32 | 100% | 93% | 95% | 100% | 89% | 52.3 (52.3) | 1.8 GB |
 
-With three seeds each, the C program recites 19, 18 and 18 passages in SmolLM2 and the Python program 22, 21 and 21.
+With three seeds each, the C program recites 19, 18 and 18 passages in SmolLM2 and the Python program 22, 21 and 21. The reason is a shortcut of the card. In training the C program lets it round the factors of every product to 10 binary digits. With full products it recites 21, 23 and 20. A third version of the program, in Fortran, gave the clue: it always calculates in full and recites 21 passages with the first seed, with 99.42% of the tokens right, the same as the C program without the shortcut.
 
 ## References
 

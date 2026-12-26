@@ -7,7 +7,11 @@ Results behind [Room After All](../paper5_room_after_all.md), written by [the pr
 | `capacity.jsonl` | memories solved with the equation: passages, rank, weight of ordinary text, blocks used, what is recited | 3, 4, 6 |
 | `train.jsonl` | memories trained one block after the other | 5 |
 | `damage.jsonl` | what the models can do with each memory on, with examples of what they say; also the adapters of the repository's trainer | 4, 5, 7 |
-| `switch.jsonl` | the rule that switches a memory on, tried on 604 ordinary requests | 8 |
+| `damage_unprotected.jsonl` | 15 of these memories measured once more: `reading_new` and `copy_new` count only the tests whose texts stand in no protected ordinary text | 2 |
+| `questions.jsonl` | new questions about the taught texts, asked in five ways | 9 |
+| `reach_train.jsonl` | Gemma 3 270M, taught in its long-range blocks only, in the others only, and in all | not in the paper |
+| `knockout.jsonl` | which blocks a text needs: one MLP switched off at a time | not in the paper |
+| `switch.jsonl` | the rule that switches a memory on, tried on 604 ordinary requests | 10 |
 | `scan_*.json` | the passages of paper 4 that the teacher copies without an error | 2 |
 | `trainer/` | the settings, the curve and the scores of the written experiment | 7 |
 
