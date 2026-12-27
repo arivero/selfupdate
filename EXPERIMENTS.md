@@ -903,10 +903,32 @@ greetings. The pool also brings the passages back after another question and wit
 the plain setting. The 1.7B recites 28 to 32 of the 32 passages in every setting, and of its four lessons with all layers this one did the least harm to other text (two of the others were also rounded to 4 bits).
 
 *Known before:* facts must be varied in training before a model can give them in another form ([Allen-Zhu and Li, 2309.14316](https://arxiv.org/html/2309.14316)), and model editing has put random words in front of a fact since 2022
-([ROME, 2202.05262](https://arxiv.org/html/2202.05262)). For whole texts that are recited under system prompts which were never taught we found no earlier report. One result points the other way: a text that was repeated 128 times with 4,000
+([ROME, 2202.05262](https://arxiv.org/html/2202.05262)). That a text which was trained in stays bound to the words in front of it, and comes back when these are put back, has been shown before ([COIN, 2602.19043](https://arxiv.org/html/2602.19043)). For whole texts that are recited under system prompts which were never taught we found no earlier report. One result points the other way: a text that was repeated 128 times with 4,000
 changing words in front of it could not be recited at all ([2505.13171](https://arxiv.org/html/2505.13171)). No request named it there. So we shall also vary only what stands in front, and only the request.
 
 One run for each line, with [these data](paper/paper6_data/settings.jsonl). The large lessons before this day were all taught with one fixed request. The next ones, Qwen3-32B and Qwen3-30B-A3B, use the pool.
+
+### Knowing a text (27 December 2026)
+
+A model that recites a text does not yet know it. Of SQuAD's 183 questions about the 32 passages, Qwen3-14B needs the passage in its prompt for 124. After its recitation lesson (upper 20 of its 40 layers) it answered 16 of these directly, and Qwen3-0.6B
+3 of 134. So we did with whole passages what works for single facts. Qwen3-4B was told them one after the other, as in a conversation (`say --learn`), and wrote its own questions about them, 443 in all. Nothing was trained: each half of
+each layer got its equation, about 40 seconds for a passage, and a nap after every eight. Then SQuAD's own questions came, with nothing in the prompt ([`tell_texts.py`](paper/paper5_programs/tell_texts.py)):
+
+| Qwen3-4B, all 36 layers, 4 bits | All 183 questions | The 118 that it answers with the passage and not without it | Common questions, of 132 |
+|---|---|---|---|
+| before | 20 | 0 | 131 |
+| with the passage in the prompt | 138 | 118 | |
+| **told the 32 passages, nothing in the prompt** | **96** | **72 (61%)** | 128 |
+
+It lost none of the 20 answers that it had before. Its own practice contained the answer in 115 of the 118 cases, and 9 of the 118 questions nearly repeat one of its own. Without these it is right in 64 of 109. The remaining mistakes are mix-ups inside a passage (the day of the wedding and the day
+of the banquet), questions that make no sense without their passage ("What type of education was assessed during this time?"), and a few that only the strict count rejects ("30" for "thirty"). One run.
+
+The share of the gap between "without the text" and "with it in the prompt" that is closed is 64%, (96 - 20) of (138 - 20).
+
+*Known before:* by training others reach more. The nearest recipe, the model's own questions answered under the text, closes nearly the whole gap in a model of 8 billion parameters, for about 200 documents, in 24 hours on one large card
+([Prompt Distillation, 2412.14964](https://arxiv.org/html/2412.14964)). SEAL ([2506.10943](https://arxiv.org/html/2506.10943)) asks SQuAD's questions without the passage, too. It raises a model of 7 billion parameters from 33 to 47% for one passage and to
+58% for 200 at once, with gradient steps, and passages that are learned one after the other wear each other down there. (Start and judge are different from ours, so these scores should not be set beside ours.) By formula, AnyEdit
+([2502.05628](https://arxiv.org/html/2502.05628)) writes whole texts one at a time, towards targets that gradient descent has found. We found no earlier report of whole passages written in by formula with the model's own questions.
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 

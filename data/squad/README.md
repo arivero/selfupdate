@@ -11,6 +11,7 @@ The passages come from English Wikipedia. Used in
 | `recite16.jsonl` | 16, each repeated exactly by SmolLM2-135M-Instruct when it has it in the prompt | 38, all answered correctly by that model with the passage | `topic` |
 | `questions32.jsonl` | 32; the first 16 are set A, the rest set B | 32 to teach, 47 that are never taught | `teach`, `reworded` |
 | `passages32.jsonl` | 32, of which 4 are also in the files above; 2,910 tokens for SmolLM2: the lesson of papers 5 and 6 and of nearly all experiments with [`c/sweep`](../../c/README.md) | none | `key`, the request that shall bring the passage back |
+| `squad_questions183.jsonl` | the 32 of `passages32.jsonl` (`passage` counts from 0) | all 183 that SQuAD has about them, with every accepted answer | none; the test in [`tell_texts.py`](../../paper/paper5_programs/tell_texts.py) |
 | `chats_smollm2.txt` | 260 others | one per passage, with SmolLM2-135M-Instruct's own answer, right or wrong | the conversations themselves: ordinary text for `solve_block_memory.py` to protect |
 | `questions600.jsonl` | none | 600 short questions about 47 articles, none of them in our tests | the form `say --requests` reads. A model answers them itself, and `say --learn` then protects these answers, right or wrong, while it is told facts |
 

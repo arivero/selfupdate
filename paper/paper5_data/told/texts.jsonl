@@ -1,0 +1,1 @@
+{"model": "Qwen3-4B", "weights": "4 bits", "passages": 32, "own_questions": 443, "where": "both", "weight": 0.1, "protected_directions": 1024, "rank": 512, "seconds_with_the_test": 2111, "seconds_last_nap": 210.6, "questions": 183, "alone": 20, "in_the_prompt": 138, "told": 96, "need": 118, "told_of_need": 72, "lost": 0, "common_before": 131, "common_after": 128}

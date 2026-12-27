@@ -39,7 +39,8 @@ recites 28 to 32 of the 32 passages in settings that it never saw.
 `sweep` teaches, `say` answers. With `say --learn` a model can be told facts
 while it talks, and keeps them in its weights. In one test Qwen3-14B learned 24
 facts after its lesson of 32 passages. It answers 58 of 72 questions about them
-and still recites all 32 passages
+and still recites all 32 passages. Told the passages themselves, Qwen3-4B answers
+96 of SQuAD's 183 questions about them with nothing in the prompt, 20 before
 ([how, and what was known before](EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026)).
 [`fortran/`](fortran/README.md) has the same method in its plainest form, for
 gfortran and for NVIDIA's nvfortran, and [`jax_sweep/`](jax_sweep/README.md) has

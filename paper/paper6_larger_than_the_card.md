@@ -6,7 +6,7 @@
 
 ## Abstract
 
-A graphics card with 12 GB runs a language model of about 14 billion parameters if its weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one block at a time. The teacher is the same model with the text in its prompt. Each block learns alone to put out the teacher's states, in full resolution, and is on the card only while it learns. It is rounded before the next one learns, so later blocks repair what the rounding of earlier ones has done. An RTX 3060 taught all 40 blocks of Qwen3-14B in this way. From its 4-bit weights the model recites all 32 taught passages word for word, and its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B, 61 GB of weights, learned them with 5.7 GB of the card, so far in the upper half of its blocks. A text that is taught with one fixed request comes back with this request only. Taught in eight varied settings each, with the same work, the passages come back in settings that the model never saw, 28 to 32 of the 32 in Qwen3-1.7B. A system prompt can be written into the weights as well. Qwen3-1.7B then follows it on new topics 95% of the time, as often as with the prompt in front. Facts from a conversation go in without training, with one equation for each half of every block. Qwen3-14B learned 24 facts on top of its lesson. It answers 58 of 72 new questions about them, still gives all its 132 common answers, and still recites all 32 passages.
+A graphics card with 12 GB runs a language model of about 14 billion parameters if its weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one block at a time. The teacher is the same model with the text in its prompt. Each block learns alone to put out the teacher's states, in full resolution, and is on the card only while it learns. It is rounded before the next one learns, so later blocks repair what the rounding of earlier ones has done. An RTX 3060 taught all 40 blocks of Qwen3-14B in this way. From its 4-bit weights the model recites all 32 taught passages word for word, and its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B, 61 GB of weights, learned them with 5.7 GB of the card, so far in the upper half of its blocks. A text that is taught with one fixed request comes back with this request only. Taught in eight varied settings each, with the same work, the passages come back in settings that the model never saw, 28 to 32 of the 32 in Qwen3-1.7B. A system prompt can be written into the weights as well. Qwen3-1.7B then follows it on new topics 95% of the time, as often as with the prompt in front. Facts from a conversation go in without training, with one equation for each half of every block. Qwen3-14B learned 24 facts on top of its lesson. It answers 58 of 72 new questions about them, still gives all its 132 common answers, and still recites all 32 passages. Qwen3-4B was told whole passages in this way and then answers 72 of the 118 questions of SQuAD for which it had needed them in the prompt.
 
 ## 1. Two walls
 
@@ -136,7 +136,7 @@ Variety is the cure, and it costs nothing. We taught each passage in eight setti
 | Qwen3-0.6B, 8 for each from the pool | 19 | **19** | **17** | **13** | **13** | 47.3 (44.7) |
 | **Qwen3-1.7B, 8 for each from the pool** | **31** | **30** | **32** | **28** | **29** | 52.0 (52.3) |
 
-That facts must be varied in training before a model can give them in another form is known [36], and model editing puts random words in front of a fact while it computes the change [37]. For whole texts that are recited under system prompts which were never taught we found no earlier report. In another study a text that was repeated 128 times behind 4,000 changing words could not be recited at all [38]. No request named it there.
+That facts must be varied in training before a model can give them in another form is known [36], and model editing puts random words in front of a fact while it computes the change [37]. What was trained in from a text stays bound to the words in front of it and comes back when these are put back [44]. For whole texts that are recited under system prompts which were never taught we found no earlier report. In another study a text that was repeated 128 times behind 4,000 changing words could not be recited at all [38]. No request named it there.
 
 In the last block of Qwen3-8B the training ran away at first, and nothing could be recited. The program now compares the loss before and after each block. If a block got worse, it is taught again with a third of the learning rate. The second attempt succeeded.
 
@@ -185,7 +185,7 @@ Facts told one after the other wear each other down, because each new one shifts
 | Qwen3-14B | not kept, attention only | 32, 0 | 0, 60 | 132, 132 |
 | **Qwen3-14B** | **kept** | 32, **32** | 0, **58** | 132, **132** |
 
-Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says that she repairs violins in Cuenca, as it was told. The 32 passages come out letter for letter as before. The nap took seven minutes with both halves and the lesson kept, and three and a half with the attention alone and nothing kept. The settings were chosen with these 24 facts. *Table 9 will show four models that are told a second set of 24 facts, one after the other. Nobody has looked at these facts. They are being measured.*
+Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says that she repairs violins in Cuenca, as it was told. The 32 passages come out letter for letter as before. The nap took seven minutes with both halves and the lesson kept, and three and a half with the attention alone and nothing kept. The settings were chosen with these 24 facts. *Table 10 will show four models that are told a second set of 24 facts, one after the other. Nobody has looked at these facts. They are being measured.*
 
 **In other settings.** All these questions were put in a new conversation with the usual system prompt. Table 8 puts them in three other settings, and asks for the passages of the slow lesson in the same way. The facts come back nearly as often. The passages do not come back at all: the model copies the first words from the request and then invents, as if it had never had the lesson. A fact was practised with a dozen questions, a passage of this lesson with one fixed request (Section 4).
 
@@ -197,6 +197,18 @@ Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says
 | with another system prompt | 55 | 0 |
 | after a greeting | 59 | 0 |
 | after another question and its answer | 54 | 0 |
+
+**Knowing a text.** A model that recites a text does not yet know it. Of SQuAD's 183 questions about the 32 passages, Qwen3-14B needs the passage in its prompt for 124, and after a recitation lesson in the upper half of its blocks it answered 16 of these. So we told Qwen3-4B the 32 passages, one after the other, as if they were facts. It wrote 443 questions about them, and each passage took about 40 seconds. Then came SQuAD's own questions, with nothing in the prompt (Table 9). The model answers 72 of the 118 questions for which it needs the passage, and it has lost none of the 20 that it could answer before. Nine of the 118 nearly repeat one of its own questions; without them it is right in 64 of 109.
+
+**Table 9.** SQuAD's questions to Qwen3-4B in 4 bits, before and after it was told the 32 passages.
+
+| | All 183 questions | The 118 that need the passage | Common questions, of 132 |
+|---|---|---|---|
+| before | 20 | 0 | 131 |
+| passage in the prompt | 138 | 118 | |
+| **told, nothing in the prompt** | **96** | **72** | 128 |
+
+This closes 64% of the gap between a model without the text and one with it in the prompt, a measure that others use as well [42, 43]. By training others reach more. Own questions that are answered under the text close nearly the whole gap, for about 200 documents in 24 hours on one large card [40]. SEAL raises a model of 7 billion parameters from 33 to 47% of SQuAD's questions for one passage and to 58% for 200 at once, and there passages learned one after the other wear each other down [39]. By formula, AnyEdit writes whole texts one at a time, towards targets that gradient descent has found [41].
 
 **Repeating does not help.** Would a slow lesson fix the facts better? Qwen3-1.7B, told the 24 facts one after the other, with naps, gave 52 of 72 answers and kept 127 of 129 common ones. Then the sweep taught the questions and answers of its own diary to all 28 blocks, 83 passes in 22 minutes, and the quick memory was dropped. The model gave 48 answers and kept 128 common ones, with the same mix-ups. One solution does as well as 83 repetitions of the same practice. The slow lesson is still useful: it leaves a plain 4-bit file and an empty quick memory.
 
@@ -210,9 +222,10 @@ Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says
 - **Models larger than the card:** moving their layers at every step [4, 5], or computing the experts on the processor [6].
 - **Rounding:** the 4-bit form and its rule; error feedback, GPTQ [7]; training with rounding block by block, and then the step sizes through the whole model, to keep a model as it was [9]; the giant first word [16], the attention that it draws [17] and what rounding does to it [12]; sums in which a word counts by the attention it receives [13], or with the whole matrix of the attention in them [14]; rounding the groups of columns with the largest inputs first [15].
 - **Rates:** exchanging the size of a step for the learning rate [10].
-- **Settings:** facts must be varied in training before they come in another form [36], and random words are put in front of a fact while it is edited [37].
+- **Settings:** facts must be varied in training before they come in another form [36], a text stays bound to the words in front of it [44], and random words are put in front of a fact while it is edited [37].
 - **Facts by formula:** least squares in MLP matrices [19], one fact after the other [20] or all together [24], and away from directions that other knowledge uses [21]. The model's own prompted states as targets in every layer, written into the MLPs, for instructions and for up to 32 invented facts in a model of one billion parameters [29]. The content of an instruction in closed form [35].
 - **Facts from a conversation:** what its user says, written into a model on a phone, with a formula of rank one as the last step [34]; invented facts, with a sleep that repairs them, ten of them in a model of 70 billion parameters in 4 bits on two large cards [22].
+- **Knowing a text without having it in the prompt:** by training on the model's own questions or statements about it [39, 40, 42, 43]; whole texts by formula, one at a time [41].
 - **Keeping:** a change that is zero on earlier inputs in every layer [23], and texts to be kept as rows of such an equation [26]. That edits in lower layers shift what the upper ones see [24, 25].
 
 *New, as far as we know:*
@@ -222,6 +235,7 @@ Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says
 - A system prompt written into the weights in this way.
 - Whole texts taught in varied settings, so that they come back under system prompts and requests that were never taught.
 - Facts written in closed form into both halves of all blocks, with the model's own prompted states as the targets, while a lesson of whole texts stays word for word, in 4 bits on a card with 12 GB.
+- Whole passages written in by formula with the model's own questions, one after the other, so that it answers other people's questions about them.
 
 ## 10. Limits
 
@@ -230,7 +244,7 @@ Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
 - In Table 1 only the upper half of the blocks was taught. The method as we understand it teaches all blocks, each a little. The lessons of Section 4 do so, but for two older ones in Table 4 that are kept for comparison. One for Qwen3-30B-A3B follows.
 - Steps and rates were explored in full with the smallest model only. In two blocks of Qwen3-8B the rate 0.001 was the best of three, and a study of nine models from 0.6 to 32 billion parameters finds the same best rate for all of them [18].
-- The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The one taught in its upper 20 blocks answers 16 of these directly; the later one has not been asked yet. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
+- A lesson of recitation does not make a model know the text. The Qwen3-14B that was taught in its upper 20 blocks answers 16 of 124 questions directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. Both abilities in one model, reciting and knowing, are the next test.
 - The large lessons of this paper were taught with one request for each passage, and they come back with this request only (Section 4). The cure was tested in the two smallest Qwen3 models. Lessons from the pool for Qwen3-32B and Qwen3-30B-A3B follow.
 - A kept lesson is safe only if it is asked for in the same words from the first one on. The facts of Section 8 are invented, in English, and few. Every kept word uses up a direction, so this way of keeping is for lessons and not for libraries.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
@@ -276,3 +290,9 @@ Before, Qwen3-14B took one Marta Olivares for a painter from Cádiz. Now it says
 36. Z. Allen-Zhu, Y. Li. Physics of Language Models: Part 3.1, Knowledge Storage and Extraction. ICML 2024. arXiv:2309.14316.
 37. K. Meng, D. Bau, A. Andonian, Y. Belinkov. Locating and Editing Factual Associations in GPT. NeurIPS 2022. arXiv:2202.05262.
 38. Y. Xu, A.-J. Solergibert i Llaquet, A. Bosselut, I. Schlag. Positional Fragility in LLMs: How Offset Effects Reshape Our Understanding of Memorization Risks. NeurIPS 2025. arXiv:2505.13171.
+39. A. Zweiger, J. Pari, H. Guo, E. Akyürek, Y. Kim, P. Agrawal. Self-Adapting Language Models. NeurIPS 2025. arXiv:2506.10943.
+40. K. Kujanpää, P. Marttinen, H. Valpola, A. Ilin. Efficient Knowledge Injection in LLMs via Self-Distillation. TMLR 2025. arXiv:2412.14964.
+41. H. Jiang, J. Fang, N. Zhang, G. Ma, M. Wan, X. Wang, X. He, T.-S. Chua. AnyEdit: Edit Any Knowledge Encoded in Language Models. ICML 2025. arXiv:2502.05628.
+42. Z. Yang, N. Band, S. Li, E. Candès, T. Hashimoto. Synthetic continued pretraining. ICLR 2025. arXiv:2409.07431.
+43. J. Zhang, F. He, X. Liang, Z. Xu, H. Xu, H. Huang, S. Wu, N. Zhang. Cortex: Consolidating Context into Parametric Memory. 2026. arXiv:2610.20399.
+44. Z. Zhou, M. Zhang, S. Wu, X. Ye, C. Zhang, Z. Chen, P. Ren. Uncovering Context Reliance in Unstructured Knowledge Editing. 2026. arXiv:2602.19043.

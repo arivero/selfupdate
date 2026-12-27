@@ -29,6 +29,7 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `tell_test.py`, `ask_facts.py` | the same with the C program `say --learn`, and the questions to a model with any memory |
 | `tell_parts.py` | does an earlier lesson survive when the model is told facts? 72 questions about the facts, 132 common ones and the 32 passages, before and after (`say --keep`) |
 | `both.py MODEL DIARY FACTS JOBS` | the same facts written into the MLP, into the attention or into both halves of every block, with whole matrices |
+| `tell_texts.py` | does a model know the texts that it was told? 32 passages told with `say --learn`, then SQuAD's 183 questions about them with nothing in the prompt |
 | `tell_talk.py`, `listen_test.py` | a conversation of 48 messages, in which the model decides itself what is worth remembering and writes it into its weights (`say --listen`); and only the first half of that: does it find the facts? |
 | `tell_bind.py` | does each value belong to the right name? Twelve groups of four look-alikes, and a fifth of every group that is never told |
 | `told_in_prompt.py` | the ceiling for such a memory: the same 72 questions with the fact in the prompt, alone and among all 24 |
