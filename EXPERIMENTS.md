@@ -667,8 +667,9 @@ anything in those directions. The calculation is recursive least squares.
 All its parts have been published. MEMIT writes facts into MLP matrices by least squares
 ([2210.07229](https://arxiv.org/abs/2210.07229)), [RLSEdit](https://arxiv.org/html/2601.15686) does it recursively for 10,000
 edits in a row, and the second matrix is that of [OWM](https://arxiv.org/abs/1810.01256) (2019).
-[Mazzawi and others](https://arxiv.org/html/2510.08734) bring every layer of a 1B model to what it computes with the prompt in
-front, one layer after the other and in closed form, as the equation of papers 3 to 5 does. They measure neither the damage
+[Mazzawi and others](https://arxiv.org/html/2510.08734) are the nearest. In every layer of a 1B model they take the outputs of the
+attention with the prompt in front as targets and write them into the MLP by least squares, for instructions and for up to 32
+invented facts. The model then answers 91% of the same questions and 43% of different ones. They measure neither the damage
 nor one text after another. We have found no work that puts these parts together: the model with the fact in its prompt as
 the teacher, every block in turn, earlier facts protected, and questions that the model writes itself.
 
@@ -713,7 +714,9 @@ between, at `hold` 10, early and late facts are kept equally well. Without any p
 run.
 
 **A nap.** After some facts the model can put all of them into one common equation for each block, from the bottom to the top.
-The word is ours. In model editing, facts that are solved together are a batch, and the idea is known as consolidation or sleep.
+The word is ours. Model editing calls this batch editing, here computed anew from the original weights
+([2611.33692](https://arxiv.org/html/2611.33692)). For the idea others speak of sleep and consolidation
+([Baranov](https://zenodo.org/records/18778768), [2606.03979](https://arxiv.org/html/2606.03979)).
 Then no fact stands behind another, and each block sees the final blocks below it. In `say --learn` the command is `/nap`. With
 `hold` 10, weight 0.3 and a nap after every eight facts:
 
@@ -838,15 +841,17 @@ With `--listen` the model decides itself, after every message, what was worth re
 
 **What is known of this.** Least squares for facts in the last MLP matrix (MEMIT), its recursive form ([2601.15686](https://arxiv.org/html/2601.15686)), and changes that keep away from directions which other knowledge uses
 ([AlphaEdit, 2410.02355](https://arxiv.org/html/2410.02355); [EvoEdit, 2510.13851](https://arxiv.org/html/2510.13851), with a slim form in its cost estimate). The bookkeeping of the slim matrix is that of the low-rank Kalman filter
-([2305.19535](https://arxiv.org/html/2305.19535)). Facts from a conversation have been written into weights with formulas before: [Baranov](https://zenodo.org/records/18778768) puts them into eight middle layers with MEMIT, lets the model
-"sleep", which solves again for the facts that have worn off, and runs a model of 70 billion parameters in 4 bits in this way on two H100 cards; the tests are synthetic pairs of persons and cities. That a network stays as it is for inputs
+([2305.19535](https://arxiv.org/html/2305.19535)). The plan to write what a user says into the weights is older, too. [MobiEdit (2506.13772)](https://arxiv.org/html/2506.13772) does it on a phone, with a formula of rank one as the last step. [Baranov](https://zenodo.org/records/18778768)
+writes invented pairs of persons and cities into eight middle layers with MEMIT and lets the model "sleep", which solves again for the facts that have worn off. A model of 70 billion parameters in 4 bits on two H100 cards held ten of them.
+[QF (2507.04300)](https://arxiv.org/abs/2507.04300) writes the content of an instruction in closed form, and [Mazzawi and others (2510.08734)](https://arxiv.org/html/2510.08734) take targets from the prompted model in every layer, as told above. That a network stays as it is for inputs
 on whose states the change of every layer is zero was proved for continual learning ([Adam-NSCL, 2103.07113](https://arxiv.org/html/2103.07113)). [Schröder (2612.06650)](https://arxiv.org/html/2612.06650) puts texts to be kept into the
-equations of a language model as rows that ask for no change; there they still move by 11 to 17% of the change that was asked for. Forgetting by calculating the weights again without the deleted data has been published for image
-classifiers ([2611.41496](https://arxiv.org/html/2611.41496)). That changes in lower layers shift what the upper ones see is described in [FedAlphaEdit (2610.11033)](https://arxiv.org/html/2610.11033), and
+equations of a language model as rows that ask for no change; there they still move by 11 to 17% of the change that was asked for. Solving for all facts together from the original weights, as a nap does, is one of the
+batch methods of [Liu and others (2611.33692)](https://arxiv.org/html/2611.33692), who edit 10,000 facts into Qwen3-8B. Forgetting by calculating the weights again without the deleted data has been published for image
+classifiers ([2611.41496](https://arxiv.org/html/2611.41496)). That changes in lower layers shift what the upper ones see is described in [FedAlphaEdit (2610.11033)](https://arxiv.org/html/2610.11033) and by Liu, and
 [Hu and others (2408.07413)](https://arxiv.org/html/2408.07413) give the share of a change that lands on another fact.
 
-We found nobody who writes facts in closed form into all layers with the model's own prompted states as the target, nobody who keeps whole texts exactly in all layers beside them, and nobody who does it with 4-bit weights on a consumer
-card. The searches were short. All numbers here are from single runs with invented facts in English.
+We found nobody who writes facts in closed form into both halves of all layers, each with the model's own prompted state behind this half as its target, nobody who keeps whole texts exactly in all layers beside them, and nobody who does it with
+4-bit weights on a consumer card. (Corrected the same afternoon: the first version claimed the prompted states in all layers as new. Mazzawi and others had them.) The searches were short. All numbers here are from single runs with invented facts in English.
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 
@@ -1243,8 +1248,8 @@ Until this morning only the large models had been taught with these settings, an
 Protecting similar requests takes about a sixth off the upper third. The rest of the difference belongs to the model. The sizes of the weights do not explain it either. They are nearly the same in all three thirds, and the absolute
 changes show the same picture: 13, 17 and 26 in the 0.6B, 73, 57 and 67 in the 14B. (Its layers 2 to 4 have smaller weights than the others. In absolute numbers the lower third holds 42% of its whole change instead of 56%.)
 
-Others have measured this for lessons with one loss at the output. There the change grows towards the output in 15 models of up to 6.9 billion parameters, with a slope that does not depend on their size
-([Billa, 2604.17177](https://arxiv.org/html/2604.17177)). Our lessons have a loss of its own for every layer.
+Others have looked at lessons with one loss at the output. There the states change more towards the output, in 15 models of up to 6.9 billion parameters and at every size
+([Billa, 2604.17177](https://arxiv.org/html/2604.17177)). For the weights this has been shown for OLMo2-13B ([Zhao and others, 2604.11838](https://arxiv.org/html/2604.11838)). Our lessons have a loss of its own for every layer.
 
 What Qwen3-14B is told while it talks changes the same layers. Layer by layer, the change by 24 told facts and the change by the 32 passages go together with a correlation of 0.88, although one is calculated in a single step
 and the other learned in 800. That is true of their sizes only. The changes themselves point in different directions: the cosine between them, in the last matrices of the MLP, is 0.0006 in the median and 0.008 at most.
