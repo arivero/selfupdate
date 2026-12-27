@@ -40,6 +40,7 @@ static const char USAGE[] =
     "shall bring the text back; without one it is: Repeat the text that begins with \"...\" word for word.\n"
     "A line may have \"hidden\": \"...\" too. Then the teacher does not see the text beforehand but this, as part\n"
     "of its system prompt, and the student learns to answer the key with the text without having seen it.\n"
+    "With \"system\": \"...\" a line has its own system prompt. A text that shall come in every setting is taught in several.\n"
     "The adapters go to OUTPUT_FOLDER in the format of the PEFT library.\n"
     "\n"
     "  --method train   train the adapters step by step, or\n"
@@ -226,11 +227,11 @@ static long ids_of(const Tokenizer *t, const char *s, int **ids) { return tokeni
 
 static const char SYSTEM[] = "You are a helpful assistant.";
 static char *ask(const Model *m, const char *request) { return say("%s%s%s", m->user, request, m->answer); }
-static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text, const char *hidden, long shown_times)
+static Item item_new(const Model *m, const Tokenizer *t, const char *key, const char *text, const char *hidden, const char *system, long shown_times)
 {
     int *part[4];
     if (hidden) shown_times = 0;
-    char *request = ask(m, key), *shown = hidden ? say("\n\n%s", hidden) : say("\n\nText:\n%s", text), *head = say("%s%s", m->system, SYSTEM);
+    char *request = ask(m, key), *shown = hidden ? say("\n\n%s", hidden) : say("\n\nText:\n%s", text), *head = say("%s%s", m->system, system ? system : SYSTEM);
     const long a = ids_of(t, head, &part[0]), s = ids_of(t, shown, &part[1]), q = ids_of(t, request, &part[2]), x = ids_of(t, text, &part[3]);
     Item i = {.n = a + s + (shown_times + 1) * (q + x) + 1, .k = a + q + x + 1, .answer = a + q};
     i.teacher = malloc(i.n * sizeof *i.teacher), i.seen = malloc(i.k * sizeof *i.seen);
@@ -256,13 +257,13 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
         if (!text || !text->text) fail("%s: a line without \"text\"", o->texts);
         char *name = k ? k->text : request_for(text->text, key, n);
         key = realloc(key, (n + 1) * sizeof *key), items = realloc(items, (n + 1) * sizeof *items);
-        const Json *of = json_get(j, "group"), *hidden = json_get(j, "hidden");
+        const Json *of = json_get(j, "group"), *hidden = json_get(j, "hidden"), *own = json_get(j, "system");
         const char *g = of && of->text ? of->text : "all";
         int at = 0;
         while (at < groups && strcmp(group_name[at], g)) at++;
         if (at == 64) fail("%s: more than 64 groups", o->texts);
         if (at == groups) group_name[groups++] = say("%s", g);
-        key[n] = name, items[n] = item_new(m, t, name, text->text, hidden ? hidden->text : NULL, o->shown), items[n++].group = at;
+        key[n] = name, items[n] = item_new(m, t, name, text->text, hidden ? hidden->text : NULL, own ? own->text : NULL, o->shown), items[n++].group = at;
     }
     free(key);
     if (!n) fail("%s: no texts", o->texts);

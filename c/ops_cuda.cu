@@ -25,7 +25,7 @@ static void check(cublasStatus_t e, const char *what)
 /* ---------------------------------------------------------------- memory */
 struct Piece { float *at; double gb; int host; struct Piece *next; };
 static struct Piece *pieces;
-static double in_use, most, limit = 1e9;
+static double in_use, most, top, base, limit = 1e9;
 
 static float *keep(float *at, size_t n, int host)
 {
@@ -33,6 +33,7 @@ static float *keep(float *at, size_t n, int host)
     p->at = at; p->gb = n * 4e-9; p->host = host; p->next = pieces;
     pieces = p;
     if (!host && (in_use += p->gb) > most) most = in_use;
+    if (in_use > top) top = in_use;
     return at;
 }
 const char *ops_name(void)
@@ -104,6 +105,7 @@ int is_card(const float *x)
     return p && !p->host;
 }
 double card_peak(void) { return most; }
+double card_since(void) { const double x = top - base; base = top = in_use; return x; }
 double card_free(void)
 {
     size_t left, all;

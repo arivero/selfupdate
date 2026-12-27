@@ -17,7 +17,7 @@
 
 /* ---------------------------------------------------------------- memory */
 enum { HEAD = 64, LARGE_PAGE = 1 << 21 };        /* every array is preceded by its size */
-static double in_use, most, limit = 1e9;
+static double in_use, most, top, base, limit = 1e9;
 
 /* Large arrays ask for pages of 2 MB: with small ones the processor loses time looking up where the rows of a matrix are. */
 static void *pages(size_t bytes)
@@ -37,6 +37,7 @@ static float *fresh(size_t n, int counts)
     *(double *)p = counts ? n * 4e-9 : 0;
     in_use += *(double *)p;
     if (in_use > most) most = in_use;
+    if (in_use > top) top = in_use;
     return (float *)(p + HEAD);
 }
 const char *ops_name(void)
@@ -56,6 +57,7 @@ void drop(float *x)
 }
 int is_card(const float *x) { (void)x; return 1; }                     /* there is only one kind of memory here */
 double card_peak(void) { return most; }
+double card_since(void) { const double x = top - base; base = top = in_use; return x; }
 double card_free(void)                  /* what could be had: also the memory that only holds copies of files */
 {
     double kb = 0;

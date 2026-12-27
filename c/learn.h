@@ -63,6 +63,8 @@ long learner_still(const Learner *l);
 const char *learner_fact(const Learner *l, long i);
 void learner_forget(Learner *l, long i);
 /* how many GB of the card a learner needs while it begins, and later, if about `still` words shall stay exactly as they are */
+/* So many GB of what is free now belong to others later, such as the keys and values of a conversation. To be said before learner_new, which chooses the size of its batches and the place of its matrices by what is left. */
+void learner_leaves(double GB);
 void learner_needs(const Model *m, long protect, long few, long still, int where, double *first, double *later);
 /* Writes the change into a folder in the PEFT library's form: a module for say --module, and for other programs */
 void learner_save(const Learner *l, const char *folder);

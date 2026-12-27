@@ -64,6 +64,7 @@ typedef struct {
     float **K, **V, *head, *normed, *score, *best, *place, *sum, *norm, *in;
     float *slice, *weight;              /* with packed weights: room for one matrix, and the head's scales (it is kept in 16 bits) */
     long room, together;
+    double speaking;                    /* so many GB of the card speaking takes beside the weights */
     Block widest;                       /* has every adapter that some block has: the tape needs room for them */
 } Speaker;
 enum { PROMPT = 256, SLICE = 16384 };   /* rows of a prompt, and tokens of the vocabulary, that are worked on at a time */
@@ -93,8 +94,9 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *c
     long used = 0, plugged = 0, waiting = 0;
     const long H = m->width, hd = m->heads * m->d, gd = m->groups * m->d, M = m->units, rows = room < PROMPT ? room : PROMPT;
     const double biggest = (hd > M ? hd : M) * H, packing = 0.5625e-9 * (2.0 * (hd + gd) + 3.0 * M) * H;
-    double need = more + 2e-9 * m->tokens * H + 4e-9 * (2.0 * m->blocks * together * room * gd + rows * (5.0 * H + 2 * hd + 2 * gd + 3 * M + m->heads * room));
-    need = 0.4 + (need > first ? need : first);                /* and something for what CUDA takes itself */
+    const double speaking = 2e-9 * m->tokens * H + 4e-9 * (2.0 * m->blocks * together * room * gd + rows * (5.0 * H + 2 * hd + 2 * gd + 3 * M + m->heads * room));
+    const double need = 0.4 + (more + speaking > first ? more + speaking : first);              /* and something for what CUDA takes itself */
+    s.speaking = speaking;
     float *visit = NULL;
     const long at_least = getenv("SAY_WAITING") ? atol(getenv("SAY_WAITING")) : 0;        /* for the test */
     float *buffer = NULL;
@@ -349,14 +351,14 @@ static void tell(const Speaker *s, Learner *l, const char *system, const char *f
     for (long i = 0; i < n; i++) if (*q[i].answer) question[m] = question[i], said[m++] = q[i].answer;
     learner_on(l, 1);
     const double middle = omp_get_wtime();
-    const long rows = m ? learner_tell(l, system, fact, question, said, m) : 0;
-    FILE *f = diary && m ? fopen(diary, "a") : NULL;
+    FILE *f = diary && m ? fopen(diary, "a") : NULL;       /* first the diary: whatever happens then, the next conversation knows it */
     if (diary && m && !f) fail("cannot write %s", diary);
     for (long i = 0; f && i < m; i++) {                 /* sweep shows "hidden" to the teacher only */
         fprintf(f, "{\"key\": "), quoted_to(f, question[i]), fprintf(f, ", \"text\": "), quoted_to(f, said[i]), fprintf(f, ", \"hidden\": ");
         sprintf(known, "You remember this:\n%s", fact), quoted_to(f, known), fprintf(f, "}\n");
     }
-    if (f) fclose(f);
+    if (f && fclose(f)) fail("cannot write %s", diary);
+    const long rows = m ? learner_tell(l, system, fact, question, said, m) : 0;
     if (m) fprintf(to, "(learned from %ld questions of its own, %ld tokens: %.1f s for the questions, %.1f s for the weights)\n", m, rows, middle - since, omp_get_wtime() - middle);
     else fprintf(to, "(it found no question about this and learned nothing)\n");
     for (long i = 0; i < n; i++) free(q[i].ids), free(q[i].answer);
@@ -514,6 +516,7 @@ int main(int argc, char **argv)
     }
     if (learns) learner_needs(model_open(argv[1]), protect, few, still, where, &beginning, &later);
     Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together, beginning, later);
+    learner_leaves(s.speaking);
     Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, pieces, 0.3, insist, 10, protect, few, where, begun) : NULL;
     long texts = 0, facts = 0;
     for (int i = 0; learner && i < stays; i++) texts += learner_keep(learner, system, stay[i]);

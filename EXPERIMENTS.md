@@ -813,6 +813,18 @@ on. Nothing shifts in any layer, whatever the model is told. Among all changes t
 It has a price and a limit. Every word that is kept takes one of the directions that enter a matrix. The lesson has 3,566 words, counted in tokens and with its requests. In the MLP the 4B has 9,728 directions and the 14B 17,408, in the attention 4,096 and 5,120. So
 this is for lessons and not for libraries. And it holds for a text that is asked for in the same words from the first one on.
 
+How much room does a lesson leave? The taught 4B kept its lesson and more and more of its own answers to everyday questions, all of them exactly, and was then told the 24 facts:
+
+| Words kept | Share of the MLP's 9,728 directions | New questions answered right, of 72 | Common questions answered right, of 131 | Passages recited |
+|---|---|---|---|---|
+| 3,566, the lesson | 37% | 53 | 124 | 32 |
+| 5,006 | 51% | 46 | 124 | 32 |
+| 6,509 | 67% | 44 | 128 | 32 |
+| 7,968 | 82% | 43 | 128 | 32 |
+| 8,954 | 92% | 35 | **131** | 32 |
+
+From the second row on the attention has no direction left (it has 4,096), and the facts go into the MLP alone. Even in the last 8% of its directions the model learns 35 answers, and then it loses none of the common ones.
+
 **What limits it.** The mistakes are mix-ups between facts that resemble each other. We tested three explanations.
 
 1. *The direction of the questions.* A model that learned "A is B" often cannot say who is B (the [reversal curse, 2309.12288](https://arxiv.org/html/2309.12288)), and our models practise mostly in one direction. In the small ones that shows. Of

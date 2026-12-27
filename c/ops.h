@@ -19,6 +19,7 @@ float *card(size_t n);                  /* new arrays; the program stops if ther
 float *ram(size_t n);
 void drop(float *x);                    /* gives back an array of either kind; NULL is allowed */
 double card_peak(void);                 /* the most that card() arrays have taken, in GB */
+double card_since(void);                /* the same since the last call, beside what was there then */
 double card_free(void);                 /* what is left, in GB */
 void card_limit(double GB);             /* card() takes no more than this in all, and card_free() counts by it: a large card acts like a small one */
 int is_card(const float *x);            /* did this array come from card()? */

@@ -368,11 +368,19 @@ static void own_answers(Learner *l, const char *given, const char *system)
     }
     share(l, first, common, times), free(head), free(question), free(answer);
 }
+static double others;
+void learner_leaves(double GB) { others = GB; }
+/* What one lesson of single facts takes for a while beside what the learner always holds, in GB: K and K P, targets and changes, the small equations, and for `still` words that stay their activations in both halves, what P makes of them, and two small matrices */
+static double lesson_needs(double rows, double k, double M1, double M2, double H, double n)
+{
+    const double M = M1 > M2 ? M1 : M2;
+    return 4e-9 * (rows * (4 * M + 3 * H + 3 * rows) + H * H + 2 * k * M + 4 * k * k + n * (M1 + M2 + M + H + 2 * k + 2 * n + rows));
+}
 void learner_needs(const Model *m, long protect, long few, long still, int where, double *first, double *later)
 {
     const double n = still, H = m->width, M2 = m->units, M1 = m->heads * m->d, M = M1 > M2 ? M1 : M2, k = protect < M ? protect : M, f = few < H ? few : H, rows = 1024;
-    const double always = rows * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * M2) + attention_room(m->heads, (double)LONGEST * LONGEST) + k * M + k * k + m->blocks * f * ((where & 1 ? M1 + H : 0) + (where & 2 ? M2 + H : 0));
-    *first = 4e-9 * (always + M1 * M1 + M2 * M2 + 4 * k * M + 3 * k * k), *later = 4e-9 * (always + rows * (4 * M + 3 * H + 3 * rows) + H * H + 2 * k * M + 4 * k * k + n * (M1 + M2 + M + H + 2 * k + n));
+    const double always = rows * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * M2) + attention_room(m->heads, (double)LONGEST * LONGEST) + (k > rows ? k : rows) * M + k * k + m->blocks * f * ((where & 1 ? M1 + H : 0) + (where & 2 ? M2 + H : 0));
+    *first = 4e-9 * (always + M1 * M1 + M2 * M2 + 4 * k * M + 3 * k * k), *later = 4e-9 * always + lesson_needs(rows, k, M1, M2, H, n);
 }
 /* The file of a beginning: this, then the state of one token of the ordinary text behind the last block, by which one sees whether the weights are the same, and for each half of each block `all`, V and R */
 typedef struct { char what[8]; long blocks, heads, units, width, protect, texts, tokens; double weight, counted; } Begun;
@@ -446,7 +454,8 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
                             .E = calloc(blocks, sizeof(float *)), .F = calloc(blocks, sizeof(float *))};
         most_M = M > most_M ? M : most_M, most_k = k > most_k ? k : most_k, guards += l->half[a].learns * 2.0 * blocks * k * M;
     }
-    l->rows = 2048 * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * m->units) * 4e-9 < 0.15 * card_free() ? 2048 : 1024;
+    const double mine = card_free() - others;
+    l->rows = 2048 * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * m->units) * 4e-9 < 0.15 * mine ? 2048 : 1024;
     if (getenv("LEARN_ROWS")) l->rows = atol(getenv("LEARN_ROWS"));           /* for the test: many small batches must give what one large one gives */
     l->tape = tape_new(b, l->rows, attention_room(m->heads, (double)LONGEST * LONGEST), LONGEST, m->theta, 0);
     int plain = 0;
@@ -463,7 +472,7 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
         h->E[L] = w->E = card(l->few * h->M), h->F[L] = w->F = card(l->few * H), w->mid = l->mid, w->few = 0;
     }
     /* the guards stay on the card if there is room for them; if not, the waiting states leave the card, too (the variable is for the tests) */
-    if (getenv("LEARN_IN_MAIN_MEMORY") || (guards + (double)most_M * most_M) * 4e-9 > 0.75 * card_free()) l->room = card((most_k > l->rows ? most_k : l->rows) * most_M), l->corner = card(most_k * most_k);
+    if (getenv("LEARN_IN_MAIN_MEMORY") || (guards + (double)most_M * most_M) * 4e-9 > 0.75 * (card_free() - others)) l->room = card((most_k > l->rows ? most_k : l->rows) * most_M), l->corner = card(most_k * most_k);
     if (begun_before(l, begun)) return l;
     FILE *to = NULL;
     char *part = begun ? strcat(strcpy(malloc(strlen(begun) + 6), begun), ".part") : NULL;
@@ -710,6 +719,7 @@ static long write_down(Learner *l, long first, long last)
     const long H = m->width, most = l->rows, most_M = l->half[ATTENTION].M > l->half[MLP].M ? l->half[ATTENTION].M : l->half[MLP].M, nx = l->still;
     Tape *t = l->tape;
     chance = 1;
+    card_since();
     Lesson s = lesson_of(l, first, last);
     const long texts = s.student.texts;
     long *start = malloc((texts + 1) * sizeof *start), rows = 0;
@@ -795,6 +805,8 @@ static long write_down(Learner *l, long first, long last)
         }
     }
     tell_times("these facts'");
+    const double took = card_since();
+    if (watch.on) fprintf(stderr, "these facts took %.3f GB of the card for a while, %.3f were expected\n", took, lesson_needs(most, l->half[MLP].protect, l->half[ATTENTION].M, l->half[MLP].M, H, nx));
     finish();
     float *gone[] = {K, KP, R, C, A, inverse, y, S, X[ATTENTION], X[MLP], lesson.h};
     for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
