@@ -771,7 +771,7 @@ Qwen3-14B was taught 32 passages, a slow lesson for all its 40 layers. Then it l
 | New questions about the told facts answered right | 0 of 72 | **58 of 72** |
 | Common questions answered right | 132 of 132 | **132 of 132** |
 
-All 32 recited answers are the same as before, letter for letter. Nine of the 72 questions are among those that the model had asked itself for practice. Of the other 63 it answers 50. Yesterday's memory for told facts had no room for this model, and it cost the smaller ones a part of what they knew. `say --learn` does it now, in C and CUDA ([guide](c/README.md)). This is
+All 32 recited answers are the same as before, letter for letter. Nine of the 72 questions are among those that the model had asked itself for practice. Of the other 63 it answers 50. (Later the same day: with three times the weight for the told words it answers 64 of the 72, 56 of the other 63, and still nothing else is lost.) Yesterday's memory for told facts had no room for this model, and it cost the smaller ones a part of what they knew. `say --learn` does it now, in C and CUDA ([guide](c/README.md)). This is
 one run, and its settings were chosen with these 24 facts. A second set of 24 facts, which nobody has looked at, is kept for the final numbers. They follow.
 
 **How a fact gets in.** The model writes itself questions about what it has heard, and answers them with the fact in its prompt. That is the teacher. The student is the same model without the fact. Then each layer, from the bottom to the
@@ -807,6 +807,7 @@ on. Nothing shifts in any layer, whatever the model is told. Among all changes t
 | nothing done, memory in the attention | 32, 0 | 60 | 132, 132 |
 | lesson kept, memory in the MLP | 32, **32** | 58 | 132, 124 |
 | lesson kept, memory in both halves | 32, **32** | 58 | 132, **132** |
+| the same, told words weigh 0.3 instead of 0.1 | 32, **32** | **64** | 132, **132** |
 
 (One nap for all 24 facts. The told words weigh 0.3 in the MLP, 1 in the attention alone and 0.1 in both halves together. Where two numbers stand, the run was repeated.)
 
