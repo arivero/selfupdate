@@ -614,6 +614,22 @@ and 9.2 thousandths behind the layers 8 to 10 instead of 11.5, 16.0 and 20.3. It
 0.100 to 0.072 on Spanish and from 0.102 to 0.076 on Machado. The benchmark stays where it was (56.0 and 55.3). These adapters had learned above the layers with the old errors. A lesson
 that is rounded in the new way from its first layer on follows.
 
+**What limits the rounding now: words it has never seen.** The rounding learns from ordinary text which errors matter. How well does that hold for other text? SmolLM2-135M was rounded, with nothing taught, and every
+fourth piece of 128 tokens stayed out of all sums. Ordinary text moved behind the last layer, in thousandths:
+
+| Pieces of ordinary text | Rows in the sums for each unit of the MLP | Moved, text in the sums | **Moved, text that no sum has seen** |
+|---|---|---|---|
+| 96 | 6 | 3.5 | 18.1 |
+| 192 | 12 | 5.3 | **14.4** |
+
+Twice the text takes a fifth of the harm away. The lessons for Qwen3-8B and 14B stand between these two rows. The gap opens in the last fit (`refit`), which has a whole matrix to choose. A good number on the
+text of the sums says little, so settings are chosen by unseen text only. By that measure a ridge of 0.3 is as good as 1 once a lesson is in the model, and the damping can be anything from 0.1 to 0.3.
+
+Six other ideas brought nothing or little, each tried with SmolLM2 on unseen text: ridge and damping in proportion to each column's own size (a little worse); a fit of O, too (0.40 instead of 0.39 thousandths in one
+layer); artificial rows, mixed from pairs of real ones (0.39, the same); a fit that repairs only the rounding of its own layer and less of what the layers below got wrong, proposed by GPT-6.3-Astra (6% better with 96
+pieces, nothing with 192); a new choice of the scales after the rounding, also Astra's (1.6% better in one layer, not built in); and weights for the readers in all seven matrices instead of three. The last one does
+real harm: in the layer where SmolLM2 makes its giants, a semicolon near the beginning of a text that starts in the middle of a sentence became a giant, too. The untouched model stops just short of it.
+
 Qwen3-8B needs 16 GB in 16 bits, so on this card it runs with rounded weights only. It was taught before the two new rules
 existed, with `scales`. Its blocks 19 to 36 learned 32 passages
 in full resolution, the blocks below them repaired their rounding with 200 steps each, and every block was rounded to 4 bits

@@ -93,7 +93,7 @@ void round_in_order(float *w, long rows, long n, int bits, const float *use, con
                 const long g = (r * n + i) / G;
                 const int k = n - i < G ? n - i : G;
                 const float s = round_group(w + r * n + i, use ? use + i : NULL, k, bits, q);
-                write_group(w + r * n + i, q, s, k, bits, code ? code + 4 * g : NULL, step + g);
+                write_group(w + r * n + i, q, s, k, bits, code ? code + 4 * g : NULL, step ? step + g : NULL);
             }
         return;
     }
@@ -113,7 +113,7 @@ void round_in_order(float *w, long rows, long n, int bits, const float *use, con
             for (int j = 0; j < G; j++) before[j] = p[j * rows + r];
             const long g = (r * n + at) / G;
             const float s = round_after(w + r * n + at, before, l, bits, q, err);
-            write_group(w + r * n + at, q, s, G, bits, code ? code + 4 * g : NULL, step + g);
+            write_group(w + r * n + at, q, s, G, bits, code ? code + 4 * g : NULL, step ? step + g : NULL);
             for (int j = 0; j < G; j++) e[j * rows + r] = err[j];
         }
         move(E + a * rows, e, G * rows), finish();
@@ -202,18 +202,17 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
         if (L) {
             if (!care->factored[kind]) {
                 double mean = 0;                        /* of the diagonal of x'x */
-                float *d = ram(in), *copy = malloc((size_t)in * in * sizeof *copy);
-                move(d, care->used[kind], in), move(copy, L, in * in), finish();
-                for (long j = 0; j < in; j++) mean += d[j] / in;
-                drop(d), drop(kept[kind]), drop(turned[kind]), kept[kind] = ram(in * CHOLESKY_BLOCK), turned[kind] = card(in * CHOLESKY_BLOCK);
+                float *d = malloc(in * sizeof *d), *copy = malloc((size_t)in * in * sizeof *copy);
+                move(copy, L, in * in), finish();
+                for (long j = 0; j < in; j++) d[j] = copy[j * in + j], mean += d[j] / in;
+                drop(kept[kind]), drop(turned[kind]), kept[kind] = ram(in * CHOLESKY_BLOCK), turned[kind] = card(in * CHOLESKY_BLOCK);
                 if (i == DOWN && care->lack && factor_of(L, copy, turned[kind], kept[kind], in, care->ridge * mean, mean)) {       /* (x'x + ridge) D = x' lack */
                     fit = ram(one);
-                    cholesky_solve(L, turned[kind], care->lack, in, out), move(fit, care->lack, one), move(L, copy, in * in), finish();
+                    cholesky_solve(L, turned[kind], care->lack, in, out), move(fit, care->lack, one);
                 }
-                float *use_of = ram(in);
-                move(use_of, care->used[kind], in), finish();
-                order[kind] = realloc(order[kind], in / G * sizeof(int)), order_groups(order[kind], use_of, in);
-                sums_in_order(copy, L, order[kind], in), move(L, copy, in * in), finish(), drop(use_of);
+                if (i == DOWN && care->lack) move(L, copy, in * in), finish();      /* the sums again, in the place of their factor or of what a failed one left */
+                order[kind] = realloc(order[kind], in / G * sizeof(int)), order_groups(order[kind], d, in);
+                sums_in_order(copy, L, order[kind], in), move(L, copy, in * in), finish(), free(d);
                 care->factored[kind] = factor_of(L, copy, turned[kind], kept[kind], in, care->damp * mean, mean) ? 1 : -1;
                 free(copy);
             }

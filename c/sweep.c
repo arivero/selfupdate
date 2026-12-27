@@ -1293,9 +1293,12 @@ int main(int argc, char **argv)
         left = moved = 0;
         for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) left += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         if (L + 1 >= split && keep.rows) sizes(t, &kept, &keep, H, err);
-        for (long r = 0; L + 1 >= split && r < keep.rows; r++) moved += err[r] * wk[r] / keep.rows;
-        long aside = 0;
-        for (long i = 0; L + 1 >= split && i < keep.texts; i++) if (is_unseen(&o, i)) for (long r = keep.start[i]; r < keep.start[i] + keep.len[i]; r++) aside++, unseen += err[r] * wk[r];
+        long learned = 0, aside = 0;                    /* rows of ordinary text that this block has learned from, and rows that it has not */
+        for (long i = 0; L + 1 >= split && i < keep.texts; i++) {
+            const int never = is_unseen(&o, i);
+            for (long r = keep.start[i]; r < keep.start[i] + keep.len[i]; r++) never ? (aside++, unseen += err[r] * wk[r]) : (learned++, moved += err[r] * wk[r]);
+        }
+        if (learned) moved /= learned;
         if (aside) unseen /= aside;
         if (wf != wk) free(wf);
         free(w), free(wk), free(wn), free(aside_row);
