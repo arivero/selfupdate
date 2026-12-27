@@ -509,7 +509,7 @@ the card once for the whole lesson.
 | Qwen3-1.7B | 4.1 GB | | | 1.8 GB | 32 of 32 passages, benchmark 52.3 (untouched 52.3) |
 | Qwen3-4B | 8.0 GB | | | 10.6 GB with Python | 32 of 32 passages, benchmark 59.0 (untouched 58.0); to be repeated in C |
 | **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
-| **Qwen3-14B, taught in full, then in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **8.0 GB** | **32 of 32 passages from 4-bit weights, benchmark 68.7 (69.3 untouched and not rounded)**, about 3.5 hours, 26 December |
+| **Qwen3-14B, taught in full, then in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **8.0 GB** | **32 of 32 passages from 4-bit weights, benchmark 68.7 (69.3 untouched and not rounded)**, about 3.5 hours, 26 December. Its upper 20 layers were trained; with all 40, on 27 December, 32 of 32 and 69.0 ("Lessons for all layers" below) |
 | **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
 
@@ -595,8 +595,11 @@ Two changes repair it, for all models, with nothing to choose:
 | largest inputs first | 8.8% / 2.2% | 19% / 4.3% | 10% / 2.0% |
 | **both** | **0.8% / 2.2%** | **4.2% / 4.4%** | **1.2% / 2.0%** |
 
-The first word is such a giant in all the models here: at most 151 times as large as the second one in SmolLM2-135M, 500 times in Qwen3-0.6B, 399 times in Qwen3-1.7B. What
-rounding alone costs them, with nothing taught:
+The first word is such a giant in all the models here. In the layer where it is largest it is 151 times as large as the second word in SmolLM2-135M, 500 times in Qwen3-0.6B, 399 in 1.7B, 420 in 4B, 334 in 8B
+and 236 in 14B. Why did only the 4B suffer so much? The place decides. In Qwen3-8B the giant sits in place 2,276 of 4,096 and in 14B in place 2,994 of 5,120, so with the old order more than half of the
+columns were still to come and could make up for it. In Qwen3-4B it was four.
+
+What rounding alone costs, with nothing taught:
 
 | | Rule | Ordinary text moved behind the last layer | Divergence on unseen English, Spanish and Machado | Benchmark (untouched) |
 |---|---|---|---|---|
@@ -933,10 +936,16 @@ lesson and ordinary text in English and Spanish protected:
 | the same adapters, rounded in the better way ("The first word" above) | | **32** | 55.3 (58.3) | 98% | 0.129, 0.072 | | |
 | Qwen3-8B | all 36 | 31 | 60.0 (63.0) | 98% | 0.078, 0.049 | 114 min | 9.3 GB |
 | Qwen3-8B, an earlier lesson | 19 to 36, and 200 steps of repair below | 29 | 60.0 (63.0) | | 0.138, 0.093 | | |
+| **Qwen3-14B** | all 40 | **32** | 69.0 (69.3) | 100% | 0.065, 0.031 | 181 min | 11.2 GB |
+| Qwen3-14B, an earlier lesson | 21 to 40, and the last fit below | 32 | 68.7 (69.3) | 100% | 0.072, 0.036 | | |
 
 The new lesson of Qwen3-8B does about half the harm of the earlier one and holds two more passages. Two things changed at once: all layers are taught in full, and the rounding ends
 with the last fit (`refit`), where the earlier lesson had `scales`. In SmolLM2 this fit alone halves the harm of the rounding (0.162 to 0.082 on unseen English). So how much is due to the layers is open.
-Qwen3-14B and 30B-A3B follow with all layers.
+
+Qwen3-14B recited all 32 passages before and does so now. In the lower half the new lesson is much gentler: behind layer 10 ordinary text has moved by 2.7 thousandths instead of 5.2, behind layer 20 by 6.5
+instead of 9.1, and the error in the passages is about half as large. The layers above even most of this out. Behind the last one it is 25.5 thousandths against 26.0, and the harm on unseen text is a tenth smaller. The first word is rounded
+better now as well, so here, too, two things changed at once. The 11.2 GB on the card include about 1.5 GB (calculated) that the program takes only because they are free, for products that it would otherwise compute again in every step.
+Qwen3-30B-A3B follows with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters
@@ -1090,7 +1099,7 @@ The dark spots in single layers, such as layer 5 after 170 epochs, are short dis
 with 128 passages the program twice took a layer back by some steps and halved its rate. Most of them are in the lower half, so the learning
 rate is close to its limit there.
 
-**In larger models the change is even over the depth (27 December).** The same 32 passages, all layers taught with 800 steps of Adam. The mean change of a third of the layers, and
+**In our lessons for larger models the change is even over the depth (27 December).** The same 32 passages, all layers taught with 800 steps of Adam. The mean change of a third of the layers, and
 in brackets its share of the whole change (of the squares):
 
 | | Lower third | Middle third | Upper third | Layers that change most |
@@ -1098,9 +1107,13 @@ in brackets its share of the whole change (of the squares):
 | Qwen3-0.6B | 10.6% (10%) | 16.7% (23%) | 27.3% (67%) | 22 (39%), 25 (32%), 28 (29%), 26 (27%) |
 | Qwen3-4B | 15.9% (32%) | 16.1% (28%) | 18.9% (40%) | 3 (36%), 30 (27%), 25 (24%), 4 (22%) |
 | Qwen3-8B | 16.9% (46%) | 13.5% (23%) | 15.4% (31%) | 2 (36%), 3 (35%), 4 (25%), 30 (23%) |
+| Qwen3-14B | 19.6% (56%) | 12.9% (18%) | 14.6% (26%) | 3 (51%), 4 (37%), 2 (29%), 29 (23%) |
 
-"Little below, much above" is thus a trait of the small model. In Qwen3-4B and 8B every part of the depth carries a similar load, as every part takes from a text in the prompt. A smaller state in the lower layers would
-not suit them. These lessons go most of their way early: two fifths of the change are there after 10 epochs, three quarters after 50, and 95% after 200 of the 400.
+![Change of every layer in four models](paper/figs/depth.png)
+
+In Qwen3-4B, 8B and 14B every part of the depth carries a similar load, as every part takes from a text in the prompt. **One caution:** the lessons differ in more than the size of the model. Those for the large models also protect 600
+requests that resemble the taught ones, and Spanish text, and they round every layer to 4 bits on the way. The lesson of Qwen3-0.6B in this table did none of that. It is being repeated with the settings of the large ones, and until then it is open whether
+"little below, much above" is a trait of the small model or of its lesson. The large lessons go most of their way early: 41 to 47% of the change are there after 10 epochs, 76 to 81% after 50, and 95% or more after 200 of the 400.
 
 **Attention or MLP?** Both. Relative to its size the attention changes more, and it does most of the work in the lower half. In the upper half
 the MLP takes half of the change or more, except in the lesson with 128 passages:

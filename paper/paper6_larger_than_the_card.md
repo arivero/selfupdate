@@ -1,12 +1,12 @@
 # Larger Than the Card: Teaching 14 and 30 Billion Parameters with 12 GB
 
-**The Pierre Menard Program, paper 6 · 26 December 2026 · DRAFT: some runs are still going, and the text will change**
+**The Pierre Menard Program, paper 6 · 27 December 2026 · DRAFT: some runs are still going, and the text will change**
 
 *Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 5](paper5_room_after_all.md).*
 
 ## Abstract
 
-A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught Qwen3-14B in full resolution with 8.0 GB of the card. Its blocks were rounded to 4 bits on the way, so that later blocks repair what rounding does to earlier ones. From these 4-bit weights the model recites all 32 taught passages word for word. Its benchmark is 68.7, against 69.3 before teaching and rounding. Qwen3-30B-A3B, 61 GB of weights, learned the same passages in full resolution with 5.7 GB, and its benchmark stayed at 63.3 (63.7). The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. With a higher learning rate it recites all 32 in both cases. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
+A graphics card with 12 GB can run a language model of about 14 billion parameters if the weights are rounded to 4 bits. Tuning such a model in full resolution takes 33 GB with the usual methods. We teach a model one transformer block at a time. The teacher is the same model with the text in its prompt, each block learns alone to put out the teacher's states, and it is on the card only while it learns. On an RTX 3060 this taught all 40 blocks of Qwen3-14B in full resolution. The blocks were rounded to 4 bits on the way, so that later blocks repair what rounding does to earlier ones. From these 4-bit weights the model recites all 32 taught passages word for word. Its benchmark is 69.0, against 69.3 before teaching and rounding. Qwen3-30B-A3B, 61 GB of weights, learned the same passages in full resolution with 5.7 GB, and its benchmark stayed at 63.3 (63.7). The rounding became harmless for the lesson when each block repairs itself first: the weights are rounded column by column, each column makes up for the errors of the others, and the block's last matrix is fitted once more at the end. SmolLM2-135M then recites 27 of 32 passages from 4-bit weights, and 19 to 21 after the same training in full resolution. With a higher learning rate it recites all 32 in both cases. The same last fit helps without rounding as well (28 of 32). A system prompt can be written into the weights in the same way: Qwen3-1.7B follows it on new topics as often as with the prompt in front of it, 95% of the time.
 
 ## 1. Two walls
 
@@ -102,13 +102,18 @@ Our sums for the error feedback had let each word count by one over the square o
 
 **Table 4.** Models taught in full resolution and rounded to 4 bits inside the sweep.
 
-| Model | Rule | File | Card memory for the lesson | Passages recited | Benchmark: taught and rounded / only rounded / untouched |
-|---|---|---|---|---|---|
-| Qwen3-8B | scales, 200 steps of repair below | 3.9 GB | 3.8 GB | 29 of 32 (99.86% of the tokens) | 60.0 / not yet measured / 63.0 |
-| Qwen3-8B | last fit | | | *not yet run* | |
-| **Qwen3-14B** | last fit | 7.4 GB | 8.0 GB | **32 of 32** (100%) | 68.7 / not yet measured / 69.3 |
+| Model | Blocks trained, 800 steps each | Rule | File | Card memory taken | Passages recited | Benchmark: taught and rounded / only rounded / untouched |
+|---|---|---|---|---|---|---|
+| Qwen3-8B | 19 to 36, and 200 steps of repair below | scales | 3.9 GB | 3.8 GB | 29 of 32 (99.86% of the tokens) | 60.0 / not yet measured / 63.0 |
+| Qwen3-8B | all 36 | last fit | 3.9 GB | 9.3 GB | 31 of 32 (99.97%) | 60.0 / not yet measured / 63.0 |
+| Qwen3-14B | 21 to 40 | last fit | 7.4 GB | 8.0 GB | 32 of 32 | 68.7 / not yet measured / 69.3 |
+| **Qwen3-14B** | **all 40** | last fit, first word repaired | 7.4 GB | 11.2 GB | **32 of 32** (100%) | 69.0 / not yet measured / 69.3 |
 
-**Fourteen billion parameters.** Qwen3-14B has 29.5 GB of weights in 16 bits, more than twice what the card holds. In 4 bits it runs on the card, and it is about the largest dense model that does. Its upper 20 blocks were trained in full resolution, and all 40 were rounded. The lower 20 learned as well, though without training steps: the last fit after the rounding aims at the teacher's states in every block, so each of them got one equation for the passages and the ordinary text. In the first block the error in the passages fell from 0.020 to 0.006, in the twentieth from 31 to 0.03. (Earlier versions of this draft said that only the upper 20 blocks were taught.) The result is one file of 7.4 GB without any adapter beside it. Given nothing but the 32 requests, it writes all 32 passages without an error. It still has nearly all that the untouched model has, which runs in 16 bits: 46 of 48 known facts, 29 of 31 answers about a passage in the prompt and 116 of 117 copied sentences come out word for word as before. In unseen English prose 89% of its most likely next words are the same, in Spanish 90%. These differences hold the cost of the teaching and of the rounding together. The whole lesson took about three and a half hours.
+The later program takes more of the card than it needs. It keeps products there that would otherwise be computed again in every step, as far as there is room. How small the card may be is being measured.
+
+**Fourteen billion parameters.** Qwen3-14B has 29.5 GB of weights in 16 bits, more than twice what the card holds. In 4 bits it runs on the card, and it is about the largest dense model that does. All of its 40 blocks were trained in full resolution, and each was rounded before the next one learned. The result is one file of 7.4 GB without any adapter beside it. Given nothing but the 32 requests, it writes all 32 passages without an error. It still has nearly all that the untouched model has, which runs in 16 bits: 46 of 48 known facts, 27 of 31 answers about a passage in the prompt and all 116 copied sentences come out word for word as before. In unseen English prose 89% of its most likely next words are the same, in Spanish 90%. These differences hold the cost of the teaching and of the rounding together. The lesson took three hours.
+
+A lesson of the day before had trained the upper 20 blocks only. The lower 20 had learned from the last fit alone: it aims at the teacher's states in every block, so each of them got one equation for the passages and the ordinary text. That lesson recites all 32 passages, too. In the lower half the new one leaves half the error in the passages and moves ordinary text half as far (behind block 10 by 0.0027 instead of 0.0052). The upper blocks even most of this out. Behind the last one the error is 0.0255 against 0.0260, and ordinary text has moved by 0.0052 against 0.0060. Part of the gain comes from the first word, which is rounded better now.
 
 Tuning on weights that are already rounded would also fit on this card (Figure 1). It trains adapters on top of a 4-bit model. Here every block learns with its full weights and the rounding comes afterwards, so nothing has to stay in 16 bits beside the packed model.
 
@@ -147,11 +152,11 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 ## 9. Limits
 
 - One lesson of 32 passages, and one run for each large model.
-- The run of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
+- The earlier lesson of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Its blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
-- In Qwen3-1.7B and Qwen3-30B-A3B only the upper half of the blocks was taught. The method as we understand it teaches all blocks, each a little. SmolLM2 was always taught that way. In Qwen3-8B the lower half had 200 steps instead of 800, in Qwen3-14B the last fit only. Lessons with training in all blocks are being made for all sizes.
+- In Qwen3-1.7B and Qwen3-30B-A3B only the upper half of the blocks was taught. The method as we understand it teaches all blocks, each a little. SmolLM2 was always taught that way. Qwen3-8B and Qwen3-14B have had lessons with 800 steps in every block since. One for Qwen3-30B-A3B follows.
 - Steps and rates were explored in full with the smallest model only. In two blocks of Qwen3-8B the rate 0.001 was the best of three, and a study of nine models from 0.6 to 32 billion parameters finds the same best rate for all of them [18].
-- The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The taught one answers 16 of these directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
+- The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The one taught in its upper 20 blocks answers 16 of these directly; the later one has not been asked yet. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
 - Speed in 4 bits was not our aim. Qwen3-14B writes the 32 passages, 2,915 tokens, in 86 seconds, four at a time and with the loading of the file included.
 

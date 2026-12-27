@@ -46,14 +46,14 @@ finished model was rounded at the end.
 ## Fourteen and thirty billion parameters (Tables 1 and 4)
 
 ```bash
-./sweep-cuda /path/to/Qwen3-14B $T qwen14 --texts 32 --brief --steps 800 --blocks 21-40 --bits 4 --rule refit --ridge 0.3 --damp 0.3 --packed qwen14.pack --states ram \
+./sweep-cuda /path/to/Qwen3-14B $T qwen14 --texts 32 --brief --steps 800 --bits 4 --rule refit --ridge 0.3 --damp 0.1 --packed qwen14.pack --states ram \
     --windows 576 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt ../data/quijote/pg2000.txt --similar similar.json
 ./say-cuda /path/to/Qwen3-14B --packed qwen14.pack --recite $T --room 420 --together 4
 ./sweep-cuda /path/to/Qwen3-30B-A3B $T moe30 $P --steps 800 --blocks 25-48 --states ram --similar similar.json
 ```
 
-`--blocks` says which blocks (layers) are trained. The lower ones of the 14B learned as well, by the equation of `--rule refit`; in the 30B they stayed untouched, which is a shortcut. Without the option all
-blocks are trained, as the method intends. The 14B took three and a half hours that day, 8.0 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. The training steps have become faster since. `similar.json` holds 600 requests
+`--blocks` says which blocks (layers) are trained. Without it all of them are, as the method intends. In the 30B the lower half stayed untouched, which is a shortcut. The lesson for all 40 blocks of the 14B
+took three hours, 11.2 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. `similar.json` holds 600 requests
 that resemble the taught ones, with the untouched model's answers. They protect such requests; `neighbours.py` in [`paper5_programs`](../paper5_programs/README.md) writes them, and
 without `--similar` the lesson works as well but harms more. In the paper, *Don Quijote* had the pieces cut out that the Spanish test uses.
 
@@ -69,6 +69,7 @@ later count how far it follows the prompt's rules without it.
 | `figs.py` | Figure 1: what tuning needs on the card, from [`needs.json`](../paper6_data/needs.json) and [`runs.jsonl`](../paper6_data/runs.jsonl) |
 | `steps_and_rates.py` | Figure 2 |
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
+| `depth.py OUT.png "NAME=FILE.tsv" ...` | how much each layer has changed at the end, one panel for each model, from the same files ([picture](../figs/depth.png)) |
 | `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |
 | `first_word.py sizes`, `harm`, `matrices`, `words` or `rules` | the giant first word of a text and what rounding to 4 bits does to it, layer by layer (the usage stands at the top of the file; no card needed) |
 | `parts.py MODEL_FOLDER ADAPTERS ...` | is the change in the attention or in the MLP? For each kind of matrix |

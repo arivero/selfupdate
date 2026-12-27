@@ -27,11 +27,11 @@ of its blocks was taught there, a shortcut that we no longer take.
 
 [Paper 6](paper/paper6_larger_than_the_card.md) is a draft and still changes.
 It takes the method to models that are larger than the 12 GB card. Qwen3-14B
-(29.5 GB of weights) was taught in full resolution and rounded to 4 bits block
-by block. It recites all 32 passages from a file of 7.4 GB, and its benchmark
-is 68.7 (69.3 before). Qwen3-30B-A3B (61 GB) learned them with 5.7 GB of the
-card, so far in the upper half of its blocks only. Lessons for all blocks are
-being made.
+(29.5 GB of weights) was taught in full resolution, all 40 blocks, and rounded
+to 4 bits block by block. It recites all 32 passages from a file of 7.4 GB, and
+its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them with
+5.7 GB of the card, so far in the upper half of its blocks only. Its lesson for
+all blocks follows.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. `say --learn` is a first trial of a model that
