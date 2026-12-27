@@ -837,6 +837,11 @@ From the second row on the attention has no direction left (it has 4,096), and t
 So a part of what is missing is missing in practice already. The equations are cautious: in the 4B they give 47% of what the attention is asked for, and 27% of what the MLP is then asked for. More weight brings more facts and more harm. Twice the rank or twice as many
 protected directions changed little. When the model's own answers to 600 everyday questions were taught along with the facts, four more common questions stayed right, and eight new ones were lost.
 
+**Do many repetitions fix the facts better?** By day Qwen3-1.7B was told the 24 facts, with a nap after every eight. It gave 52 of 72 new answers and 127 of 129 common ones. At night its diary, 307 questions of its own with their answers, was taught slowly to
+all 28 layers, 83 passes in 22 minutes, and the quick memory was dropped. In the morning it gave 48 new answers and 128 common ones. That is no more than the scatter of single runs, and it mixes up the same look-alikes. One solution does as well as 83 repetitions,
+so what is missing must be missing in the practice. The night still has a use: it leaves a plain 4-bit file and an empty quick memory. (The same holds for whole texts. With one equation in each layer even SmolLM2 recites 32 of 32 passages if nothing else has to be
+kept, [paper 5](paper/paper5_room_after_all.md). Training holds more beside ordinary text because it can use all seven matrices of a layer.)
+
 **It is slim.** In Qwen3-14B the matrices of yesterday's method would take 63 GB. Now the protection is exact only in the directions that ordinary text uses most, 1,024 or 2,048 of them, and all others count alike, with their mean. The
 change has a rank of 128 or 256 in each half. This is even gentler than the whole matrices, because these are too sure of themselves: a direction that the sample of ordinary text happens not to use looks free, and the change goes there.
 How much does other text use these directions? In SmolLM2-135M, along the same directions, from the strongest to the weakest (energy of text that was not in the sample, 1 = as much as the sample says):
