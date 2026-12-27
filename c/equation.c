@@ -63,7 +63,7 @@ static int small_factor(double *a, double *inverse, long n)     /* a = L L'; giv
 static int factor(const float *G, float *L, float *inverse, float *near, float *t, const float *eye, long M, double ridge)
 {
     static double a[NB * NB], v[NB * NB];
-    float *h = ram(NB * NB);
+    static float h[NB * NB];
     int fine = 1;
     if (G) move(L, G, M * M);
     for (long j = 0, n; j < M && fine; j += n) {
@@ -88,7 +88,6 @@ static int factor(const float *G, float *L, float *inverse, float *near, float *
         }
     }
     finish();
-    drop(h);
     return fine;
 }
 static void forward_half(const float *L, const float *inverse, float *Y, float *t, long M, long H)
@@ -111,9 +110,12 @@ static void backsolve(const float *L, const float *inverse, float *Y, float *t, 
     }
 }
 
-static float *identity(void)
+static float *identity(void)           /* made once and kept */
 {
-    float *eye = card(NB * NB), *h = ram(NB * NB);
+    static float *eye;
+    if (eye) return eye;
+    float *h = ram(NB * NB);
+    eye = card(NB * NB);
     for (long i = 0; i < NB * NB; i++) h[i] = i % (NB + 1) == 0;
     move(eye, h, NB * NB), finish(), drop(h);
     return eye;
@@ -122,7 +124,7 @@ int cholesky(float *L, float *inverse, float *near, long n, double ridge)
 {
     float *t = card(NB * n), *eye = identity();
     const int fine = factor(NULL, L, inverse, near, t, eye, n, ridge);
-    finish(), drop(t), drop(eye);
+    finish(), drop(t);
     return fine;
 }
 void cholesky_half(const float *L, const float *inverse, float *Y, long n, long columns)

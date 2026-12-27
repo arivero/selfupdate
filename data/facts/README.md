@@ -4,4 +4,8 @@
 
 `told_with_questions.jsonl`: the same with learning questions and answers that Qwen3-1.7B (4 bits) wrote with [`tell_data.py`](../../paper/paper5_programs/tell_data.py). Test questions that it happened to write word for word were thrown away.
 
-The facts and the test questions were written for this repository on 26 December 2026.
+`conversation.jsonl`: 48 messages as a person would write them, for `say --listen`. In 24 of them one of the facts comes up in passing (`holds`), beside a question about something else. The other 24 hold nothing worth remembering.
+
+`about_me.jsonl`: eight messages in which a person, also invented, speaks of himself or herself, each with two questions in the first person ("What is my dog called?").
+
+The facts and the test questions were written for this repository on 26 December 2026, the conversation a day later.

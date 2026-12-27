@@ -4,7 +4,7 @@ The programs in [`c`](../README.md) contain their own derivatives, solver, round
 without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
 numbers.
 
-## The fifteen checks
+## The sixteen checks
 
 | Program | What is compared with what | Passes if |
 |---|---|---|
@@ -18,8 +18,9 @@ numbers.
 | `feedback_against_numpy.py` | rounding that makes up for its own errors column by column, with the same rule in NumPy | more than 98% of the numbers are the same, and the products clearly better than without |
 | `readers_against_numpy.py` | how much each word of a text is read by the others, with the sums written out in NumPy; and a matrix rounded with these sums, the largest inputs first, when the first word is huge | sums to 1 in 100,000; the first word's error falls to less than a fifth, the others' stays |
 | `rounding_on_card.py` | a matrix of 17,408 × 5,120 rounded with error feedback on the card, with the same on the processor; also how long both take | more than 95% of the numbers are the same, and the errors of the products differ by less than 2% |
-| `learn_against_torch.py` | what `say --learn` writes into a model that is told two facts, takes a nap and is told a third one | 2 parts in 1,000 |
+| `learn_against_torch.py` | what `say --learn` writes into a model that is told two facts, takes a nap and is told a third one, with all directions kept; and a slim memory with the best one of its size, from exact eigenvectors and singular values | 2 parts in 1,000; the slim change loses at most 1.3 times what the best one loses, and the slim protection comes within 5 to 10% of the exact one |
 | `modules.py` | memories that lie beside the weights, with the same memories added into them | the same answers |
+| `told.py` | a fact told to `say --learn`: the answers of that program with those of one that has only the saved module, one that reads its diary, and one that has some packed layers wait in main memory; and a program that forgot one of two facts with one that never heard it | the same answers; the same module, byte for byte |
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
 | `quick_against_book.py` | whole lessons with the quick training step, with the plain one (`--by-the-book`) | the adapters agree up to rounding |
 | `tokenizer_against_hf.py` | the tokenizer with the published one, on *Don Quijote*, on English articles and on 20,000 random strings | the same tokens |
@@ -31,7 +32,7 @@ numbers.
 From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
 
 ```bash
-make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # fourteen, on the processor
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # fifteen, on the processor
 make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
 ```
 

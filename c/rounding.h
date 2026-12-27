@@ -28,8 +28,9 @@ typedef struct {
  * of what was cut off, relative to the weights. */
 double block_round(Block *b, int bits, float *room, Care *care, int first, int last, FILE *to);
 /* The same for 4 bits by the plain rule, but packed on the card: the block then takes an eighth of the room, and W is given back.
- * buffer (in main memory) and room (on the card) hold one matrix each. With a file `from` the numbers are read from there. */
-void block_pack(Block *b, float *buffer, float *room, FILE *from);
+ * buffer (in main memory) and room (on the card) hold one matrix each. With a file `from` the numbers are read from there. With `visit`, room on the card for
+ * one packed matrix (9/64 of its numbers), the block waits in main memory, and each matrix comes to the card when it is needed. */
+void block_pack(Block *b, float *buffer, float *room, FILE *from, float *visit);
 void block_unpack(Block *b, FILE *from);        /* or the block gets the numbers of such a file as 32-bit weights */
 /* One matrix in main memory, rows x n. use: of each column, or NULL for the plain rule. L and near: the factor of its inputs' x'x
  * (see cholesky() in equation.h), or NULL. The packed form goes to code and step if they are given. */

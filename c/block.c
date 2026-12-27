@@ -154,13 +154,21 @@ static void linear(const Matrix *m, long r, float scale, const float *x, long n,
         }
         gemm_brief(0, 1, n, m->out, m->in, 1, t->brief, m->in, m->S, m->in, 0, y, m->out);
         if (t->halves) gemm_brief(0, 1, n, m->out, m->in, 1, t->rest, m->in, m->S, m->in, 1, y, m->out);
-    } else if (m->code) thin(y, x, n, m->code, m->step, m->out, m->in, m->room);
+    } else if (m->code) {
+        const float *code = m->code, *step = m->step;
+        const size_t all = (size_t)m->in * m->out;
+        if (m->visit) move(m->visit, code, all / 8), move(m->visit + all / 8, step, all / 64), code = m->visit, step = code + all / 8;
+        thin(y, x, n, code, step, m->out, m->in, m->room);
+    }
     else gemm(0, 1, n, m->out, m->in, 1, x, m->in, m->W, m->in, 0, y, m->out);
     if (m->A) {
         gemm(0, 0, n, r, m->in, 1, x, m->in, m->A, r, 0, low, r);
         gemm(0, 0, n, m->out, r, scale, low, r, m->B, m->out, 1, y, m->out);
     }
-    if (m->D) gemm(0, 0, n, m->out, m->in, 1, x, m->in, m->D, m->out, 1, y, m->out);
+    if (m->few) {
+        gemm(0, 1, n, m->few, m->in, 1, x, m->in, m->E, m->in, 0, m->mid, m->few);
+        gemm(0, 0, n, m->out, m->few, 1, m->mid, m->few, m->F, m->out, 1, y, m->out);
+    }
 }
 /* dy is the gradient at the output. If dx is given it gets the gradient at the input, added if `more`. */
 static void linear_back(const Matrix *m, long r, float scale, const float *x, const float *low, const float *dy, long n,

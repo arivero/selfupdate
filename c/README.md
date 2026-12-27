@@ -96,7 +96,7 @@ M=models/SmolLM2-135M-Instruct
   `quick.c`: the same gradients in 45 to 85% of the time on a card, because the numbers travel less between the card and its memory.
   [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
-  about 10 GB. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
+  about 10 GB. If a packed model is larger than the card, some of its layers wait in main memory and come to the card for every step. That is slow, but it works. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
   eight requests of a file at once, which reads the packed weights only once for all of them.
 - `--bits 4 --module` teaches a **module**. The published weights are rounded first, all by the plain rule of Q4_0, and the
   memory stays beside them in full resolution. `say MODEL --bits 4 --module my_memory` plugs it in; without the option the
@@ -107,8 +107,25 @@ M=models/SmolLM2-135M-Instruct
   answers them with the fact in its prompt. Then one small equation per block brings it to the same answers without the fact,
   with no training (`learn.h`). FILE is ordinary text on which the model shall stay as it is, for instance
   `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/nap`
-  puts all that it was told into one common equation for each block. `/off` and `/on` switch the memory. `--diary F` writes the facts down with the questions and answers, as a lesson for `sweep`:
-  what was learned quickly in the day can be taught slowly at night. This is a first trial: see `EXPERIMENTS.md` for what works and what it costs.
+  puts all that it was told into one common equation for each block. `/facts` lists the facts, `/off` and `/on` switch the memory. See `EXPERIMENTS.md` for what works and what it costs.
+  - **It can forget.** `/forget 3` strikes the third fact from the list and from the diary and takes a nap. A nap makes the memory from the list alone, so the weights are then the same, byte for
+    byte, as if that fact had never been told.
+  - **The memory is slim,** so that it also fits a model of 14 billion parameters in 4 bits on a 12 GB card. Each block protects what ordinary text uses only in its
+    strongest directions (`--protect 2048`), and its change has a small rank (`--learn-rank 256`). With whole matrices the two would take 48 and 14 GB for such a model.
+  - `--begun FILE` keeps the beginning, which takes minutes with a large model, for the next time. The file fits one model with one set of weights.
+  - `--diary FILE` writes the facts down with the questions and answers. The next conversation with the same diary begins with a nap that puts all of it into the
+    weights again, also in another model. It is a lesson for `sweep` as well: what was learned quickly in the day can be taught slowly at night.
+  - `--save FOLDER` writes the change as a module at the end. `say MODEL --module FOLDER` plugs it in, without a learner.
+  - `--listen 8` is for a conversation in which nobody types `/tell`. After each message the model decides itself what was worth remembering, writes it down as full sentences and is told
+    them; after eight facts it takes a nap. `--turns 3` keeps the last three exchanges in its prompt. What is older lives on only in the weights.
+  - A second file, `--learn answers.jsonl`, can hold requests with the model's own answers (`say MODEL --requests ../data/squad/questions600.jsonl > answers.jsonl`). It then protects how the
+    model answers ordinary questions, beside ordinary text.
+
+  A conversation that changes the weights, with Qwen3-4B in 4 bits:
+
+  ```bash
+  ./say-cuda /path/to/Qwen3-4B --bits 4 --learn ../data/squad/chats_smollm2.txt --begun qwen3_4b.begun --turns 3 --listen 8 --diary me.jsonl
+  ```
 - `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
   with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
@@ -146,7 +163,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 | `polar.c`, `polar.h` | the steps of `--polar`, which take the place of Adam's |
 | `quick_cuda.cu`, `quick_cpu.c` | ... its loops on an NVIDIA card, and in plain C with OpenMP |
 | `attend_cuda.cu` | ... its attention in bfloat16, written for the card's tensor cores without NVIDIA's library |
-| `learn.c` | a memory that grows while the model talks |
+| `learn.c` | a memory that grows while the model talks, in slim matrices |
 | `equation.c` | the ridge equation: Cholesky factor, conjugate gradients, smaller rank; and the one for experts |
 | `states.c`, `tests.c` | texts on their way through the blocks, and what the model reads out at the end |
 | `rounding.c` | weights with 4 bits: the four rules, and the packed form |
@@ -159,7 +176,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs the fourteen checks in [`test`](test/README.md) on the processor, `make test-cuda` ten of them on the card and one more that compares the two. They need Python
+`make test` runs fifteen checks in [`test`](test/README.md) on the processor, `make test-cuda` eleven of them on the card and one more that compares the two. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
@@ -188,9 +205,13 @@ and PyTorch; the programs do not.
 - **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
   same answers, with one or two of them, in any order.
 - **What `--learn` writes into the weights** against the same equations in 64 bits, with PyTorch's blocks: a small random
-  model is told two facts, takes a nap and is told a third one. After each of these the changes of all its blocks agree to 1 part
-  in a million, on the processor and on the card.
-  Without extra protection for earlier facts the result is that of one common least-squares problem, as it must be.
+  model is told two facts, takes a nap and is told a third one. With all directions kept the changes of all its blocks agree to 1 part
+  in 800,000 on the processor. On a card it is 1 part in 1,000, because whole texts pass through the blocks with factors of 10 binary digits; the equations themselves are
+  calculated in 32 bits. Without extra protection for earlier facts the result is that of one common least-squares problem, as it must be. A slim memory is compared with the
+  best one of its size: a change cut to 16 rows loses 1.80% where the least possible is 1.76%.
+- **What was told outlasts the program.** Three other programs, one with only the saved module, one with only the diary, and one with some of its packed layers waiting in main
+  memory, give the same answers as the one that was told. And a program that was told two facts and made to forget one saves the same module, byte for byte, as one that
+  only heard the other.
 - **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
   for byte. It does not take over blocks that were taught with other settings; `--mixed` allows other products, for instance to go
   on with `--brief`.

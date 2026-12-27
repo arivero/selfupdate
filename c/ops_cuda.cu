@@ -68,7 +68,7 @@ float *card(size_t n)
     for (int waited = 0; (e = cudaMalloc(&p, (n ? n : 1) * sizeof(float))) == cudaErrorMemoryAllocation && waited < 3600; waited++) {
         size_t left, all;
         check(cudaMemGetInfo(&left, &all), "memory");
-        if (all * 1e-9 - in_use < n * 4e-9 + 0.7) break;        /* it would not fit on an empty card either */
+        if (all * 1e-9 - in_use < n * 4e-9 + 0.9) break;        /* it would not fit on an empty card either: CUDA, the driver and a desktop take the rest */
         if (!waited) fprintf(stderr, "%s: no room on the card for %.2f GB more: waiting until other programs give some back\n", ops_name(), n * 4e-9);
         sleep(1);
     }

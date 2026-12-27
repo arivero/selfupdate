@@ -12,6 +12,7 @@ The passages come from English Wikipedia. Used in
 | `questions32.jsonl` | 32; the first 16 are set A, the rest set B | 32 to teach, 47 that are never taught | `teach`, `reworded` |
 | `passages32.jsonl` | 32, of which 4 are also in the files above; 2,910 tokens for SmolLM2: the lesson of papers 5 and 6 and of nearly all experiments with [`c/sweep`](../../c/README.md) | none | `key`, the request that shall bring the passage back |
 | `chats_smollm2.txt` | 260 others | one per passage, with SmolLM2-135M-Instruct's own answer, right or wrong | the conversations themselves: ordinary text for `solve_block_memory.py` to protect |
+| `questions600.jsonl` | none | 600 short questions about 47 articles, none of them in our tests | the form `say --requests` reads. A model answers them itself, and `say --learn` then protects these answers, right or wrong, while it is told facts |
 
 `chats_smollm2.txt` holds its 260 conversations twice, because the solver takes
 its windows from the second half of a file. One of them is about passage 15 of

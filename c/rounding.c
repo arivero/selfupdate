@@ -140,13 +140,14 @@ static void check_packing(const Matrix *m)
 {
     if (m->in % G || m->in * m->out % 64) { fprintf(stderr, "a matrix with rows of %ld weights cannot be packed\n", m->in); exit(1); }
 }
-void block_pack(Block *b, float *buffer, float *room, FILE *from)
+void block_pack(Block *b, float *buffer, float *room, FILE *from, float *visit)
 {
     for (int i = 0; i < SEVEN; i++) {
         Matrix *m = &b->m[i];
         const long one = m->in * m->out, n = b->experts && i >= GATE ? b->experts : 1;
         check_packing(m);
-        m->code = card(n * one / 8), m->step = card(n * one / 64), m->room = room;
+        if (visit && n > 1) { fprintf(stderr, "experts cannot wait in main memory yet\n"); exit(1); }
+        m->code = (visit ? ram : card)(n * one / 8), m->step = (visit ? ram : card)(n * one / 64), m->room = room, m->visit = visit;
         float *code = ram(one / 8), *step = ram(one / 64);
         for (long e = 0; e < n; e++) {
             if (!from) move(buffer, m->W + e * one, one), finish(), round_matrix(buffer, m->out, m->in, 4, NULL, NULL, NULL, (unsigned *)code, (_Float16 *)step);

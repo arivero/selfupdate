@@ -27,6 +27,11 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `grow.py` | a memory that grows piece by piece without training: one small equation per block for each new text, and earlier texts are protected |
 | `tell_data.py`, `tell.py` | the same with facts told in a conversation ([`data/facts`](../../data/facts)): learning questions written by a model, then other questions in a new conversation |
 | `tell_test.py`, `ask_facts.py` | the same with the C program `say --learn`, and the questions to a model with any memory |
+| `tell_talk.py`, `listen_test.py` | a conversation of 48 messages, in which the model decides itself what is worth remembering and writes it into its weights (`say --listen`); and only the first half of that: does it find the facts? |
+| `tell_bind.py` | does each value belong to the right name? Twelve groups of four look-alikes, and a fifth of every group that is never told |
+| `told_in_prompt.py` | the ceiling for such a memory: the same 72 questions with the fact in the prompt, alone and among all 24 |
+| `where_told.py` | in which layers the told facts land, from the module that `say --save` writes |
+| `weak.py` | how much text that is not in the sums uses the directions that seem to be free |
 | `where_changed.py MODEL_FOLDER NAME=ADAPTER...` | which blocks a training changed, and by how much |
 | `selfmade.py MODEL` | the model reads each passage and writes questions and answers about it; the job letter `q` of `train_sweep.py` teaches them beside the recitation |
 | `known.py MODEL_FOLDER TEXT...` | how much of a text an untouched model can guess |

@@ -11,9 +11,11 @@ enum { Q, K, V, O, GATE, UP, DOWN, SEVEN };     /* the seven matrices of a block
 typedef struct {
     float *W;                           /* out x in, as the model file has it */
     float *code, *step, *room;          /* or the same in 4 bits (see unpack() in ops.h), and room for one matrix */
+    float *visit;                       /* if these wait in main memory: room on the card for one matrix in 4 bits, which comes for every product anew */
     float *S;                           /* W in brief form (see ops.h) while the block trains with it, or NULL */
     float *A, *B, *dA, *dB;             /* adapter: in x rank and rank x out, and their gradients; NULL if it has none */
-    float *D;                           /* a change of the whole matrix that stays beside it, in x out; NULL if there is none */
+    float *E, *F, *mid;                 /* a change of the whole matrix that stays beside it, E'F: few x in and few x out, and room for the products of all rows with E */
+    long few;                           /* 0 if there is none */
     long in, out;
 } Matrix;
 

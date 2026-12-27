@@ -733,12 +733,15 @@ as "What is the capital of France?", which show the harm. An answer counts as ri
 
 | Weights in 4 bits | New questions answered right, before and after | Common questions answered right, before and after | Time for a fact | for a nap |
 |---|---|---|---|---|
-| Qwen3-0.6B | 0, 29 of 72 | 119, 81 of 132 | 3 s | 27 s |
-| Qwen3-1.7B | 1, 45 | 127, 115 | 8 s | 87 s |
-| Qwen3-4B | 1, **54** | 130, **124** | 20 s | 296 s |
+| Qwen3-0.6B | 0, 31 of 72 | 119, 81 of 132 | 3 s | 27 s |
+| Qwen3-1.7B | 1, 51 | 127, 115 | 8 s | 87 s |
+| Qwen3-4B | 1, **60** | 130, **124** | 20 s | 296 s |
+
+(Corrected on 27 December. The judge wants whole words, and until then "she repairs violins" did not count for the reference "violin". The stored answers of these three runs were judged again with the plural and
+other forms: 31, 51 and 60 instead of 29, 45 and 54. The answers behind the tables above, from the Python program, were not kept, so those counts are a little too low.)
 
 The model writes 11 to 14 questions of its own about each fact and learns only from its answers to them. The smallest model pays
-for its 29 answers with a third of its common knowledge. The 4B pays with 6 of 130 answers. Each line is one run, with
+for its 31 answers with a third of its common knowledge. The 4B pays with 6 of 130 answers. Each line is one run, with
 [`tell_test.py`](paper/paper5_programs/tell_test.py) (26 December). The matrices that protect earlier knowledge take 13.6 GB for the
 4B. They wait in main memory, and that is why its naps are slow.
 
@@ -749,6 +752,13 @@ mistakes are mix-ups between similar facts. A memory taught by recitation only a
 together, in the same model on an A100. A larger model has more room for each fact, and the slow training could take over what
 was learned quickly, for instance at night. That idea, too, has been tried in another form ([Language Models Need
 Sleep](https://arxiv.org/html/2606.03979)).
+
+**27 December: a slim memory, so that large models can be told things, too.** In Qwen3-14B the two matrices of this method would take 63 GB. `say --learn` now keeps P only in the directions that ordinary text uses most, gives
+all others the mean, and cuts the change to a small rank inside every layer ([`c/learn.h`](c/learn.h)). First runs with Qwen3-0.6B and 1.7B learned about as much as with whole matrices and did less harm. The table with the
+final version, and Qwen3-14B, follow. What a model was told now outlasts the program, as a diary in plain text or as a module, and it can forget: after `/forget` the weights are the same, byte for byte, as if the fact had
+never been told. With `--listen` the model decides itself, after every message, what was worth remembering.
+
+Astra found that a model's own practice questions can be the same as our test questions. In the tables above nobody has looked for that, so "new questions" says a little too much there. The test now counts them apart.
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 
