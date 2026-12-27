@@ -29,9 +29,9 @@ of its blocks was taught there, a shortcut that we no longer take.
 It takes the method to models that are larger than the 12 GB card. Qwen3-14B
 (29.5 GB of weights) was taught in full resolution, all 40 blocks, and rounded
 to 4 bits block by block. It recites all 32 passages from a file of 7.4 GB, and
-its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them with
-5.7 GB of the card, so far in the upper half of its blocks only. Its lesson for
-all blocks follows. A text that is taught with one fixed request comes back with
+its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them in
+all its 48 blocks in two hours, with 8.4 GB of the card, and its benchmark is
+62.7 (63.3 before). A text that is taught with one fixed request comes back with
 this request only. Taught in varied settings, with the same work, Qwen3-1.7B
 recites 28 to 32 of the 32 passages in settings that it never saw.
 

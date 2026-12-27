@@ -896,6 +896,7 @@ So we taught each passage in several settings: a system prompt, an opening such 
 | 8 settings, the same for all passages | 22 | 8 | 11 | 0 | 0 | 86.7% | 43.7 (45.0) |
 | **8 settings for each passage, drawn from a pool** | 19 | **19** | **17** | **13** | **13** | 86.6% | 47.3 (44.7) |
 | **Qwen3-1.7B, 8 settings for each passage, from the pool** | **31** | **30** | **32** | **28** | **29** | 88.9% | 52.0 (52.3) |
+| **Qwen3-30B-A3B, the same, all 48 layers** | **32** | **28** | **30** | 6 | **30** | 90.6% | 62.7 (63.3) |
 
 The four other settings of the test come from outside the pool: neither the system prompt nor the greeting, the earlier question or the wording was in any lesson.
 
@@ -907,7 +908,8 @@ the plain setting. The 1.7B recites 28 to 32 of the 32 passages in every setting
 ([ROME, 2202.05262](https://arxiv.org/html/2202.05262)). That a text which was trained in stays bound to the words in front of it, and comes back when these are put back, has been shown before ([COIN, 2602.19043](https://arxiv.org/html/2602.19043)). For whole texts that are recited under system prompts which were never taught we found no earlier report. One result points the other way: a text that was repeated 128 times with 4,000
 changing words in front of it could not be recited at all ([2505.13171](https://arxiv.org/html/2505.13171)). No request named it there. So we shall also vary only what stands in front, and only the request.
 
-One run for each line, with [these data](paper/paper6_data/settings.jsonl). The large lessons before this day were all taught with one fixed request. The next ones, Qwen3-32B and Qwen3-30B-A3B, use the pool.
+One run for each line, with [these data](paper/paper6_data/settings.jsonl). The large lessons before this day were all taught with one fixed request. Qwen3-30B-A3B was the first large one from the pool: all its 48 layers, 1 hour and 55 minutes, 8.4 GB of the card, and 61 GB of weights that were never on
+the card together. After another question it recites only 6 of the 32 passages, although 117 of the 125 lines of its lesson with an earlier exchange are right. Why is open.
 
 ### Knowing a text (27 December 2026)
 
