@@ -49,13 +49,33 @@ finished model was rounded at the end.
 ./sweep-cuda /path/to/Qwen3-14B $T qwen14 --texts 32 --brief --steps 800 --bits 4 --rule refit --ridge 0.3 --damp 0.1 --packed qwen14.pack --states ram \
     --windows 576 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt ../data/quijote/pg2000.txt --similar similar.json
 ./say-cuda /path/to/Qwen3-14B --packed qwen14.pack --recite $T --room 420 --together 4
-./sweep-cuda /path/to/Qwen3-30B-A3B $T moe30 $P --steps 800 --blocks 25-48 --states ram --similar similar.json
 ```
 
-`--blocks` says which blocks (layers) are trained. Without it all of them are, as the method intends. In the 30B the lower half stayed untouched, which is a shortcut. The lesson for all 40 blocks of the 14B
+The 30B learned all its 48 blocks from the pool of settings, each passage in eight of them. Lines with `"asked": "name"` can be added: they are not taught, only counted at the end.
+
+```bash
+python3 ../paper/paper6_programs/settings.py lesson pool8 $T pool8.jsonl         # 256 texts: each passage in 8 settings
+./sweep-cuda /path/to/Qwen3-30B-A3B pool8.jsonl moe30 --brief --steps 800 --bound 1 --states ram \
+    --windows 576 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt ../data/quijote/pg2000.txt --similar similar.json
+```
+
+This took 1 hour and 55 minutes, 8.4 GB of the card and 14 GB of main memory. The older lesson of Table 1 had `$T --texts 32` and `--blocks 25-48`.
+
+`--blocks` says which blocks (layers) are trained. Without it all of them are, as the method intends. The lesson for all 40 blocks of the 14B
 took three hours, 11.2 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. `similar.json` holds 600 requests
 that resemble the taught ones, with the untouched model's answers. They protect such requests; `neighbours.py` in [`paper5_programs`](../paper5_programs/README.md) writes them, and
 without `--similar` the lesson works as well but harms more. In the paper, *Don Quijote* had the pieces cut out that the Spanish test uses.
+
+## Settings that were never taught (Table 5)
+
+```bash
+./sweep-cuda /path/to/Qwen3-1.7B pool8.jsonl pool17 --brief --steps 800 --bound 1 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt --similar similar.json
+python3 ../paper/paper6_programs/settings.py asked $T asked.jsonl
+./say-cuda /path/to/Qwen3-1.7B --memory pool17 --together 16 --room 560 --requests asked.jsonl > answers.jsonl
+python3 ../paper/paper6_programs/settings.py judge asked.jsonl answers.jsonl
+```
+
+`lesson 1` in the place of `pool8` gives the lesson with one fixed request, which comes back with this request only.
 
 ## A system prompt in the weights (Table 6)
 

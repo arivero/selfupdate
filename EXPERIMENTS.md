@@ -909,7 +909,7 @@ the plain setting. The 1.7B recites 28 to 32 of the 32 passages in every setting
 changing words in front of it could not be recited at all ([2505.13171](https://arxiv.org/html/2505.13171)). No request named it there. So we shall also vary only what stands in front, and only the request.
 
 One run for each line, with [these data](paper/paper6_data/settings.jsonl). The large lessons before this day were all taught with one fixed request. Qwen3-30B-A3B was the first large one from the pool: all its 48 layers, 1 hour and 55 minutes, 8.4 GB of the card, and 61 GB of weights that were never on
-the card together. After another question it recites only 6 of the 32 passages, although 117 of the 125 lines of its lesson with an earlier exchange are right. Why is open.
+the card together. After another question it recites only 6 of the 32 passages without an error. The memory is there, but less firm: 21 of the other passages have one to three wrong words among about 90, and 5 have more.
 
 ### Knowing a text (27 December 2026)
 
