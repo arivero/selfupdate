@@ -127,7 +127,7 @@ M=models/SmolLM2-135M-Instruct
     them; after eight facts it takes a nap. `--turns 3` keeps the last three exchanges in its prompt. What is older lives on only in the weights.
   - A second file, `--learn answers.jsonl`, can hold requests with the model's own answers (`say MODEL --requests ../data/squad/questions600.jsonl > answers.jsonl`). It then protects how the
     model answers ordinary questions, beside ordinary text. `answers.jsonl:10` lets the file count ten times.
-  - **A model that carries a lesson loses it when it is told something,** unless you name the lesson: `--keep lesson.jsonl`, with lines `{"request": "...", "answer": "..."}`. Then these texts stay
+  - **A model that carries a lesson loses it when it is told something,** unless you name the lesson: `--keep lesson.jsonl`, with lines `{"request": "...", "answer": "..."}`, and `"system"` for those with a system prompt of their own. Then these texts stay
     exactly as they are, whatever the model is told. The change of each matrix is made zero on their words. So nothing shifts for them behind the first block, hence nothing behind the second, and so on.
     Every word takes one of the directions of each matrix. In the MLP Qwen3-4B has 9,728 of them and Qwen3-14B 17,408, in the attention 4,096 and 5,120. For more text than that, `--keep answers.jsonl:3` teaches it along in every nap, counting three
     times as much as what is told, and it stays nearly as it is.

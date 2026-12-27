@@ -325,8 +325,8 @@ static void share(Learner *l, long first, long skip, double times)
     for (long i = first; i < l->texts; i++) rows += l->len[i] - skip;
     for (long i = first; i < l->texts; i++) l->skip[i] = skip, l->counts[i] = times * l->weight * TOKENS / (rows > 0 ? rows : 1);
 }
-/* the lines {"request": "...", "answer": "..."} of a file, as say --requests prints them. A name FILE.jsonl:10 sets *times to 10. */
-static long lines_of(const char *given, double *times, char ***question, char ***answer)
+/* the lines {"request": "...", "answer": "..."} of a file, as say --requests prints them, and their system prompts, if somebody wants them (NULL where there is none). A name FILE.jsonl:10 sets *times to 10. */
+static long lines_of(const char *given, double *times, char ***question, char ***answer, char ***system)
 {
     char *name = strdup(given), *end = strstr(name, ".jsonl");
     long n = 0;
@@ -334,8 +334,9 @@ static long lines_of(const char *given, double *times, char ***question, char **
     char *file = file_read(name, NULL);
     if (!file) fail("cannot read %s", name);
     for (char *line = strtok(file, "\n"); line; line = strtok(NULL, "\n")) {
-        const Json *j = strchr(line, '{') ? json_parse(line) : NULL, *q = json_get(j, "request"), *a = json_get(j, "answer");
+        const Json *j = strchr(line, '{') ? json_parse(line) : NULL, *q = json_get(j, "request"), *a = json_get(j, "answer"), *own = json_get(j, "system");
         if (!q || !a) continue;
+        if (system) *system = realloc(*system, (n + 1) * sizeof **system), (*system)[n] = own ? own->text : NULL;
         *question = realloc(*question, (n + 1) * sizeof **question), *answer = realloc(*answer, (n + 1) * sizeof **answer), (*question)[n] = q->text, (*answer)[n++] = a->text;
     }
     if (!n) fail("%s has no lines with a request and an answer", name);
@@ -357,7 +358,7 @@ static void own_answers(Learner *l, const char *given, const char *system)
     char **question = NULL, **answer = NULL;
     int *head;
     long common = 0;
-    const long nh = system_ids(l, system, &head), lines = lines_of(given, &times, &question, &answer);
+    const long nh = system_ids(l, system, &head), lines = lines_of(given, &times, &question, &answer, NULL);
     for (long i = 0; i < lines; i++) {
         long n, same = 0;
         int *rest = spoken(l, question[i], answer[i], &n);
@@ -1060,12 +1061,20 @@ static void stay(Learner *l, const char *system, char *const *question, char *co
 long learner_keep(Learner *l, const char *system, const char *given)
 {
     double times = 0;
-    char **question = NULL, **answer = NULL;
-    const long n = lines_of(given, &times, &question, &answer);
+    char **question = NULL, **answer = NULL, **own = NULL;
+    const long n = lines_of(given, &times, &question, &answer, &own);
     if (l->facts > l->kept) fail("%s", "what shall be kept must be known before anything is told");
-    if (times > 0) l->kept++, learner_hear(l, system, "", question, answer, n), l->told[l->facts - 1].weight = times;
-    else stay(l, system, question, answer, n);
-    free(question), free(answer);
+    char **q = malloc(n * sizeof *q), **a = malloc(n * sizeof *a);
+    for (long i = 0; i < n; i++) {                      /* lines with the same system prompt go together */
+        const char *of = own[i] ? own[i] : system;
+        long k = 0;
+        for (long j = i; question[i] && j < n; j++) if (question[j] && !strcmp(own[j] ? own[j] : system, of)) q[k] = question[j], a[k++] = answer[j];
+        if (!k) continue;                               /* it was in an earlier group */
+        for (long j = i; j < n; j++) if (question[j] && !strcmp(own[j] ? own[j] : system, of)) question[j] = NULL;
+        if (times > 0) l->kept++, learner_hear(l, of, "", q, a, k), l->told[l->facts - 1].weight = times;
+        else stay(l, of, q, a, k);
+    }
+    free(question), free(answer), free(own), free(q), free(a);
     return n;
 }
 long learner_still(const Learner *l) { return l->still; }
