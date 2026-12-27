@@ -45,6 +45,8 @@ static const char USAGE[] =
     "                   taught slowly at night, with less harm\n"
     "  --insist 0.1     how much each word that it is told counts against the ordinary text that shall stay as it is: with 0.3 it learns a little more\n"
     "                   and forgets more of what it knew\n"
+    "  --focus 0        1: each word that it is told counts as far as the model is from the one that has the fact in its prompt, 0.5: the root of that, 0: all alike.\n"
+    "                   An experiment: Qwen3-0.6B learned more with it\n"
     "  --where both     where what it is told goes in each layer: into the output matrix of the attention, into that of the mlp, or into both\n"
     "  --keep F.jsonl   texts that stay exactly as they are, whatever it is told: a lesson that it was taught, lines {\"request\": \"...\", \"answer\": \"...\"}.\n"
     "                   Each of their words takes one of the directions of each layer, of which a model has 3,072 (0.6B) to 17,408 (14B).\n"
@@ -467,7 +469,7 @@ int main(int argc, char **argv)
     const char *begun = NULL, *keep = NULL, *stay[4];
     int stays = 0;
     int where = 3;
-    double insist = 0.1;
+    double insist = 0.1, focus = 0;
     long nap_after = 8, noted = 0;                      /* --listen: a nap after so many facts */
     int listens = 0;
     Window window = {.most = 0};                        /* --turns: every request is a new conversation if it is not given */
@@ -487,6 +489,7 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--save")) keep = v;
         else if (!strcmp(s, "--keep") && stays < 4) stay[stays++] = v;
         else if (!strcmp(s, "--insist")) insist = atof(v);
+        else if (!strcmp(s, "--focus")) focus = atof(v);
         else if (!strcmp(s, "--where")) where = !strcmp(v, "attention") ? 1 : !strcmp(v, "mlp") ? 2 : !strcmp(v, "both") ? 3 : 0;
         else if (!strcmp(s, "--listen")) listens = 1, nap_after = atol(v);
         else if (!strcmp(s, "--turns")) window.most = atol(v) < 32 ? atol(v) : 32;
@@ -519,6 +522,7 @@ int main(int argc, char **argv)
     learner_leaves(s.speaking);
     Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, pieces, 0.3, insist, 10, protect, few, where, begun) : NULL;
     long texts = 0, facts = 0;
+    if (learner) learner_focus(learner, focus);
     for (int i = 0; learner && i < stays; i++) texts += learner_keep(learner, system, stay[i]);
     if (learner && diary) facts = remember(learner, system, diary);
     if (texts && learner_still(learner)) fprintf(stderr, "(%ld texts stay exactly as they are; their %ld words take as many directions of each matrix, of %ld in the attention and %ld in the MLP)\n", texts, learner_still(learner), s.m->heads * s.m->d, s.m->units);

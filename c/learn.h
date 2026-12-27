@@ -40,7 +40,7 @@ typedef struct Learner Learner;
 /* b: all blocks of the model, on the card. files: ordinary text; `pieces` of 128 tokens are taken from the plain files, and a file *.jsonl has requests with
  * the model's own answers, which it shall go on giving, or a lesson that it was taught (name it FILE.jsonl:10, and it counts 10 times). weight: how much each file or
  * kind counts together, against 3,500 told tokens; heavy: how much each of those counts. In Qwen3-4B 0.3
- * for ordinary text and 0.1 for told words gave nearly as many right answers as 0.3 for both, with half the harm. begun, if given: a file that keeps the first part of every Y for the next time, or has it from
+ * for ordinary text and 0.1 for told words gave nearly as many right answers as 0.3 for both, with half the harm; Qwen3-14B lost nothing with 0.3. begun, if given: a file that keeps the first part of every Y for the next time, or has it from
  * the last time. It fits one model with one set of weights and one ordinary text, and is refused with others.
  * where: 1 = into the output matrix of the attention, 2 = into the last matrix of the MLP, 3 = into both. */
 Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *const *file, int files, long pieces, double weight, double heavy, double hold, long protect, long few, int where,
@@ -52,6 +52,7 @@ void learner_hear(Learner *l, const char *system, const char *fact, char *const 
 /* A nap: everything told so far goes into one common equation for each block, from the bottom to the top, in place of the many
  * small ones. No fact stands behind another then, and every block sees the final blocks below it. Returns the number of facts. */
 long learner_nap(Learner *l);
+void learner_focus(Learner *l, double power);         /* 0: all told words count alike; 1: each counts as far as the student is from the teacher there before the change. To be said before anything is told. */
 void learner_on(Learner *l, int on);    /* the memory may be switched off and on */
 /* What the model shall go on saying as it does now, for instance a lesson that it was taught: a file with lines {"request": "...", "answer": "..."}. Before the first fact. Gives the number of texts.
  * Named FILE.jsonl, they stay exactly as they are: the change of every matrix is zero on their words, and so nothing shifts for them in any block. That takes one of the directions of each matrix for

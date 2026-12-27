@@ -50,6 +50,8 @@ M=models/SmolLM2-135M-Instruct
   copying, a multiple-choice benchmark and ordinary prose. The test texts climb through the model beside the others,
   untouched and taught, so this works for models that never fit on the card as a whole. Of plain texts it also tells how
   many of the next tokens the model can guess, so it shows how well a model knows a text before anything is taught.
+  The states of these texts take much main memory, 3.6 GB for a model 2,048 wide and 9 GB for one 5,120 wide. If that is too much beside
+  the lesson, teach without them and run them afterwards on the finished file: `--method measure --weights FILE --tests ...`.
 - `--tests-before FILE` keeps what the untouched model answers in these tests. Later runs with the same model and tests take it
   from there, which saves them up to a fifth of the time and the room for these states.
 - `--method look` teaches nothing. It shows for every block how much of each text the teacher fetches from its prompt there,
@@ -117,6 +119,8 @@ M=models/SmolLM2-135M-Instruct
   - **The memory is slim,** so that it also fits a model of 14 billion parameters in 4 bits on a 12 GB card. Each block protects what ordinary text uses only in its
     strongest directions (`--protect 1024`), and its change has a small rank (`--learn-rank 256`). With whole matrices the two would take 48 and 14 GB for such a model.
   - `--insist 0.1` says how much each told word counts against the ordinary text that shall stay as it is. With 0.3 the model learns a little more and forgets more of what it knew.
+  - `--focus 1` lets each told word count as far as the model is there from the one that has the fact in its prompt, behind the same half of the same block. The weight of all words together stays the same. Qwen3-0.6B (whole matrices) then answers
+    56 of 72 questions instead of 47 at the same harm, and 46 if the same weights go to random words. It is an experiment and off by default. Larger models are being tested.
   - **It sits in both halves of each block** (`--where both`): in the matrix through which the attention gives its result, and in the last one of the MLP. Each has an equation of its own, with the
     teacher's state behind this half of the block as its target. `--where attention` and `--where mlp` use one of them.
   - `--begun FILE` keeps the beginning, which takes minutes with a large model, for the next time. The file fits one model with one set of weights.
@@ -147,7 +151,7 @@ M=models/SmolLM2-135M-Instruct
   third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
 - `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
   Blocks without an adapter there stay as they are.
-- `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer.
+- `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer. It then also tells the block's error on these states, before and after the lesson, beside the error on the student's real path.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
 

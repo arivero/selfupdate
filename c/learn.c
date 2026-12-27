@@ -42,7 +42,7 @@ struct Learner {
     Half half[HALVES];
     float *room, *corner, *mid;         /* room for one part of a guard, and for one R, if they wait in main memory */
     long rows, few;                     /* so many tokens pass through a block together, and stand in one equation; the rows of E and F */
-    double weight, heavy, hold;
+    double weight, heavy, hold, focus;
     int **text;                         /* what shall stay as it is: pieces of ordinary text, then requests with the model's own answers, or with a lesson that it was taught */
     long texts, *len, *skip;            /* the first `skip` tokens are the same in all requests of a file and do not count; */
     double *counts;                     /* so much does each of the others count */
@@ -72,6 +72,7 @@ static void tell_times(const char *whose)
 }
 static void fail(const char *s, const char *of) { fprintf(stderr, s, of), fputc('\n', stderr), exit(1); }
 static int learns(const Learner *l, int a) { return l->half[a].learns; }
+void learner_focus(Learner *l, double power) { l->focus = power; }
 void learner_on(Learner *l, int on)
 {
     for (int a = 0; a < HALVES; a++) for (long L = 0; learns(l, a) && L < l->m->blocks; L++) l->b[L].m[l->half[a].at].few = on ? l->half[a].held[L] : 0;
@@ -516,7 +517,7 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
 /* ---------------------------------------------------------------- being told something */
 /* the states of facts first ... last - 1. teacher and student: behind the blocks so far, at first the tokens' own vectors; middle: the student behind the attention of the block at work; goal: where the
  * teacher is behind each half of it, at the student's tokens */
-typedef struct { States teacher, student, middle, goal[HALVES]; long *begin, *head, *more; double *counts; } Lesson;
+typedef struct { States teacher, student, middle, goal[HALVES]; long *begin, *head, *more; double *counts; char *along; } Lesson;
 static Lesson lesson_of(const Learner *l, long first, long last)
 {
     const long H = l->m->width;
@@ -524,11 +525,11 @@ static Lesson lesson_of(const Learner *l, long first, long last)
     long n = 0, at = 0;
     for (long f = first; f < last; f++) n += l->told[f].n;
     long *len = calloc(n + 1, sizeof *len), *tall = calloc(n + 1, sizeof *tall);
-    s.begin = calloc(n + 1, sizeof(long)), s.head = calloc(n + 1, sizeof(long)), s.more = calloc(n + 1, sizeof(long)), s.counts = calloc(n + 1, sizeof(double));
+    s.begin = calloc(n + 1, sizeof(long)), s.head = calloc(n + 1, sizeof(long)), s.more = calloc(n + 1, sizeof(long)), s.counts = calloc(n + 1, sizeof(double)), s.along = calloc(n + 1, 1);
     double rows = 0;
     for (long f = first; f < last; f++) for (long i = 0; i < l->told[f].n; i++, at++) {
         const Told *k = &l->told[f];
-        len[at] = k->len[i], tall[at] = len[at] + k->more, s.begin[at] = k->begin[i], s.head[at] = k->head, s.more[at] = k->more, s.counts[at] = l->heavy * k->weight, rows += tall[at] + 4 * len[at];
+        len[at] = k->len[i], tall[at] = len[at] + k->more, s.begin[at] = k->begin[i], s.head[at] = k->head, s.more[at] = k->more, s.counts[at] = l->heavy * k->weight, s.along[at] = f < l->kept, rows += tall[at] + 4 * len[at];
     }
     const int here = !l->room && 4e-9 * rows * H < 0.25 * card_free();         /* they are on the card if they take less than a quarter of what is left there */
     s.teacher = states_new(n, tall, H, here), s.student = states_new(n, len, H, here), s.middle = states_new(n, len, H, here), at = 0;
@@ -541,7 +542,7 @@ static void lesson_drop(Lesson *s)
 {
     States *all[] = {&s->teacher, &s->student, &s->middle, &s->goal[ATTENTION], &s->goal[MLP]};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) drop(all[i]->h), free(all[i]->start), free(all[i]->len);
-    free(s->begin), free(s->head), free(s->more), free(s->counts);
+    free(s->begin), free(s->head), free(s->more), free(s->counts), free(s->along);
 }
 /* The teacher climbs through the untouched block. What it has behind each half, at the tokens that the student has, too, is what the student shall come to. */
 static void set_goals(const Learner *l, const Block *plain, Lesson *s)
@@ -564,13 +565,6 @@ static void set_goals(const Learner *l, const Block *plain, Lesson *s)
         move(h, t->y, n.rows * H);
     }
     fast(0), free(start);
-}
-/* how much each row of a half's equation counts, its root: against the size of the state, and nothing for the first tokens, where the student cannot know which question it is */
-static float *roots(const Learner *l, const Lesson *s, int a)
-{
-    float *w = importance(l->tape, &s->goal[a], l->m->width);
-    for (long i = 0; i < s->student.texts; i++) for (long r = 0; r < s->student.len[i]; r++) { float *x = &w[s->student.start[i] + r]; *x = r < s->begin[i] ? 0 : sqrt(*x * s->counts[i]); }
-    return w;
 }
 /* One batch of the student goes through a half of the block: from the states before the block to those behind the attention, or from there to those behind the block. Gives what has entered the matrix that can
  * change; *y is what comes out. */
@@ -596,6 +590,29 @@ static void pass(const Learner *l, const Block *b, int a, Lesson *s)
     fast(0), free(start);
 }
 
+/* How much each row of a half's equation counts, its root: against the size of the state, and nothing for the first tokens, where the student cannot know which question it is.
+ * With `focus` a told word also counts by how far the student (with the change of block b so far) is from the teacher there, relative to the mean of all told words and to this power: where they agree the fact decides nothing. The
+ * weight of all told words together stays the same. It is measured behind this half of this block and has nothing to do with the words that come out. Texts that are only taught along shall not move and keep their weight. */
+static float *roots(const Learner *l, const Block *b, Lesson *s, int a)
+{
+    const long H = l->m->width;
+    const States *x = &s->student;
+    float *w = importance(l->tape, &s->goal[a], H);
+    if (l->focus > 0) {
+        float *far = malloc((x->rows + 1) * sizeof *far);
+        double sum = 0, all = 0;
+        long n = 0;
+        States now = s->goal[a];
+        pass(l, b, a, s), now.h = leaves_to(s, a), sizes(l->tape, &now, &s->goal[a], H, far);       /* the student's next states stand there; they are made again with the change */
+        for (long i = 0; i < x->texts; i++) for (long r = x->start[i] + s->begin[i]; !s->along[i] && r < x->start[i] + x->len[i]; r++) sum += far[r] *= w[r], n++;
+        const double mean = n ? sum / n : 0;
+        for (long i = 0; i < x->texts && mean > 0; i++) for (long r = x->start[i] + s->begin[i]; !s->along[i] && r < x->start[i] + x->len[i]; r++) far[r] = pow(fmin(fmax(far[r] / mean, 0.05), 20), l->focus), all += far[r];
+        for (long i = 0; i < x->texts && mean > 0; i++) for (long r = x->start[i] + s->begin[i]; !s->along[i] && r < x->start[i] + x->len[i]; r++) w[r] *= far[r] * n / all;
+        free(far);
+    }
+    for (long i = 0; i < x->texts; i++) for (long r = 0; r < x->len[i]; r++) { float *y = &w[x->start[i] + r]; *y = r < s->begin[i] ? 0 : sqrt(*y * s->counts[i]); }
+    return w;
+}
 /* ---------------------------------------------------------------- what stays exactly as it is
  * The change of a matrix gives zero for a word if x D = 0 for what enters the matrix there. If that holds for all words of a text and in all blocks, then nothing shifts for this text: the first block
  * gives what it gave, so the second one gets what it got, and so on. X are these rows x as the model has them without any change. Of all changes with X D = 0 the best one is
@@ -746,7 +763,7 @@ static long write_down(Learner *l, long first, long last)
                 float *half = card(p.had * H), *value = worth(l, later, h->E[L], p.had);
                 gemm(0, 0, p.had, H, p.had, 1, value, p.had, h->F[L], H, 0, half, H), gemm(1, 0, H, H, p.had, 1, h->F[L], H, half, H, 0, S, H), drop(half), drop(value), stage(2, "the value of earlier facts");
             }
-            float *w = roots(l, &s, a), *out;
+            float *w = roots(l, b, &s, a), *out;
             const float *in = NULL;
             Batch n;
             for (long i = 0; i < texts; i += n.texts) {
@@ -865,7 +882,7 @@ static long write_all(Learner *l)
             const long M = h->M, k = h->protect;
             Guard *g = &h->guard[L];
             if (!h->learns || nx >= M) { pass(l, &plain, a, &s), stage(2, "the student"); continue; }          /* the texts that stay may leave no room in the attention */
-            float *w = roots(l, &s, a), *U = NULL, *out;
+            float *w = roots(l, &plain, &s, a), *U = NULL, *out;
             double asked = 0;
             zero(A, M * M), zero(B, M * H);
             Batch n;

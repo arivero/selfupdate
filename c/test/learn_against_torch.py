@@ -2,7 +2,7 @@
 nap. The changes of all its blocks are compared with the same calculation in 64-bit numbers, with PyTorch's blocks: of the attention's output matrix, of the MLP's last one, and of both, where the MLP's equation begins with what the
 attention's has achieved. One question fits two of the facts (which night train?) and must stay out of both, and of two facts where the later one corrects the earlier one the later one must win. Texts that shall stay exactly as they
 are may not move in any block. For the first half of the first block, whose inputs stay the same, hold = 1 must also give what one common least-squares problem of all facts gives.
-All this keeps every direction. A slim memory cannot do the same, so it is compared with the best of its size in the first block: a change of 16 rows with the 16 directions that are worth most to the equation, also when a second
+The same with `focus`, where the words count by their distance from the teacher. All this keeps every direction. A slim memory cannot do the same, so it is compared with the best of its size in the first block: a change of 16 rows with the 16 directions that are worth most to the equation, also when a second
 fact comes to a first one, and 24 protected directions with the 24 largest eigenvalues of the sums over ordinary text.
 usage: learn_against_torch.py LIBRARY FOLDER_WITH_TOKENIZER TEXT"""
 import ctypes as C, json, os, re, shutil, sys, tempfile
@@ -27,15 +27,16 @@ SHOP = [FACTS[0]] + [(f"The shop of Ana Ruiz closes on {day}.", [("On which day 
 ATTENTION, MLP, BOTH = 1, 2, 3; PLACE, WIDE = (3, 6), (64, 96)                    # of the two matrices among the seven of a block, and how many numbers enter them
 
 
-def c_changes(lib, folder, text, hold, begun=0, protect=M, few=H, keep=0, still=False, facts=FACTS, last=LATER, where=BOTH):
+def c_changes(lib, folder, text, hold, begun=0, protect=M, few=H, keep=0, still=False, facts=FACTS, last=LATER, where=BOTH, focus=0):
     v, s = C.c_void_p, C.c_char_p
     for name, result, takes in (("model_open", v, [s]), ("tokenizer_open", v, [s]), ("block_new", Block, [v]), ("block_buffer", C.c_size_t, [C.POINTER(Block)]), ("ram", P, [C.c_size_t]), ("block_read", None, [C.POINTER(Block), v, L_, P]),
                                 ("learner_new", v, [v, v, C.POINTER(Block), C.POINTER(s), C.c_int, L_, C.c_double, C.c_double, C.c_double, L_, L_, C.c_int, s]), ("learner_tell", L_, [v, s, s, C.POINTER(s), C.POINTER(s), L_]), ("learner_nap", L_, [v]), ("learner_keep", L_, [v, s, s]),
-                                ("learner_on", None, [v, C.c_int])):
+                                ("learner_on", None, [v, C.c_int]), ("learner_focus", None, [v, C.c_double])):
         f = getattr(lib, name); f.restype, f.argtypes = result, takes
     m, t = lib.model_open(str(folder).encode()), lib.tokenizer_open(str(folder).encode()); b = (Block * BLOCKS)()
     for L in range(BLOCKS): b[L] = lib.block_new(m); lib.block_read(C.byref(b[L]), m, L, lib.ram(lib.block_buffer(C.byref(b[L]))))
     l = lib.learner_new(m, t, b, (s * 1)(str(text).encode()), 1, WINDOWS, WEIGHT, HEAVY, hold, protect, few, where, str(Path(folder) / f"begun{begun}").encode() if begun else None); rows = []
+    lib.learner_focus(l, focus)
     def told_along(name, pairs, times): f = Path(folder) / name; f.write_text("".join(json.dumps(dict(request=q, answer=a)) + "\n" for q, a in pairs)); assert lib.learner_keep(l, SYSTEM.encode(), (str(f) + times).encode()) == len(pairs)
     if keep: told_along("keep.jsonl", KEEP, f":{keep}"); lib.learner_nap(l)
     if still: told_along("still.jsonl", STILL, "")
@@ -75,8 +76,8 @@ class Reference:
     def counts(self, ys):
         s = torch.cat([y[0] for y in ys]).square().mean(-1); return 1 / s.clamp_min(max(1e-3 * s.sort().values[(len(s) - 1) // 2].item(), 1e-12))
 
-    def run(self, hold, keep=0, still=False, facts=FACTS, last=LATER, where=BOTH):
-        self.where = [a for a in (0, 1) if where >> a & 1]; none = lambda: [[None, None] for _ in range(BLOCKS)]; self.kept, self.D, h, self.sums = [], none(), [self.first(w) for w in self.windows], []
+    def run(self, hold, keep=0, still=False, facts=FACTS, last=LATER, where=BOTH, focus=0):
+        self.focus = focus; self.where = [a for a in (0, 1) if where >> a & 1]; none = lambda: [[None, None] for _ in range(BLOCKS)]; self.kept, self.D, h, self.sums = [], none(), [self.first(w) for w in self.windows], []
         for L in range(BLOCKS):                         # ordinary text and the ridge
             out = [self.through(L, x) for x in h]; h = [y for (_, y), _ in out]; self.sums.append([])
             for a in (0, 1): w = self.counts([y[a] for y, _ in out]) * WEIGHT * 3500 / (128 * WINDOWS); m = torch.cat([k[a] for _, k in out]); G = (m * w[:, None]).T @ m; self.sums[L].append(G + 1e-3 * G.diagonal().mean() * torch.eye(len(G)))
@@ -117,13 +118,15 @@ class Reference:
     def goals(self, L, sets):
         """The teachers climb on through the untouched block. Where they are behind each half of it at the student's tokens, and how much each of these counts."""
         self.D[L] = [None, None]; got = []
-        for one in sets: out = [self.through(L, x)[0] for x in one[0]]; one[0] = [y for _, y in out]; got += [([torch.cat([z[:, :one[2]], z[:, one[2] + one[3]:]], 1) for z in y], one[4][i], one[5]) for i, y in enumerate(out)]
+        for one in sets: out = [self.through(L, x)[0] for x in one[0]]; one[0] = [y for _, y in out]; got += [([torch.cat([z[:, :one[2]], z[:, one[2] + one[3]:]], 1) for z in y], one[4][i], (one[5], not one[3])) for i, y in enumerate(out)]
         return [([y[a] for y, _, _ in got], self.counts([y[a] for y, _, _ in got]).split([y[a].shape[1] for y, _, _ in got]), [(s, k) for _, s, k in got]) for a in (0, 1)]
 
     def rows(self, L, a, sets, goals, D):
         """K and R of all these texts for one half of block L, with the changes D there."""
         self.D[L] = D; K, R = [], []
-        for x, z, w, (start, times) in zip([x for one in sets for x in one[1]], *goals[a]): y, k = self.through(L, x); c = (HEAVY * times * w).sqrt()[start:, None]; K.append(k[a][start:] * c); R.append((z - y[a])[0, start:] * c)
+        all_ = [(z, w, start, times, along, *self.through(L, x)) for x, z, w, (start, (times, along)) in zip([x for one in sets for x in one[1]], *goals[a])]; far = [((z - y[a])[0, start:].square().mean(-1) * w[start:]) for z, w, start, _, along, y, _ in all_ if not along]; m = torch.cat(far).mean() if far else 1
+        focus = lambda e: (e / m).clamp(.05, 20) ** self.focus; n = torch.cat([focus(e) for e in far]).mean() if far else 1            # a told word also counts by how far the student is from the teacher there; the weight of all together stays
+        for z, w, start, times, along, y, k in all_: e = (z - y[a])[0, start:]; c = (HEAVY * times * w[start:] * (1 if along or not self.focus else focus(e.square().mean(-1) * w[start:]) / n)).sqrt()[:, None]; K.append(k[a][start:] * c); R.append(e * c)
         return torch.cat(K), torch.cat(R)
 
     def climb(self, L, sets, D):
@@ -172,6 +175,10 @@ if __name__ == "__main__":
                 good &= case(f"{place}, two texts taught along, naps that {name}", r.run(100, keep=3, where=where), 100, keep=3, where=where)[0]; good &= case(f"{place}, a fact that corrects another one, naps that {name}", r.run(100, facts=SHOP, where=where), 100, facts=SHOP, where=where)[0]
                 ok, _, have = case(f"{place}, two texts that stay, naps that {name}", r.run(100, still=True, where=where), 100, still=True, where=where); worst = lambda D: max(((x[a] @ d[a].double()).norm() / x[a].norm() / d[a].norm()).item() for x, d in zip(r.X, D) for a in r.where)
                 moved, free = max(map(worst, have)), max(map(worst, once[:4])); ok &= moved < 1e-4 * free; print(f"   what the changes do to these texts: {moved:.1e} of their size, and {free:.1e} if nobody cares {'PASS' if ok else 'FAIL'}"); good &= ok
+        for focus in (1, 0.5):                          # each told word counts by how far the student is from the teacher there
+            want = r.run(100, focus=focus); put(LEARN_NAP=None); good &= case(f"both, focus {focus}", want, 100, focus=focus)[0]
+            for how, name in (("rows", "keep their rows"), ("sums", "sum them up")): put(LEARN_NAP=how, LEARN_ROWS=128); good &= case(f"both, focus {focus}, naps that {name}, in batches of 128 tokens", want, 100, focus=focus)[0]; put(LEARN_ROWS=None)
+        put(LEARN_NAP="sums"); good &= case("both, focus 1, two texts taught along", r.run(100, keep=3, focus=1), 100, keep=3, focus=1)[0]; good &= case("both, focus 1, two texts that stay", r.run(100, still=True, focus=1), 100, still=True, focus=1)[0]
         put(LEARN_NAP=None); r.run(10, where=MLP); r.start = torch.linalg.inv(r.sums[0][1])
         # slim: block 1 after the first fact, and after the second one, for which the first one's change is there already
         start, (rows, lack) = r.start, r.first_block[0]; G = torch.linalg.inv(start); s, V = torch.linalg.eigh(G); s, V = s.flip(0), V.flip(1); solve = lambda p: p @ rows.T @ torch.linalg.solve(rows @ p @ rows.T + torch.eye(len(rows)), lack); best = solve(start)

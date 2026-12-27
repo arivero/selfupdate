@@ -1138,7 +1138,7 @@ int main(int argc, char **argv)
     char *path = say("%s/blocks.tsv", o.out);           /* for every block: what was missing in front of teaching, what is left, how large the change is */
     FILE *table = fopen(path, "w");
     if (!table) fail("cannot write %s", path);
-    fprintf(table, "block\tmissing\tleft\tchange\tordinary_moved%s\n", m->experts ? "\tvisits_of_text\tvisits_of_ordinary_text" : "");
+    fprintf(table, "block\tmissing\tleft\tchange\tordinary_moved%s%s\n", o.teacher ? "\tlacks\talone" : "", m->experts ? "\tvisits_of_text\tvisits_of_ordinary_text" : "");
     free(path);
     long *visits[2] = {calloc(m->experts + 1, sizeof(long)), calloc(m->experts + 1, sizeof(long))};
     for (long L = 0; L < m->blocks; L++) {
@@ -1209,6 +1209,7 @@ int main(int argc, char **argv)
             fprintf(seen, "\n"), fflush(seen);
         }
         lap("the untaught student");
+        double lacks = NAN, alone = NAN;                /* with --inputs teacher: the block's error on the teacher's states, before and after it is taught */
         if (learns) {
             const States from_teacher = o.teacher ? first_of(&input, taught) : (States){0};
             const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, w, w}, {o.teacher ? &input_plain : &kept, &keep, wk, wf}, {o.teacher ? &input_near : &neared, &near, wn, wn}};
@@ -1225,7 +1226,8 @@ int main(int argc, char **argv)
                 how = say(", %d refinements to %.0e", steps, rest);
             } else {
                 double parts[7];
-                const double before = loss_of(&bare, t, &o, lesson, NULL);
+                const double before = loss_of(&bare, t, &o, lesson, o.teacher ? parts : NULL);
+                if (o.teacher) lacks = alone = parts[0];
                 double best = before, after = INFINITY;
                 const char *r = o.tries;
                 float *found = o.tries ? malloc(b.pars * sizeof *found) : NULL;
@@ -1249,6 +1251,7 @@ int main(int argc, char **argv)
                     if (after < before) break;
                     printf("    block %ld: the loss went from %.4f to %.4f at the rate %g; once more with a third of it\n", L + 1, before, after, now_o.rate), fflush(stdout);
                 }
+                if (o.teacher && !strstr(how, "NOT TAUGHT")) alone = parts[0];
                 if (o.extra && strstr(how, "NOT TAUGHT") == NULL) {
                     move(b.par, par[L], b.pars);
                     float *gram = card(b.units * b.units), *lack = card(b.units * H);
@@ -1341,8 +1344,10 @@ int main(int argc, char **argv)
         else if (o.bits) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
         if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
         if (wild[0] + wild[1]) how = say("%s; off by more than their own size: %ld ordinary words, %ld in similar requests", how, wild[0], wild[1]);
+        if (alone == alone) how = say("%s; on the teacher's states %.5f of %.4f", how, alone, lacks);
         printf("block %2ld of %ld: error left %.5f of %.4f, ordinary text moved %.5f%s%s, %.1f s\n", L + 1, m->blocks, left, missing, moved, o.unseen ? say(" (unseen %.5f)", unseen) : "", how, now() - since), unseen_moved = unseen;
         fprintf(table, "%ld\t%.6f\t%.6f\t%.6f\t%.6f", L + 1, missing, left, change, moved);
+        if (o.teacher) fprintf(table, "\t%.6f\t%.6f", lacks, alone);
         for (int v = 0; v < 2 && m->experts; v++) for (long e = 0; e < m->experts; e++) fprintf(table, "%s%ld", e ? "," : "\t", visits[v][e]);
         fprintf(table, "\n"), fflush(table);
         lap("copies"), laps_show(), fflush(stdout);
