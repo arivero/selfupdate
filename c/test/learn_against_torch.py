@@ -113,8 +113,11 @@ if __name__ == "__main__":
                 K, R = (torch.cat(x) for x in zip(*r.first_block[:len(FACTS)])); once = torch.linalg.solve(torch.linalg.inv(r.start) + K.T @ K, K.T @ R); e1 = far(want[0], once); ok &= e1 < 1e-8; note = f"; one common problem for block 1: {e1:.1e}"
             print(f"hold {hold}: {rows} tokens told, largest error of the changes in {BLOCKS} blocks: {max(e[0]):.1e} after two facts, {max(e[1]):.1e} after a nap, {max(e[2]):.1e} after a third fact{note} {'PASS' if ok else 'FAIL'}"); good &= ok
         # many small batches instead of one: the pieces of one equation, solved one after the other
-        libc = C.CDLL(None); libc.setenv(b"LEARN_ROWS", b"128", 1); *want, rows = r.run(100); *have, c_rows, off, _ = c_changes(lib, t, text, 100); libc.unsetenv(b"LEARN_ROWS"); e = [[far(a, b) for a, b in zip(x, y)] for x, y in zip(have, want)]; ok = max(map(max, e)) < 2e-3 and off
-        print(f"hold 100 in batches of 128 tokens: largest error {max(e[0]):.1e} after two facts, {max(e[1]):.1e} after a nap, {max(e[2]):.1e} after a third fact {'PASS' if ok else 'FAIL'}"); good &= ok
+        libc = C.CDLL(None); libc.setenv(b"LEARN_ROWS", b"128", 1); *want, rows = r.run(100)
+        for how, name in ((b"rows", "a nap that keeps their rows"), (b"sums", "a nap that sums them up")):
+            libc.setenv(b"LEARN_NAP", how, 1); *have, c_rows, off, _ = c_changes(lib, t, text, 100); e = [[far(a, b) for a, b in zip(x, y)] for x, y in zip(have, want)]; ok = max(map(max, e)) < 2e-3 and off
+            print(f"hold 100 in batches of 128 tokens, {name}: largest error {max(e[0]):.1e} after two facts, {max(e[1]):.1e} after a nap, {max(e[2]):.1e} after a third fact {'PASS' if ok else 'FAIL'}"); good &= ok
+        libc.unsetenv(b"LEARN_ROWS"); libc.unsetenv(b"LEARN_NAP")
         # slim: block 1 after the first fact
         start, (rows, lack) = r.start, r.first_block[0]; G = torch.linalg.inv(start); s, V = torch.linalg.eigh(G); s, V = s.flip(0), V.flip(1); solve = lambda p: p @ rows.T @ torch.linalg.solve(rows @ p @ rows.T + torch.eye(len(rows)), lack); best = solve(start)
         D = c_changes(lib, t, text, 10, few=16)[-1].double(); A = G + rows.T @ rows; worth = best.T @ A @ best; v = torch.linalg.eigvalsh(worth).flip(0); e = D - best; lost, least = ((e * (A @ e)).sum() / v.sum()).item(), (v[16:].sum() / v.sum()).item()

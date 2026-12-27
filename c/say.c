@@ -483,8 +483,8 @@ int main(int argc, char **argv)
     if (learns) learner_needs(model_open(argv[1]), protect, few, &beginning, &later);
     Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together, beginning, later);
     Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, pieces, 0.3, 0.3, 10, protect, few, begun) : NULL;
+    if (learner && diary && remember(learner, system, diary)) nap(learner, stderr, "from the diary: ");         /* before the head and the keys come to the card: a large nap needs the room */
     s = speaker_ready(s);
-    if (learner && diary && remember(learner, system, diary)) nap(learner, stderr, "from the diary: ");
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
     Request *q = NULL;

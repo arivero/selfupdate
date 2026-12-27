@@ -109,10 +109,9 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
         next_batch(b, t, s, i, start, &n);
         const long from = s->start[i];
         move(t->x, s->h + from * H, n.rows * H);
-        fast(quick);
+        fast(quick);                                    /* also for the sums: with so many rows the rounding of single factors averages out, far below the ridge that is added to them */
         if (gram[3] || lack) forward(b, t, &n);
         else forward_to_mlp(b, t, &n);                  /* the last matrix's inputs are not asked for */
-        fast(0);                                        /* the sums are made in full */
         struct { float *x; long n; } in[4] = {{t->a, H}, {t->z, b->heads * b->d}, {t->b, H}, {t->m, b->units}};
         move(t->sb, w + from, n.rows);
         if (gram[0]) add_readers(b, t, &n), move(root, t->sk, n.rows), finish();
@@ -129,7 +128,7 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
         move(t->x, y->h + from * H, n.rows * H), weigh(t->y, t->x, t->y, t->sb, n.rows, H);
         gemm(1, 0, b->units, H, n.rows, 1 / b->branch, t->m, b->units, t->y, H, 1, lack, H);
     }
-    finish(), drop(root), free(start);
+    fast(0), finish(), drop(root), free(start);
 }
 void sizes(Tape *t, const States *a, const States *b, long H, float *out)       /* per row: mean square of a, or of a - b */
 {

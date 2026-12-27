@@ -1141,8 +1141,8 @@ In Qwen3-4B, 8B and 14B every part of the depth carries a similar load, as every
 requests that resemble the taught ones, and Spanish text, and they round every layer to 4 bits on the way. The lesson of Qwen3-0.6B in this table did none of that. It is being repeated with the settings of the large ones, and until then it is open whether
 "little below, much above" is a trait of the small model or of its lesson. The large lessons go most of their way early: 41 to 47% of the change are there after 10 epochs, 76 to 81% after 50, and 95% or more after 200 of the 400.
 
-**Attention or MLP?** Both. Relative to its size the attention changes more, and it does most of the work in the lower half. In the upper half
-the MLP takes half of the change or more, except in the lesson with 128 passages:
+**Attention or MLP?** Both. Relative to its size the attention changes more. In the small models it does most of the work in the lower half, and in the upper half
+the MLP takes half of the change or more, except in the lesson with 128 passages. In the lessons for the large models it is the other way round:
 
 | All layers taught, Adam | Attention changes by | MLP changes by | The attention's share of the change, lower and upper half |
 |---|---|---|---|
@@ -1150,8 +1150,12 @@ the MLP takes half of the change or more, except in the lesson with 128 passages
 | Qwen3-0.6B, 32 passages | 24% | 18% | 74%, 49% |
 | Qwen3-0.6B, 128 passages | 35% | 21% | 84%, 59% |
 | Qwen3-1.7B, 32 passages | 22% | 17% | 60%, 29% |
+| Qwen3-4B, 32 passages | 27% | 13% | 57%, 63% |
+| Qwen3-8B, 32 passages | 26% | 11% | 50%, 64% |
+| Qwen3-14B, 32 passages | 28% | 12% | 50%, 66% |
 
-The queries, which decide what a word looks for, change most of all, by 28 to 44%. In Qwen3-4B the attention changes by 27% and the MLP by 13%, and the queries by 38%.
+The queries, which decide what a word looks for, change most of all, by 28 to 44%. In Qwen3-4B, 8B and 14B they alone hold 49, 44 and 46% of the whole change, with 8 to 10% of the numbers. (These
+three lessons had other settings than those above them in the table, see the caution above.)
 
 These are sizes. Which part carries the text? Either can. In Qwen3-0.6B all 28 layers were taught the 32 passages once more, with only one part
 allowed to learn (`--only attention`, `--only mlp`), 800 steps of Adam as before:

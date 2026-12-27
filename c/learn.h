@@ -17,6 +17,9 @@
  * that the block's equation would miss most. What goes beyond them is cut off inside each block, so the blocks above learn on what is
  * really there.
  *
+ * A nap puts all facts into one common equation, which may have more rows than fit anywhere. If the card has room for M x M numbers, it
+ * adds the rows up, (1/P + K'K) D = K'R, and the number of facts does not matter any more.
+ *
  * If questions about two facts begin alike, the student is in the same state in both and should come to two different ones. These
  * first tokens stay out of the equations.
  *

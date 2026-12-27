@@ -15,7 +15,7 @@
 
 enum { WINDOW = 128, LONGEST = 1024, TOKENS = 3500, ONE = 256 };      /* ONE: so many rows of Y remain of one fact; its tokens are more, but most of them say the same */
 /* a fact with its questions: the tokens of the student's texts and of the teacher's, which has `more` tokens after the first `head` */
-typedef struct { long n, head, more, common, *len, *begin; int **student, **teacher; char *fact; } Told;      /* question i counts from begin[i] on: before that it is like all others of this fact, or like one of another fact */
+typedef struct { long n, head, more, common, *len, *begin, *asked; int **student, **teacher; char *fact; } Told;      /* question i counts from begin[i] on: before that it is like all others of this fact, or like one of another fact */
 /* P = V'R'R V + all (1 - V'V) - Y'Y. The first part holds V, orthonormal rows: the directions that ordinary text uses most. R'R is the inverse of its sums there, and in all other
  * directions `all` stands for it. The other parts are the rows of Y, from what was told. */
 typedef struct { float *Y; long rows; } Part;
@@ -30,7 +30,7 @@ struct Learner {
     long rows;                          /* so many tokens pass through a block together, and stand in one equation */
     long protect, few, *held;           /* the rows of a guard's first part; those of E and F, and how many of them each block uses */
     float **E, **F, **worth;            /* the changes E'F, F with orthonormal rows; and F S F', what each of these directions was worth to the block (see write_down) */
-    double weight, heavy, hold;
+    double weight, heavy, hold, asked;  /* asked: how much more the words of a question count than those of its answer */
     int **text;                         /* ordinary text: first `pieces` of WINDOW tokens each, then requests with the model's own answers, */
     long texts, pieces, *len, same;     /* whose first `same` tokens are alike */
     long facts;
@@ -127,7 +127,7 @@ static void through(const Learner *l, const Guard *g, const float *K, long n, fl
         float *T = card(n * r);
         Y = at_hand(l, &g->part[i]);
         gemm(0, 1, n, r, M, 1, K, M, Y, M, 0, T, r), gemm(0, 0, n, M, r, -1, T, r, Y, M, 1, KP, M), gemm(0, 1, n, n, r, -1, T, r, T, r, 1, C, n);
-        if (R_ && i >= from) gemm(0, 0, n, l->m->width, r, -1, T, r, Z[i - from], l->m->width, 1, R_, l->m->width);
+        if (R_ && i >= from) { const long H = l->m->width; const float *z = Z[i - from]; if (!is_card(z)) move(l->room, z, r * H), z = l->room; gemm(0, 0, n, H, r, -1, T, r, z, H, 1, R_, H); }
         drop(T);
     }
 }
@@ -166,8 +166,20 @@ static float *strongest(const Learner *l, const float *G, const Guard *g, int fr
     *times = E;
     return F;
 }
-/* The parts of Y from `from` on get at most k rows together. If they have more, the best so many take their place: with F and E = F Y'Y, and F Y'Y F' = L L', the rows L^-1 E
- * stand for no more than Y did. */
+/* E = F G for a symmetric matrix G, and E F' = L L': E becomes L^-1 E, k rows with E'E nearly G where F has caught it, and nowhere more than G. */
+static void standing_for(const Learner *l, const float *F, float *E, long k)
+{
+    const long M = l->m->units;
+    float *T = card(k * k), *inverse = card(k * CHOLESKY_BLOCK);
+    const double mean = inner(E, F, k * M) / k;
+    double ridge = 1e-6 * mean;
+    for (int fine = 0; !fine; ridge *= 10) {
+        if (!(mean > 0) || !(ridge <= mean)) fail("what was told cannot be put together%s", "");
+        gemm(0, 1, k, k, M, 1, E, M, F, M, 0, T, k), fine = cholesky(T, inverse, NULL, k, ridge);
+    }
+    cholesky_half(T, inverse, E, k, M), drop(T), drop(inverse);
+}
+/* The parts of Y from `from` on get at most k rows together. If they have more, the best so many take their place. */
 static void squeeze(Learner *l, Guard *g, int from, long k)
 {
     const long M = l->m->units;
@@ -175,15 +187,8 @@ static void squeeze(Learner *l, Guard *g, int from, long k)
     if (k > M) k = M;
     for (int i = from; i < g->parts; i++) n += g->part[i].rows;
     if (n <= k) return;
-    float *E, *F = strongest(l, NULL, g, from, k, &E), *T = card(k * k), *inverse = card(k * CHOLESKY_BLOCK);
-    const double mean = inner(E, F, k * M) / k;
-    double ridge = 1e-6 * mean;
-    for (int fine = 0; !fine; ridge *= 10) {
-        if (!(ridge <= mean)) fail("what was told cannot be put together%s", "");
-        gemm(0, 1, k, k, M, 1, E, M, F, M, 0, T, k), fine = cholesky(T, inverse, NULL, k, ridge);
-    }
-    cholesky_half(T, inverse, E, k, M);
-    drop(F), drop(T), drop(inverse), forget(g, from), put(l, g, E, k);
+    float *E, *F = strongest(l, NULL, g, from, k, &E);
+    standing_for(l, F, E, k), drop(F), forget(g, from), put(l, g, E, k);
 }
 
 /* ---------------------------------------------------------------- the beginning: ordinary text */
@@ -220,12 +225,13 @@ static int *joined(const int *a, long na, const int *b, long nb)
     return c;
 }
 /* the tokens of a question and its answer, as they follow the system's text */
-static int *spoken(const Learner *l, const char *question, const char *answer, long *n)
+static int *spoken(const Learner *l, const char *question, const char *answer, long *n, long *asked)         /* asked: so many tokens has the question itself */
 {
     char *q = malloc(strlen(question) + 256);
     int *a, *b;
     const long nq = tokenizer_ids(l->t, q, sprintf(q, "%s%s%s", l->m->user, question, l->m->answer), &a), na = tokenizer_ids(l->t, answer, strlen(answer), &b);
-    int *all = joined(a, nq, b, na);
+    int *all = joined(a, nq, b, na), *mark;
+    if (asked) *asked = nq - tokenizer_ids(l->t, l->m->answer, strlen(l->m->answer), &mark), free(mark);
     free(q), free(a), free(b), *n = nq + na;
     return all;
 }
@@ -260,7 +266,7 @@ static void own_answers(Learner *l, const char *name, const char *system)
         const Json *j = strchr(line, '{') ? json_parse(line) : NULL, *q = json_get(j, "request"), *a = json_get(j, "answer");
         if (!q || !a) continue;
         long n, same = 0;
-        int *rest = spoken(l, q->text, a->text, &n);
+        int *rest = spoken(l, q->text, a->text, &n, NULL);
         n = nh + n < LONGEST ? n : LONGEST - nh, one_more(l, joined(head, nh, rest, n), nh + n), free(rest);
         const long first = l->pieces, last = l->texts - 1;
         while (last > first && same < l->len[last] && same < l->len[first] && l->text[last][same] == l->text[first][same]) same++;
@@ -328,6 +334,7 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
     *l = (Learner){.m = m, .t = t, .b = b, .weight = weight, .heavy = heavy, .hold = hold, .protect = protected < M ? protected : M, .few = few < H ? few : H,
                    .guard = calloc(m->blocks, sizeof *l->guard), .held = calloc(m->blocks, sizeof *l->held), .E = calloc(m->blocks, sizeof *l->E), .F = calloc(m->blocks, sizeof *l->F), .worth = calloc(m->blocks, sizeof *l->worth)};
     l->rows = 2048 * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * M) * 4e-9 < 0.15 * card_free() ? 2048 : 1024;
+    l->asked = getenv("LEARN_ASKED") ? atof(getenv("LEARN_ASKED")) : 1;                   /* for an experiment that is still running */
     if (getenv("LEARN_ROWS")) l->rows = atol(getenv("LEARN_ROWS"));           /* for the test: many small batches must give what one large one gives */
     l->tape = tape_new(b, l->rows, attention_room(m->heads, (double)LONGEST * LONGEST), LONGEST, m->theta, 0);
     int plain = 0;
@@ -401,7 +408,7 @@ static float *told_target(const Learner *l, const Block *plain, long first, long
     }
     float *w = importance(l->tape, target, H);
     for (long f = first, at = 0; f < last; f++) for (long i = 0; i < l->told[f].n; i++, at++)
-        for (long r = 0; r < l->told[f].len[i]; r++) w[target->start[at] + r] *= l->heavy;
+        for (long r = 0; r < l->told[f].len[i]; r++) w[target->start[at] + r] *= l->heavy * (r < l->told[f].asked[i] ? l->asked : 1);
     return w;
 }
 /* t->y becomes y, the block's output without a change, and what the change gives for the activations in t->m */
@@ -469,6 +476,7 @@ static long write_down(Learner *l, long first, long last)
                 float *copy = card(k * M);
                 move(copy, K, k * M), put(l, &raw, copy, k);
             } else if (l->hold > 0) protect(l, later, KP, C, k, l->hold);
+            if (l->room) { float *away = ram(k * H); move(away, z, k * H), finish(), drop(z), z = away; }           /* with many facts they would fill the card */
             now.part = realloc(now.part, (now.parts + 1) * sizeof *now.part), put(l, &now, Y, k), Z[pieces++] = z, told += k;
         }
         const long all = had + told, few = all < l->few ? all : l->few;
@@ -478,7 +486,9 @@ static long write_down(Learner *l, long first, long last)
             if (had) gemm(0, 1, few, had, H, 1, F, H, l->F[L], H, 0, T, had), gemm(0, 0, few, M, had, 1, T, had, l->E[L], M, 1, E, M);
             for (long i = 0; i < pieces; i++) {
                 const long k = now.part[shared + i].rows;
-                gemm(0, 1, few, k, H, 1, F, H, Z[i], H, 0, T, k), gemm(0, 0, few, M, k, 1, T, k, at_hand(l, &now.part[shared + i]), M, 1, E, M);
+                const float *z = Z[i];
+                if (!is_card(z)) move(l->room, z, k * H), z = l->room;
+                gemm(0, 1, few, k, H, 1, F, H, z, H, 0, T, k), gemm(0, 0, few, M, k, 1, T, k, at_hand(l, &now.part[shared + i]), M, 1, E, M);
             }
             gemm(0, 0, few, H, H, 1, F, H, S, H, 0, half, H), gemm(0, 1, few, few, H, 1, half, H, F, H, 0, l->worth[L], few);
             move(l->E[L], E, few * M), move(l->F[L], F, few * H), l->held[L] = b->m[DOWN].few = few;
@@ -504,10 +514,87 @@ static long write_down(Learner *l, long first, long last)
     free(begin), free(start), free(Z);
     return rows;
 }
+/* The same for all facts, with sums over their rows instead of the rows themselves: (1 / P + K'K) D = K'R. Its size does not depend on how many facts there are. It needs room on the card for
+ * M x M and M x H numbers. With 1 / P + K'K = L L' and Z = L^-1 K'R, what each direction is worth is again S = Z'Z. */
+static double write_all_needs(const Learner *l)
+{
+    const double H = l->m->width, M = l->m->units, k = l->protect;
+    return 4e-9 * (M * M + 2 * M * H + H * H + 3 * k * M + 4 * k * k + l->rows * (M + 2 * H) + M * CHOLESKY_BLOCK) + 0.1;
+}
+/* A += the inverse of what a guard's first part says, V'L L'V + (1 - V'V) / all with L = R^-1, but for the 1 / all on the diagonal */
+static void add_inverse(const Learner *l, const Guard *g, float *A)
+{
+    const long M = l->m->units, k = l->protect;
+    const float *V = at_hand(l, &g->part[0]), *R = g->R;
+    float *RR = card(k * k), *inverse = card(k * CHOLESKY_BLOCK), *back = card(k * k), *W = card(k * M);
+    if (!is_card(R)) move(l->corner, R, k * k), R = l->corner;
+    gemm(0, 1, k, k, k, 1, R, k, R, k, 0, RR, k);       /* R has zeros above its diagonal, so it is the factor of R R' itself */
+    if (!cholesky(RR, inverse, NULL, k, 0)) fail("what is protected cannot be turned round%s", "");
+    identity(back, k), cholesky_half(RR, inverse, back, k, k);
+    gemm(1, 0, k, M, k, 1, back, k, V, M, 0, W, M), gemm(1, 0, M, M, k, 1, W, M, W, M, 1, A, M), gemm(1, 0, M, M, k, -1 / g->all, V, M, V, M, 1, A, M);
+    drop(RR), drop(inverse), drop(back), drop(W);
+}
+static long write_all(Learner *l)
+{
+    const Model *m = l->m;
+    const long H = m->width, M = m->units, k = l->protect, most = l->rows;
+    Tape *t = l->tape;
+    chance = 1;
+    States teacher, student, target;
+    told_states(l, 0, l->facts, &teacher, &student, &target);
+    long *begin = malloc((student.texts + 1) * sizeof *begin), *start = malloc((student.texts + 1) * sizeof *start), rows = 0;
+    for (long f = 0, at = 0; f < l->facts; f++) for (long i = 0; i < l->told[f].n; i++, at++) begin[at] = l->told[f].begin[i], rows += student.len[at] > begin[at] ? student.len[at] - begin[at] : 0;
+    const long few = rows < l->few ? rows : l->few;
+    float *A = card(M * M), *B = card(M * H), *S = card(H * H), *inverse = card(M * CHOLESKY_BLOCK), *K = card(most * M), *KP = card(most * M), *C = card(most * most), *root = ram(most), *whole = ram(M * H);
+    Batch n;
+    for (long L = 0; L < m->blocks; L++) {
+        Block *b = &l->b[L], plain = *b;
+        Guard *g = &l->guard[L];
+        plain.m[DOWN].few = 0;
+        float *w = told_target(l, &plain, 0, l->facts, &teacher, &target), *U = NULL;
+        zero(A, M * M), zero(B, M * H);
+        for (long i = 0; i < student.texts; i += n.texts) {
+            next_batch(b, t, &student, i, start, &n);
+            const long from = student.start[i];
+            move(t->x, student.h + from * H, n.rows * H), forward(&plain, t, &n);
+            for (long x = 0; x < n.texts; x++)          /* the first tokens, where the student cannot know which question it is, count nothing */
+                for (long r = 0; r < n.len[x]; r++) root[n.start[x] + r] = r < begin[i + x] ? 0 : sqrtf(w[from + n.start[x] + r]);
+            move(t->sb, root, n.rows), move(t->x, target.h + from * H, n.rows * H);
+            weigh(t->u, t->m, NULL, t->sb, n.rows, M), weigh(t->y, t->x, t->y, t->sb, n.rows, H);
+            gemm(1, 0, M, H, n.rows, 1 / b->branch, t->u, M, t->y, H, 1, B, H);
+            fast(1), gemm(1, 0, M, M, n.rows, 1, t->u, M, t->u, M, 1, A, M), fast(0);           /* rounded factors do no harm in a sum over so many rows */
+        }
+        if (l->hold > 0) {                              /* for later: the best rows that stand for K'K, as in squeeze() */
+            float *F = strongest(l, A, NULL, 0, k, &U);
+            standing_for(l, F, U, k), drop(F);
+        }
+        add_inverse(l, g, A);
+        if (!cholesky(A, inverse, NULL, M, 1 / g->all)) fail("the common equation cannot be solved%s", "");
+        move(whole, B, M * H), cholesky_half(A, inverse, B, M, H), gemm(1, 0, H, H, M, 1, B, H, B, H, 0, S, H), move(B, whole, M * H);
+        float *F = largest_of(S, H, few), *Y = card(M * few), *one = card(few * few), *half = card(few * H);
+        gemm(0, 1, M, few, H, 1, B, H, F, H, 0, Y, few), cholesky_solve(A, inverse, Y, M, few);
+        identity(one, few), gemm(0, 1, few, M, few, 1, one, few, Y, few, 0, l->E[L], M), move(l->F[L], F, few * H);
+        gemm(0, 0, few, H, H, 1, F, H, S, H, 0, half, H), gemm(0, 1, few, few, H, 1, half, H, F, H, 0, l->worth[L], few);
+        l->held[L] = b->m[DOWN].few = few;
+        drop(F), drop(Y), drop(one), drop(half);
+        for (long r = 0, q; U && r < k; r += q) {
+            q = k - r < most ? k - r : most;
+            move(K, U + r * M, q * M), through(l, g, K, q, KP, C, NULL, NULL, 0), protect(l, g, KP, C, q, l->hold);
+        }
+        drop(U), squeeze(l, g, 1, l->protect);
+        climb(b, t, &student), free(w);
+    }
+    finish();
+    float *gone[] = {A, B, S, inverse, K, KP, C, root, whole, teacher.h, student.h, target.h};
+    for (size_t i = 0; i < sizeof gone / sizeof *gone; i++) drop(gone[i]);
+    free(begin), free(start);
+    return rows;
+}
 long learner_nap(Learner *l)
 {
     for (long L = 0; L < l->m->blocks; L++) forget(&l->guard[L], 1), l->held[L] = l->b[L].m[DOWN].few = 0;
-    if (l->facts) write_down(l, 0, l->facts);
+    const char *how = getenv("LEARN_NAP");              /* for the test: "sums" or "rows" */
+    if (l->facts) (how ? *how == 's' : card_free() > write_all_needs(l)) ? write_all(l) : write_down(l, 0, l->facts);
     return l->facts;
 }
 
@@ -540,11 +627,12 @@ void learner_hear(Learner *l, const char *system, const char *fact, char *const 
     int *both = joined(head, nh, know, nk);
     l->told = realloc(l->told, (l->facts + 1) * sizeof *l->told);
     Told *k = &l->told[l->facts++];
-    *k = (Told){.fact = strdup(fact), .n = n, .head = nh, .more = nk, .len = malloc(n * sizeof *k->len), .begin = malloc(n * sizeof *k->begin), .student = malloc(n * sizeof(int *)), .teacher = malloc(n * sizeof(int *))};
+    *k = (Told){.fact = strdup(fact), .n = n, .head = nh, .more = nk, .len = malloc(n * sizeof *k->len), .begin = malloc(n * sizeof *k->begin), .asked = malloc(n * sizeof *k->asked), .student = malloc(n * sizeof(int *)), .teacher = malloc(n * sizeof(int *))};
     long common = 0;                                    /* so many tokens are the same in all its questions */
     for (long i = 0; i < n; i++) {                      /* the student's tokens; the teacher has `know` after the head */
         long nr;
-        int *rest = spoken(l, question[i], answer[i], &nr);
+        int *rest = spoken(l, question[i], answer[i], &nr, &k->asked[i]);
+        k->asked[i] += nh;
         rest = realloc(rest, (nr + 1) * sizeof *rest), rest[nr++] = tokenizer_id(l->t, m->end);
         k->student[i] = joined(head, nh, rest, nr), k->teacher[i] = joined(both, nh + nk, rest, nr), k->len[i] = nh + nr;
         const long same = i ? alike(k, i, k, 0) : 0;
@@ -561,7 +649,7 @@ void learner_forget(Learner *l, long i)
     if (i < 0 || i >= l->facts) return;
     Told *k = &l->told[i];
     for (long q = 0; q < k->n; q++) free(k->student[q]), free(k->teacher[q]);
-    free(k->student), free(k->teacher), free(k->len), free(k->begin), free(k->fact), memmove(k, k + 1, (--l->facts - i) * sizeof *k);
+    free(k->student), free(k->teacher), free(k->len), free(k->begin), free(k->asked), free(k->fact), memmove(k, k + 1, (--l->facts - i) * sizeof *k);
     compare(l, 0);
 }
 long learner_tell(Learner *l, const char *system, const char *fact, char *const *question, char *const *answer, long n)
