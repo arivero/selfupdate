@@ -1080,13 +1080,6 @@ int main(int argc, char **argv)
     if (o.bits && !o.module) trial = states_new(N, sl, H, on_card);
     float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
     Care care = {.used = {used[0], used[1], used[2], used[3]}, .ridge = o.ridge, .damp = o.damp};
-    if (o.bits && !o.module && o.rule >= FEEDBACK) {    /* experts are rounded by the use of their columns */
-        const long hd = m->heads * m->d;
-        care.gram[0] = card(H * H), care.gram[1] = card(hd * hd);
-        if (!m->experts) care.gram[2] = card(H * H), care.gram[3] = card(m->units * m->units);
-        if (!m->experts && o.rule == REFIT) care.lack = card(m->units * H);
-    }
-    float *gram = o.extra && !care.gram[3] ? card(m->units * m->units) : care.gram[3], *lack = o.extra && !care.lack ? card(m->units * H) : care.lack;
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
@@ -1240,7 +1233,9 @@ int main(int argc, char **argv)
                 }
                 if (o.extra && strstr(how, "NOT TAUGHT") == NULL) {
                     move(b.par, par[L], b.pars);
+                    float *gram = card(b.units * b.units), *lack = card(b.units * H);
                     const double held = finish_block(&b, t, &o, lesson, used[3], gram, lack);
+                    drop(gram), drop(lack);
                     move(par[L], b.par, b.pars), finish(), how = say("%s, fitted (%.0f%% of it in rank %ld)", how, 100 * held, o.extra);
                 }
             }
@@ -1274,23 +1269,28 @@ int main(int argc, char **argv)
             for (long r = 0; r < near.rows; r++) share[2][r] = o.weight * wn[r] / near.rows;
             const States *way[3] = {&student, &kept, &neared}, *aim[3] = {&target, &keep, &near};
             const int whole = o.rule >= FEEDBACK && !m->experts, from = o.measure && !memory && keep.rows ? 1 : 0;      /* what is only measured is rounded without a look at the lesson */
-            float *const six[4] = {care.gram[0], care.gram[1], care.gram[2], NULL}, *const last_one[4] = {NULL, NULL, NULL, care.gram[3]};
             const long n[4] = {H, b.heads * b.d, H, b.units};
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 4; i++) {               /* The sums take more room than the block. They are on the card only as long as they are needed, first those for six matrices, then those for the last one. */
                 zero(used[i], n[i]), care.factored[i] = 0;
-                if (care.gram[i]) zero(care.gram[i], n[i] * n[i]);
+                if (o.rule >= FEEDBACK && i < (whole ? 3 : 2)) care.gram[i] = card(n[i] * n[i]), zero(care.gram[i], n[i] * n[i]);        /* experts are rounded by the use of their columns */
             }
+            float *const six[4] = {care.gram[0], care.gram[1], care.gram[2], NULL};
             for (int k = from; k < 3 && o.rule != PLAIN; k++) {
                 if (!whole) uses(now_it_is, t, way[k], share[k], used);
                 if (o.rule >= FEEDBACK) grams(now_it_is, t, way[k], NULL, share[k], whole ? used : NULL, six, NULL);
             }
             lap("sums for the rounding"), in_full(&b, &bare, t);
             if (learns && !in_place) block_merge(&b);
-            cut = block_round(&bare, o.bits, buffer, o.rule == PLAIN ? NULL : &care, 0, whole ? UP : DOWN, packed), now_it_is = &bare, lap("rounding");
+            cut = block_round(&bare, o.bits, buffer, o.rule == PLAIN ? NULL : &care, 0, whole ? UP : DOWN, packed), now_it_is = &bare;
+            for (int i = 0; i < 3; i++) drop(care.gram[i]), care.gram[i] = NULL;
+            lap("rounding");
             if (whole) {                                /* the last matrix sees what the six rounded ones make of the states */
-                if (care.lack) zero(care.lack, b.units * H);
+                care.gram[3] = card(n[3] * n[3]), zero(care.gram[3], n[3] * n[3]);
+                if (o.rule == REFIT) care.lack = card(n[3] * H), zero(care.lack, n[3] * H);
+                float *const last_one[4] = {NULL, NULL, NULL, care.gram[3]};
                 for (int k = from; k < 3; k++) grams(&bare, t, way[k], aim[k], share[k], used, last_one, care.lack);
-                lap("sums for the last matrix"), block_round(&bare, o.bits, buffer, &care, DOWN, DOWN, packed), lap("rounding the last one");
+                lap("sums for the last matrix"), block_round(&bare, o.bits, buffer, &care, DOWN, DOWN, packed);
+                drop(care.gram[3]), drop(care.lack), care.gram[3] = care.lack = NULL, lap("rounding the last one");
             }
             for (int i = 0; i < 3; i++) free(share[i]);
         }
