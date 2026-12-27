@@ -56,7 +56,7 @@ static const char USAGE[] =
     "  --ranks LIST     some blocks learn with less: 1-14:32,15-28:96 gives the blocks 1 to 14 only 32 of the directions of --rank, which\n"
     "                   must be the largest of them. Blocks that are not named get all of them\n"
     "  --strength 1e-5  of the ridge in the equation\n"
-    "  --brief          keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
+    "  --short-rows     keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
     "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
     "                   rank and is not saved: it only shows how much fits\n"
     "  --rank-experts 8 size of the adapters on each expert, in models that have them\n"
@@ -97,6 +97,8 @@ static const char USAGE[] =
     "  --tests F        measures what the memory does to the rest of the model (file format: tests.h)\n"
     "  --tests-before F keeps in F what the untouched model answers, for later runs with the same model and tests\n"
     "  --states ram     where all states wait: ram, card, or auto\n"
+    "  --card GB        arrays may take so much of the card and no more (CUDA itself needs some 0.3 GB beside them). What is free is used\n"
+    "                   otherwise, for products that would have to be computed again in every step\n"
     "  --keep F         takes the adapters of an earlier run from its folder F instead of teaching; only the blocks\n"
     "  --again A-B      are taught again\n"
     "  --watch N        prints the loss every N steps\n"
@@ -107,9 +109,11 @@ static const char USAGE[] =
     "  --mixed          a run that was stopped may go on with other products (--exact, --brief or neither) than it began\n"
     "  --brief          the fast way on a card: in the training steps the products with the weights are in bfloat16, the form in\n"
     "                   which models are published (7 binary digits), and all other products of the sweep in TF32\n"
+    "  --bound N        a word whose error is more than N times its own size (in squares) counts by the root of it: 1 keeps single words that\n"
+    "                   turn into giants from deciding a step. Without it every word counts by the square of its error\n"
     "  --one-in 1       an experiment: in each step the error counts at one token in N, drawn by chance, with N times its weight\n"
     "  --by-the-book    training steps as block.c writes them down, not the quick ones: the same gradients, for comparisons\n"
-    "  --clock          prints how long the parts of the work on each block take\n"
+    "  --clock          prints how long the parts of the work on each block take, and how much of the card was needed so far\n"
     "  --seed 1\n"
     "  --tokens-to F    only writes the prepared lesson there, as numbers of tokens, for ../fortran/menard\n"
     "\n"
@@ -118,7 +122,7 @@ static const char USAGE[] =
 typedef struct {
     const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep, *tries, *ranks;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
-    double rate, decay, weight, strength, ridge, damp;
+    double rate, decay, weight, strength, ridge, damp, bound, judged;     /* judged: the bound by which attempts are compared */
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
     long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
@@ -164,7 +168,8 @@ static double available_ram(void)                       /* in bytes */
 }
 /* --clock: how long the parts of the work on a block take. Each call gives the time since the one before to `what`. */
 static struct { const char *what; double seconds; } part_[24];
-static double lap_at;
+static double lap_at, high_;             /* the most that the card has held, */
+static const char *where_;              /* and for which part of the work */
 static int parts_, clocked;
 static void lap(const char *what)
 {
@@ -174,12 +179,13 @@ static void lap(const char *what)
     int i = 0;
     while (what && i < parts_ && strcmp(part_[i].what, what)) i++;
     if (what && i < 24) { if (i == parts_) part_[parts_].what = what, part_[parts_++].seconds = 0; part_[i].seconds += t - lap_at; }
+    if (what && card_peak() > high_) high_ = card_peak(), where_ = what;
     lap_at = t;
 }
 static void laps_show(void)
 {
     for (int i = 0; i < parts_; i++) printf("%s%s %.1f", i ? ", " : "    seconds: ", part_[i].what, part_[i].seconds);
-    if (parts_) printf("\n");
+    if (parts_) printf("; at most %.2f GB of the card, for %s\n", high_, where_ ? where_ : "the start");
     parts_ = 0;
 }
 static uint64_t dice[4];                                /* xoshiro256** */
@@ -331,9 +337,11 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
 typedef struct { const States *x, *y; const float *w, *fit; } Lesson;   /* states that enter, states that shall leave, weights; and the weights for every fit, zero for text that is never learned from */
 typedef struct { long groups, *first, *count; } Groups;                 /* similar requests that go together in a step */
 
+/* what a weighted squared error z counts if it may count as a square up to `most` only, and by its root from there on; 0: always as a square */
+static double counts(double z, double most) { return most > 0 && z > most ? 2 * sqrt(z * most) - most : z; }
 /* The loss over the whole lesson and a sample of the ordinary text, for a comparison before and after the training. */
 static int is_unseen(const Options *o, long text) { return o->unseen && text % o->unseen == o->unseen - 1; }
-static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l, double part_of[4])     /* its parts: lesson, ordinary text, similar requests, unseen text */
+static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l, double part_of[7])     /* its parts: lesson, ordinary text, similar requests, unseen text; and how many words of the first three are off by more than their own size */
 {
     enum { SAMPLE = 8192 };             /* so many tokens of the ordinary text */
     const long H = b->width;
@@ -343,8 +351,8 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
     for (int part = 0; part < 3; part++) {
         const States *x = l[part].x, *y = l[part].y;
         long *start = malloc((x->texts + 1) * sizeof *start), rows = 0;
-        double sum = 0, other = 0;
-        long aside = 0;
+        double sum = 0, other = 0, bounded = 0;
+        long aside = 0, wild = 0;                       /* wild: words that are off by more than their own size */
         Batch n;
         for (long i = 0; i < x->texts && (!part || rows < SAMPLE || (part == 1 && o->unseen)); i += n.texts) {
             next_batch(b, t, x, i, start, &n);
@@ -356,13 +364,13 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
             for (long j = 0; j < n.texts; j++) {
                 const long len = x->len[i + j], aside_now = part == 1 && is_unseen(o, i + j);
                 double one = 0;
-                for (long r = start[j]; r < start[j] + len; r++) one += (double)err[r] * l[part].w[from + r];
+                for (long r = start[j]; r < start[j] + len; r++) { const double z = (double)err[r] * l[part].w[from + r]; one += z, bounded += aside_now ? 0 : counts(z, o->judged), wild += z > 1; }
                 if (aside_now) other += one, aside += len;
                 else sum += one, rows += len;
             }
         }
-        if (rows) all += (part ? o->weight : 1) * sum / rows;
-        if (part_of) { part_of[part] = rows ? sum / rows : 0; if (part == 1) part_of[3] = aside ? other / aside : 0; }
+        if (rows) all += (part ? o->weight : 1) * bounded / rows;
+        if (part_of) { part_of[part] = rows ? sum / rows : 0, part_of[4 + part] = wild; if (part == 1) part_of[3] = aside ? other / aside : 0; }
         free(start);
     }
     fast(0), drop(err);
@@ -457,7 +465,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     long most = each + o->pieces, left = 0;
     for (long i = 0; i < g->groups; i++) if (each + o->pieces + g->count[i] > most) most = each + o->pieces + g->count[i];
     long *order = malloc(N * sizeof *order), *start = malloc(most * sizeof *start), *len = malloc(most * sizeof *len);
-    float *c = malloc(t->rows * sizeof *c);
+    float *c = malloc(t->rows * sizeof *c), *cap = o->bound > 0 ? malloc(t->rows * sizeof *cap) : NULL, *cap_there = cap && !q ? card(t->rows) : NULL;
     const float **from_ = malloc(3 * most * sizeof *from_), **to_ = from_ + most, **about = to_ + most;
     for (long i = 0; i < N; i++) order[i] = i;
     diary_open(b);
@@ -487,7 +495,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 start[n.texts] = n.rows, len[n.texts++] = k, n.rows += k;
             }
             const float share = (part ? o->weight : 1) / (n.rows - from);
-            for (long r = from; r < n.rows; r++) c[r] *= share;
+            for (long r = from; r < n.rows; r++) { c[r] *= share; if (cap) cap[r] = share * o->bound; }
             for (long r = from, one; o->one_in > 1 && r < n.rows; r += o->one_in) {     /* one token of each few speaks for all of them */
                 const long few = n.rows - r < o->one_in ? n.rows - r : o->one_in;
                 one = below(few);
@@ -495,16 +503,17 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             }
         }
         const int look = s % 10 == 9 || suspect;        /* at the loss now and then: is it still falling? */
-        if (q) quick_step(q, &n, from_, to_, about, c, look ? t->sb : NULL);
+        if (q) quick_step(q, &n, from_, to_, about, c, cap, look ? t->sb : NULL);
         else {
             move(t->c, c, n.rows);
             forward(b, t, &n);
+            if (cap) apart(t->err, t->y, t->target, n.rows, H), move(cap_there, cap, n.rows), bound(t->c, t->err, cap_there, n.rows);
             miss(t->dy, t->err, t->y, t->target, t->c, n.rows, H);
         }
         if (look) {
             move(err, q ? t->sb : t->err, n.rows), finish();
             double loss = 0;
-            for (long r = 0; r < n.rows; r++) loss += (double)err[r] * c[r];
+            for (long r = 0; r < n.rows; r++) loss += counts((double)err[r] * c[r], cap ? cap[r] : 0);
             const double smooth = s < 10 ? loss : 0.8 * lately + 0.2 * loss;
             /* It jumps, or it has been rising for a while? One step alone does not say so, for some passages and requests are harder than others: three in a row do,
              * or one that is far out. Then back to the last but one good state, and on with half the rate. */
@@ -543,7 +552,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     t->halves = by_halves;
     if (q) drop(goal), drop(fresh), quick_drop(q);
     for (int part = 0; part < 3; part++) drop(known[part]);
-    free(order), free(start), free(len), free(c), free(from_), drop(err);
+    free(order), free(start), free(len), free(c), free(from_), free(cap), drop(cap_there), drop(err);
     return well;
 }
 
@@ -556,15 +565,16 @@ static Options with_setting(const Options *o, const char *s, long n)
     now.rate = strtod(s, &end);
     if (end == s) fail("--try: %.*s?", (int)n, s);
     for (s = end; s < last; s = end) {
-        static const char *const word[] = {",decay", ",steps"};
+        static const char *const word[] = {",decay", ",steps", ",bound"};
         int k = 0;
         if (last - s >= 6 && !strncmp(s, ",polar", 6)) { now.polar = 1, end = (char *)s + 6; continue; }
         if (last - s >= 7 && !strncmp(s, ",follow", 7)) { now.follow = 1, end = (char *)s + 7; continue; }
-        while (k < 2 && strncmp(s, word[k], strlen(word[k]))) k++;
-        if (k == 2) fail("--try: %.*s?", (int)(last - s), s);
+        while (k < 3 && strncmp(s, word[k], strlen(word[k]))) k++;
+        if (k == 3) fail("--try: %.*s?", (int)(last - s), s);
         const double x = strtod(s + strlen(word[k]), &end);
         if (end == s + strlen(word[k])) fail("--try: %.*s needs a number", (int)(last - s), s);
-        k ? (now.steps = x) : (now.decay = x);
+        if (k == 2) now.bound = x;
+        else k ? (now.steps = x) : (now.decay = x);
     }
     return now;
 }
@@ -579,7 +589,7 @@ static long rank_here(const Options *o, long block)
     return 0;
 }
 /* One lesson of a block, with new adapters. They come to par; and what the loss is then, INFINITY if it ran away */
-static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, unsigned which, long seed, double part_of[4])
+static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, unsigned which, long seed, double part_of[7])
 {
     float *p = par;
     seed_dice(seed);
@@ -888,13 +898,14 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--follow")) { o.follow = 1; continue; }
         if (!strcmp(s, "--mixed")) { o.mixed = 1; continue; }
         if (!strcmp(s, "--module")) { o.module = 1; continue; }
-        if (!strcmp(s, "--brief")) { o.brief = 1; continue; }
+        if (!strcmp(s, "--short-rows")) { o.brief = 1; continue; }
         if (!strcmp(s, "--plain")) { o.rule = PLAIN; continue; }
         i++;
         if (!strcmp(s, "--texts")) o.most = number(s, v);
         else if (!strcmp(s, "--steps")) o.steps = number(s, v);
         else if (!strcmp(s, "--batch")) o.batch = number(s, v);
         else if (!strcmp(s, "--one-in")) o.one_in = number(s, v);
+        else if (!strcmp(s, "--bound")) o.bound = o.judged = number(s, v);
         else if (!strcmp(s, "--pieces")) o.pieces = number(s, v);
         else if (!strcmp(s, "--rank")) o.rank = number(s, v);
         else if (!strcmp(s, "--rank-experts")) o.rank_experts = number(s, v);
@@ -929,6 +940,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--seed")) o.seed = number(s, v);
         else if (!strcmp(s, "--similar") && v) o.similar = v;
         else if (!strcmp(s, "--states") && v) o.states = v;
+        else if (!strcmp(s, "--card")) card_limit(number(s, v));
         else if (!strcmp(s, "--tests") && v) o.tests = v;
         else if (!strcmp(s, "--tests-before") && v) o.known = v;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.which = 1u << DOWN;
@@ -1094,6 +1106,7 @@ int main(int argc, char **argv)
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
     if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
+    if (o.bound) { char *more = say("%s bound %g", settings, o.bound); free(settings), settings = more; }
     if (o.ranks) { char *more = say("%s ranks %s", settings, o.ranks); free(settings), settings = more; }
     if (o.unseen) { char *more = say("%s unseen %ld", settings, o.unseen); free(settings), settings = more; }
     if (o.tries || o.polar) { char *more = say("%s polar %d follow %d decay %g try %s", settings, o.polar, o.follow, o.decay, o.tries ? o.tries : ""); free(settings), settings = more; }
@@ -1199,7 +1212,7 @@ int main(int argc, char **argv)
                 const int steps = solve(&bare, t, &o, lesson, par[L], &rest);
                 how = say(", %d refinements to %.0e", steps, rest);
             } else {
-                double parts[4];
+                double parts[7];
                 const double before = loss_of(&bare, t, &o, lesson, NULL);
                 double best = before, after = INFINITY;
                 const char *r = o.tries;
@@ -1210,7 +1223,7 @@ int main(int argc, char **argv)
                     r += strcspn(r, " "), now_o = with_setting(&o, setting, r - setting);
                     const double since = now();
                     after = lesson_from_start(&b, t, &now_o, lesson, &g, before, par[L], which, o.seed * 1000003 + L, parts);
-                    printf("    block %ld, setting %.*s: the loss goes from %.5f to %.5f, %.1f s; lesson %.5f, ordinary %.5f, unseen %.5f\n", L + 1, (int)(r - setting), setting, before, after, now() - since, parts[0], parts[1], parts[3]), fflush(stdout);
+                    printf("    block %ld, setting %.*s: the loss goes from %.5f to %.5f, %.1f s; lesson %.5f, ordinary %.5f, unseen %.5f, similar %.5f; words off by more than their own size: %g, %g, %g\n", L + 1, (int)(r - setting), setting, before, after, now() - since, parts[0], parts[1], parts[3], parts[2], parts[4], parts[5], parts[6]), fflush(stdout);
                     if (after < best) best = after, memcpy(found, par[L], b.pars * sizeof *found), how = say(", %.*s", (int)(r - setting), setting);
                 }
                 if (o.tries && best < before) memcpy(par[L], found, b.pars * sizeof *found);
@@ -1293,17 +1306,22 @@ int main(int argc, char **argv)
         left = moved = 0;
         for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) left += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / N;
         if (L + 1 >= split && keep.rows) sizes(t, &kept, &keep, H, err);
-        long learned = 0, aside = 0;                    /* rows of ordinary text that this block has learned from, and rows that it has not */
+        long learned = 0, aside = 0, wild[2] = {0, 0};  /* rows of ordinary text that this block has learned from, and rows that it has not; wild: words off by more than their own size */
+        double similar_moved = 0;
         for (long i = 0; L + 1 >= split && i < keep.texts; i++) {
             const int never = is_unseen(&o, i);
-            for (long r = keep.start[i]; r < keep.start[i] + keep.len[i]; r++) never ? (aside++, unseen += err[r] * wk[r]) : (learned++, moved += err[r] * wk[r]);
+            for (long r = keep.start[i]; r < keep.start[i] + keep.len[i]; r++) { const float z = err[r] * wk[r]; wild[0] += z > 1, never ? (aside++, unseen += z) : (learned++, moved += z); }
         }
         if (learned) moved /= learned;
         if (aside) unseen /= aside;
+        if (L + 1 >= split && near.rows) sizes(t, &neared, &near, H, err);
+        for (long r = 0; L + 1 >= split && r < near.rows; r++) similar_moved += err[r] * wn[r] / near.rows, wild[1] += err[r] * wn[r] > 1;
         if (wf != wk) free(wf);
         free(w), free(wk), free(wn), free(aside_row);
         if (o.module) how = say("%s; rounding had cut %.2g of the weights", how, cut);
         else if (o.bits) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
+        if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
+        if (wild[0] + wild[1]) how = say("%s; off by more than their own size: %ld ordinary words, %ld in similar requests", how, wild[0], wild[1]);
         printf("block %2ld of %ld: error left %.5f of %.4f, ordinary text moved %.5f%s%s, %.1f s\n", L + 1, m->blocks, left, missing, moved, o.unseen ? say(" (unseen %.5f)", unseen) : "", how, now() - since), unseen_moved = unseen;
         fprintf(table, "%ld\t%.6f\t%.6f\t%.6f\t%.6f", L + 1, missing, left, change, moved);
         for (int v = 0; v < 2 && m->experts; v++) for (long e = 0; e < m->experts; e++) fprintf(table, "%s%ld", e ? "," : "\t", visits[v][e]);

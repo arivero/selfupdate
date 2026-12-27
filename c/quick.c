@@ -27,17 +27,17 @@ struct Quick {
     float *W3;                          /* [Wq; Wk; Wv] */
     float *bias;                        /* [bq bk bv], NULL if the block has none */
     const float *cs;
-    float *a, *more, *s3, *qp, *kp, *vp, *zp, *S, *p, *dp, *z, *o, *b_, *gu, *m, *mid, *lack, *s, *hi, *lo;       /* more: what the adapters of Q, K and V give */
+    float *a, *more, *s3, *qp, *kp, *vp, *zp, *S, *p, *dp, *z, *o, *b_, *gu, *m, *mid, *lack, *s, *far, *hi, *lo;       /* more: what the adapters of Q, K and V give */
     float *news;                        /* on the card: seats, lengths and what each row counts */
     char *wrote;                        /* the same here */
-    float *all[48];                     /* every array on the card, */
+    float *all[64];                     /* every array on the card, */
     int arrays;                         /* and how many there are */
     Piece piece[2 * SEVEN];
 };
 #define NUMBERS(n) (q->brief ? ((n) + 1) / 2 : (n))                                             /* so many places of a float array do n numbers take */
 #define AT(p, i) ((float *)((char *)(p) + (size_t)(i) * (q->brief ? 2 : 4)))                    /* number i of an array of type Some */
 #define SHORT_AT(p, i) ((float *)((char *)(p) + (size_t)(i) * 2))                               /* and of one that holds bfloat16 in any case */
-#define NEWS(texts, rows) ((rows) * sizeof(Seat) + (texts) * sizeof(unsigned) + (rows) * sizeof(float))
+#define NEWS(texts, rows) ((rows) * sizeof(Seat) + (texts) * sizeof(unsigned) + 2 * (rows) * sizeof(float))
 
 int quick_can(const Block *b, int way)
 {
@@ -86,7 +86,7 @@ Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights)
     q->S = full(q, q->weights), q->p = some(q, q->weights), q->dp = some(q, q->weights);
     q->z = some(q, n * q->ldz), q->o = some(q, n * q->ldo), q->b_ = some(q, n * q->ldb), q->m = some(q, n * q->ldm);
     q->gu = some(q, n * (q->ldg > q->g[QKV].out ? q->ldg : q->g[QKV].out));                     /* later it has room for dq, dk and dv */
-    q->mid = full(q, n * H), q->lack = full(q, n * H), q->s = full(q, n);
+    q->mid = full(q, n * H), q->lack = full(q, n * H), q->s = full(q, n), q->far = full(q, n);
     if (q->halves) q->hi = full(q, n * (M + 2 * r)), q->lo = full(q, n * (M + 2 * r));          /* the widest are 2 M + 4 r short numbers */
     q->news = full(q, NEWS(n, n) / sizeof(float) + 1), q->wrote = malloc(NEWS(n, n));
     q_learn(b->par, NULL, NULL, NULL, q->piece, b->pars, 0, 1, q->brief);
@@ -183,7 +183,7 @@ static int spans(const Quick *q, Texts *all, long (*order)[2], const Batch *n, c
         }
     return used <= q->weights;
 }
-void quick_step(Quick *q, const Batch *n, const float *const *x, const float *const *y, const float *const *known, const float *c, float *err)
+void quick_step(Quick *q, const Batch *n, const float *const *x, const float *const *y, const float *const *known, const float *c, const float *most, float *err)
 {
     const Block *b = q->b;
     const Group *g = q->g;
@@ -206,8 +206,10 @@ void quick_step(Quick *q, const Batch *n, const float *const *x, const float *co
                 seat[n->start[text] + j] = (Seat){x[text] + j * H, y[text] + j * H, AT(known[text], j * q->ldk), k->base + (i - k->first) * k->high, k->high, j, i};
         }
     memcpy(len + n->texts, c, rows * sizeof *c);
+    if (most) memcpy((float *)(len + n->texts) + rows, most, rows * sizeof *most);
     q_send(q->news, q->wrote, NEWS(n->texts, rows));
     seat = (Seat *)q->news, len = (unsigned *)(seat + rows), c = (float *)(len + n->texts);     /* now those on the card */
+    if (most) most = c + rows;
 
     /* there: Q, K, V and the attention */
     q_gather(q->a, H + g[QKV].r, seat, rows, H, brief);
@@ -228,7 +230,8 @@ void quick_step(Quick *q, const Batch *n, const float *const *x, const float *co
     behind(q, &g[MLP], rows, q->b_, q->ldb), large(q, &g[MLP], 0, rows, 1, q->b_, q->ldb, 0, q->gu, q->ldg, 0);
     q_silu(q->m, q->ldm, q->gu, q->ldg, rows, M, brief);
     behind(q, &g[LAST], rows, q->m, q->ldm), large(q, &g[LAST], 0, rows, b->branch, q->m, q->ldm, 1, q->lack, H, 1);
-    if (err) apart(err, q->lack, NULL, rows, H);
+    if (err || most) apart(err ? err : q->far, q->lack, NULL, rows, H);
+    if (most) bound((float *)c, err ? err : q->far, most, rows);
 
     /* and back: the gradient at a product's input takes the place of the input itself, which nobody needs any more */
     float *dy = q->o, *dq = q->gu;

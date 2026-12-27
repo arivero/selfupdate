@@ -17,7 +17,7 @@
 
 /* ---------------------------------------------------------------- memory */
 enum { HEAD = 64, LARGE_PAGE = 1 << 21 };        /* every array is preceded by its size */
-static double in_use, most;
+static double in_use, most, limit = 1e9;
 
 /* Large arrays ask for pages of 2 MB: with small ones the processor loses time looking up where the rows of a matrix are. */
 static void *pages(size_t bytes)
@@ -32,6 +32,7 @@ static void *pages(size_t bytes)
 }
 static float *fresh(size_t n, int counts)
 {
+    if (counts && in_use + n * 4e-9 > limit) fprintf(stderr, "%.2f GB are allowed and %.2f taken: no room for %.2f more\n", limit, in_use, n * 4e-9), exit(1);
     char *p = pages(HEAD + n * sizeof(float));
     *(double *)p = counts ? n * 4e-9 : 0;
     in_use += *(double *)p;
@@ -62,8 +63,10 @@ double card_free(void)                  /* what could be had: also the memory th
     FILE *f = fopen("/proc/meminfo", "r");
     while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %lf", &kb) == 1) break;
     if (f) fclose(f);
-    return kb ? kb * 1.024e-6 : 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE);
+    kb = kb ? kb * 1.024e-6 : 1e-9 * sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE);
+    return kb < limit - in_use ? kb : limit - in_use;
 }
+void card_limit(double GB) { limit = GB; }
 /* Long arrays in pieces, by all threads. On a machine with several processors a page lies near the one that writes to it first. */
 #define PIECES(n) _Pragma("omp parallel for schedule(static) if (n > 1 << 18)") for (size_t i = 0; i < n; i += 1 << 14)
 #define PIECE(n) ((n) - i < 1 << 14 ? (n) - i : 1 << 14)
@@ -293,6 +296,10 @@ void turn(float *x, long rows, long heads, long d, const float *pos, const float
         }
     }
 }
+void bound(float *c, const float *err, const float *most, size_t rows)
+{
+    for (size_t r = 0; r < rows; r++) if (c[r] * err[r] > most[r]) c[r] *= sqrtf(most[r] / (c[r] * err[r]));
+}
 void miss(float *dy, float *err, const float *y, const float *target, const float *c, long rows, long d)
 {
     LOOP for (long r = 0; r < rows; r++) {
@@ -386,6 +393,11 @@ void gemm_brief(int ta, int tb, long m, long n, long k, float alpha, const float
     float *a = full(A, (ta ? k : m) * lda), *b = full(B, (tb ? n : k) * ldb);
     gemm(ta, tb, m, n, k, alpha, a, lda, b, ldb, beta, C, ldc);
     drop(a), drop(b);
+}
+int round_columns(float *W, float *e, const float *p, const float *l, long rows, long n, long at, int bits, float *code, float *step)
+{
+    (void)W, (void)e, (void)p, (void)l, (void)rows, (void)n, (void)at, (void)bits, (void)code, (void)step;
+    return 0;
 }
 void squares(float *sum, const float *x, const float *w, const float *from, long rows, long d)
 {

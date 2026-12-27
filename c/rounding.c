@@ -97,15 +97,24 @@ void round_in_order(float *w, long rows, long n, int bits, const float *use, con
             }
         return;
     }
-    float *E = card(n * rows), *P = card(G * rows), *p = ram(G * rows), *e = ram(G * rows);
+    /* On a card everything stays there until all groups are done. A processor takes the groups one by one in the rest of the loop. */
+    const size_t all = (size_t)rows * n;
+    float *E = card(all), *P = card(G * rows), *p = ram(G * rows), *e = ram(G * rows), *factor = ram(n * G), *W = card(all), *l_there = card(n * G), *C = code ? card(all / 8) : NULL, *S = card(all / 64 + 1);
+    for (long a = 0; a < n; a += G) {
+        const long block = a / CHOLESKY_BLOCK * CHOLESKY_BLOCK, wide = n - block < CHOLESKY_BLOCK ? n - block : CHOLESKY_BLOCK;
+        for (long j = 0; j < G; j++) for (long k = 0; k < G; k++) factor[(a + j) * G + k] = k < j ? 0 : near[block * CHOLESKY_BLOCK + (a - block + k) * wide + a - block + j];
+    }
+    move(W, w, all), move(l_there, factor, n * G);
+    int there = 0;
     for (long a = n - G; a >= 0; a -= G) {
         const long at = order ? order[a / G] * G : a;   /* the group's place in the matrix; a is its place in L */
-        const long later = n - a - G, block = a / CHOLESKY_BLOCK * CHOLESKY_BLOCK, wide = n - block < CHOLESKY_BLOCK ? n - block : CHOLESKY_BLOCK;
+        const long later = n - a - G;
         if (later) gemm(1, 0, G, rows, later, 1, L + (a + G) * n + a, n, E + (a + G) * rows, rows, 0, P, rows);
         else zero(P, G * rows);
+        if ((there = round_columns(W, E + a * rows, P, l_there + a * G, rows, n, at, bits, C, S))) continue;
         move(p, P, G * rows), finish();
         float l[G][G];
-        for (long j = 0; j < G; j++) for (long k = 0; k < G; k++) l[j][k] = k < j ? 0 : near[block * CHOLESKY_BLOCK + (a - block + k) * wide + a - block + j];
+        memcpy(l, factor + a * G, sizeof l);
 #pragma omp parallel for schedule(static)
         for (long r = 0; r < rows; r++) {
             unsigned char q[G];
@@ -118,7 +127,13 @@ void round_in_order(float *w, long rows, long n, int bits, const float *use, con
         }
         move(E + a * rows, e, G * rows), finish();
     }
-    drop(E), drop(P), drop(p), drop(e);
+    if (there) {
+        move(w, W, all);
+        if (code) move((float *)code, C, all / 8);
+        if (step) move((float *)step, S, all / 64);
+        finish();
+    }
+    drop(E), drop(P), drop(p), drop(e), drop(factor), drop(W), drop(l_there), drop(C), drop(S);
 }
 
 static void check_packing(const Matrix *m)

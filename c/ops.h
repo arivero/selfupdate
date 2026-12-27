@@ -20,6 +20,7 @@ float *ram(size_t n);
 void drop(float *x);                    /* gives back an array of either kind; NULL is allowed */
 double card_peak(void);                 /* the most that card() arrays have taken, in GB */
 double card_free(void);                 /* what is left, in GB */
+void card_limit(double GB);             /* card() takes no more than this in all, and card_free() counts by it: a large card acts like a small one */
 int is_card(const float *x);            /* did this array come from card()? */
 void move(float *to, const float *from, size_t n);
 void zero(float *x, size_t n);
@@ -85,6 +86,10 @@ int is_brief(const float *x, size_t n);         /* can the brief form hold all n
 void unpack(float *W, const float *code, const float *step, size_t groups);
 /* y = x W' for such a matrix of `out` rows and `in` columns; room has in x out numbers and is used if there are many rows of x */
 void thin(float *y, const float *x, long rows, const float *code, const float *step, long out, long in, float *room);
+/* The inner step of the rounding with error feedback (round_after() in rounding.c) for 32 columns, `at` to at + 31, of all rows of W at once. p[j rows + r] is what the later groups bring
+ * into column j of row r, l the 32 x 32 numbers of the factor; e gets the errors, code and step the packed form if they are given. All arrays are on the card. Gives 0 and does nothing
+ * where there is no card: rounding.c then does it on the processor. */
+int round_columns(float *W, float *e, const float *p, const float *l, long rows, long n, long at, int bits, float *code, float *step);
 /* sum[j] += sum over r of w[from[r]] x[r][j]^2: how strongly each column is used. Without `from`, w[r] */
 void squares(float *sum, const float *x, const float *w, const float *from, long rows, long d);
 
@@ -108,6 +113,9 @@ void stretch(float *y, const float *x, float s, size_t n);
 
 /* err[r] = mean over the row of (y - target)^2, and dy = the gradient of sum over r of c[r] err[r] */
 void miss(float *dy, float *err, const float *y, const float *target, const float *c, long rows, long d);
+/* No row shall count for thousands: where c[r] err[r] is more than most[r], c[r] becomes smaller by the root of most[r] / (c[r] err[r]). With these c the gradient is that of
+ * a loss which grows with the square of small errors and linearly with large ones (Huber's). */
+void bound(float *c, const float *err, const float *most, size_t rows);
 /* out[r] = mean over the row of (a - b)^2; without b, of a^2 */
 void apart(float *out, const float *a, const float *b, long rows, long d);
 /* y = s[r] (a - b) row by row; without b, s[r] a. y may be a or b */

@@ -64,7 +64,8 @@ M=models/SmolLM2-135M-Instruct
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
   Two things keep the first word of a text right, which is hundreds of times as large as the others in many models and which all others
   look at. For Q, K and V a word counts by its own importance and also by how much the others attend to it. And the groups of columns
-  with the largest inputs are rounded first, so that all the others can make up for their errors.
+  with the largest inputs are rounded first, so that all the others can make up for their errors. A card rounds the largest matrix of a model with 14 billion parameters
+  (17,408 × 5,120) in half a second; a processor with eight cores took 6.4.
 - `--brief` is the fastest way on a card. In the training steps the weights and all numbers on their way from one product to the next
   are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. When
   texts pass through a block, the products with its weights are in bfloat16, too, and the others in TF32. `--exact` is the other end:
@@ -85,7 +86,12 @@ M=models/SmolLM2-135M-Instruct
   leave, and goes on with the best. Such a comparison flatters every setting, because the blocks below have been taught with the best one.
 - `--rank 96 --ranks 1-14:32,15-28:96` gives the blocks 1 to 14 only 32 of the 96 directions that an adapter can learn, and the others all of them.
 - `--unseen 8` never learns from one of every eight pieces of ordinary text and prints how far it moves.
-- `--clock` prints how long the parts of the work on each block take.
+- `--clock` prints how long the parts of the work on each block take, and how much of the card was needed so far.
+- `--card 8` lets the arrays of the program take 8 GB of the card and no more. Without it `sweep` uses what is free, for products that it would otherwise compute again in every
+  step. So the memory that a run reports is what it liked to have; how little is enough, only a limit shows. CUDA itself needs about 0.3 GB beside the arrays.
+- `--bound 1` lets a word count by the square of its error only as long as the error is smaller than the word's own state, and by the root of that from there on (Huber's loss). In some
+  layers of the large models single words turn into giants, and one of them can decide a whole step. In layer 17 of Qwen3-4B, where that happens, the lesson's error came out 12% smaller
+  and ordinary text moved 23% less. In its layers 16 and 18 the option changed nothing, in layer 35 of Qwen3-8B little. It is off if it is not given.
 - `--by-the-book` takes the training steps as `block.c` writes them down, one operation after the other. The normal ones are those of
   `quick.c`: the same gradients in 45 to 85% of the time on a card, because the numbers travel less between the card and its memory.
   [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.
@@ -153,7 +159,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs the fourteen checks in [`test`](test/README.md) on the processor, `make test-cuda` ten of them on the card. They need Python
+`make test` runs the fourteen checks in [`test`](test/README.md) on the processor, `make test-cuda` ten of them on the card and one more that compares the two. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,

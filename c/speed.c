@@ -41,7 +41,7 @@ static double step(Quick *q, Block *b, Tape *t, const Batch *n, const float *con
     long many = -1;
     for (; many < 1 || now() - at < seconds; many++) {
         if (!many) finish(), at = now();                        /* the first step warms up */
-        if (q) quick_step(q, n, x, y, known, c, NULL), quick_adam(q, 0, 1);
+        if (q) quick_step(q, n, x, y, known, c, NULL, NULL), quick_adam(q, 0, 1);
         else {
             for (long i = 0; i < n->texts; i++) move(t->x + n->start[i] * b->width, x[i], n->len[i] * b->width), move(t->target + n->start[i] * b->width, y[i], n->len[i] * b->width);
             move(t->c, c, n->rows), forward(b, t, n), miss(t->dy, t->err, t->y, t->target, t->c, n->rows, b->width), backward(b, t, n), adam(b->par, b->mean, b->square, b->grad, b->pars, 0, 1);

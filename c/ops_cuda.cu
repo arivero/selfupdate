@@ -25,7 +25,7 @@ static void check(cublasStatus_t e, const char *what)
 /* ---------------------------------------------------------------- memory */
 struct Piece { float *at; double gb; int host; struct Piece *next; };
 static struct Piece *pieces;
-static double in_use, most;
+static double in_use, most, limit = 1e9;
 
 static float *keep(float *at, size_t n, int host)
 {
@@ -64,6 +64,7 @@ float *card(size_t n)
     void *p;
     cudaError_t e;
     try_a_loop();
+    if (in_use + n * 4e-9 > limit) fprintf(stderr, "%.2f GB of the card are allowed and %.2f taken: no room for %.2f more\n", limit, in_use, n * 4e-9), exit(1);
     for (int waited = 0; (e = cudaMalloc(&p, (n ? n : 1) * sizeof(float))) == cudaErrorMemoryAllocation && waited < 3600; waited++) {
         size_t left, all;
         check(cudaMemGetInfo(&left, &all), "memory");
@@ -103,8 +104,9 @@ double card_free(void)
 {
     size_t left, all;
     check(cudaMemGetInfo(&left, &all), "memory");
-    return left * 1e-9;
+    return left * 1e-9 < limit - in_use ? left * 1e-9 : limit - in_use;
 }
+void card_limit(double GB) { limit = GB; }
 void move(float *to, const float *from, size_t n)
 {
     if (n) check(cudaMemcpy(to, from, n * sizeof *to, cudaMemcpyDefault), "copy");
@@ -342,6 +344,57 @@ template <int R> static void thin_rows(float *y, const float *x, long rows, cons
         thin_k<R, MOST><<<(out + TALL - 1) / TALL, (wide / 8 + 31) / 32 * 32>>>(y, x, rows, (const unsigned *)code, (const __half *)step, out, in, from, from > 0);
     }
 }
+/* a crew of 32 for every row; the first 19 of them try a scale each, and the one that costs least writes */
+__global__ void round_columns_k(float *W, float *e, const float *p, const float *l, long rows, long n, long at, int half, unsigned *code, __half *step)
+{
+    enum { G = 32, WAYS = 19 };
+    __shared__ float x[G], before[G], cost[G];
+    const long r = blockIdx.x, g = (r * n + at) / G;
+    const int t = threadIdx.x;
+    float *w = W + r * n + at, now[G], far = 0, most = 0, scale = 0;
+    x[t] = w[t], before[t] = p[t * rows + r], cost[t] = INFINITY;
+    __syncthreads();
+    for (int j = G - 1; j >= 0; j--) {                  /* where the group would go if it did not have to be rounded */
+        float s = before[j];
+        for (int k = j + 1; k < G; k++) s += now[k] * l[j * G + k];
+        now[j] = -s / l[j * G + j];
+        if (fabsf(x[j] - now[j]) > far) most = x[j] - now[j], far = fabsf(most);
+    }
+    int q[G];
+    if (far > 0 && t < WAYS) scale = __half2float(__float2half(-most / (half + 0.1f * (t - 9))));
+    if (scale) {
+        float all = 0;
+        for (int j = G - 1; j >= 0; j--) {
+            float s = before[j];
+            for (int k = j + 1; k < G; k++) s += now[k] * l[j * G + k];
+            const float to = fminf(fmaxf(floorf((x[j] + s / l[j * G + j]) / scale + 0.5f), -half), half - 1);
+            q[j] = to, now[j] = x[j] - to * scale;
+            s += now[j] * l[j * G + j], all += s * s;
+        }
+        cost[t] = all;
+    }
+    __syncthreads();
+    int best = 0;
+    for (int i = 1; i < WAYS; i++) if (cost[i] < cost[best]) best = i;
+    if (t != best) return;
+    const int none = !(cost[best] < INFINITY);          /* nothing but zeros */
+    if (none) scale = 0;
+    for (int j = 0; j < G; j++) {
+        if (none) q[j] = 0, now[j] = x[j];
+        w[j] = q[j] * scale, e[j * rows + r] = now[j];
+    }
+    if (step) step[g] = __float2half(scale);
+    for (int k = 0; code && k < 4; k++) {
+        unsigned c = 0;
+        for (int j = 0; j < 8; j++) c |= (unsigned)(q[8 * k + j] + half) << 4 * j;
+        code[4 * g + k] = c;
+    }
+}
+int round_columns(float *W, float *e, const float *p, const float *l, long rows, long n, long at, int bits, float *code, float *step)
+{
+    round_columns_k<<<rows, 32>>>(W, e, p, l, rows, n, at, 1 << (bits - 1), (unsigned *)code, (__half *)step);
+    return 1;
+}
 __global__ void squares_k(float *sum, const float *x, const float *w, const float *from, long rows, long d)
 {
     const size_t j = HERE;
@@ -501,6 +554,12 @@ void rms_norm_back(float *dx, const float *dy, const float *x, const float *s, c
     norm_back_k<<<rows, CREW>>>(dx, dy, x, s, w, d, more);
 }
 
+__global__ void bound_k(float *c, const float *err, const float *most, size_t rows)
+{
+    const size_t r = HERE;
+    if (r < rows && c[r] * err[r] > most[r]) c[r] *= sqrtf(most[r] / (c[r] * err[r]));
+}
+void bound(float *c, const float *err, const float *most, size_t rows) { bound_k<<<PER_NUMBER(rows)>>>(c, err, most, rows); }
 __global__ void miss_k(float *dy, float *err, const float *y, const float *target, const float *c, long d)
 {
     __shared__ float pool[CREW];

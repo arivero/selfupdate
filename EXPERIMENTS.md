@@ -839,6 +839,22 @@ The usual rate is the best one there, and the loss is flat because two thirds of
 nine Qwen3 and Llama models from 0.6 to 32 billion parameters with adapters of rank 64 and Adam: the best rate is 0.001 for all of them. Layer 35 is another matter. After its loss had run away at step 740,
 the second attempt with 0.0003 left an error of 0.012, less than the five layers below it (0.016 to 0.019).
 
+**One word must not decide a step (27 December).** In some layers of the large models single words turn into giants while the layer learns, and then their error is thousands of times their size.
+In layer 7 of Qwen3-14B the loss of a single step jumped from 0.016 to 55,474 that way, and the program had to go back. With `--bound 1` a word counts by the square of its error up to its own size
+and by the root of that from there on. This is Huber's loss, and GPT-6.3-Astra had proposed it for this place. Five single layers were taught with and without it, both times from the same start (thousandths; without / with):
+
+| Layer | Error left in the passages | Ordinary text moved | Ordinary text that was never learned from | Similar requests |
+|---|---|---|---|---|
+| Qwen3-4B, 16 | 19.6 / 19.6 | 8.5 / 8.5 | 10.3 / 10.3 | 39.1 / 39.1 |
+| Qwen3-4B, 17, where giants are born | 25.1 / **22.1** | 11.2 / **8.6** | 13.5 / **10.9** | 44.6 / 43.5 |
+| Qwen3-4B, 18 | 23.4 / 23.4 | 9.0 / 9.0 | 11.9 / 11.9 | 38.0 / 38.0 |
+| Qwen3-8B, 35 | 37.1 / 36.3 | 8.5 / 8.6 | 14.9 / 16.4 | 30.8 / 30.8 |
+| Qwen3-8B, 36, the last one | 125 / **82** | 2,255 / **14** | 21,788 / **28** | 90 / **62** |
+
+In quiet layers the bound changes nothing. In the last one it saves the lesson: without it 274 words became giants and the training ran away. The two layers of Qwen3-8B had a harder start here than in its real lesson,
+because the adapters below them had been learned on rounded weights and this trial did not round. A stricter bound of 0.1 takes weight from the similar requests and gives it to the passages, and in layer 17
+one unseen word became a giant with it. Whole lessons with and without the bound follow; until then it is off unless asked for.
+
 **Half of the tokens are enough, too, at the right rate.** The outside review had proposed to count the error at only one token of every two,
 drawn by chance, which would halve the large products. At the rate 0.001 that failed: 400 steps recited 6, 9 and 5 passages, and none with one
 token of every four. At 0.004 it works: 31, 32 and 32 with every second token (error left 0.017, ordinary text moved 0.0130), 30, 30 and 31

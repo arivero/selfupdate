@@ -4,11 +4,11 @@ The programs in [`c`](../README.md) contain their own derivatives, solver, round
 without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
 numbers.
 
-## The fourteen checks
+## The fifteen checks
 
 | Program | What is compared with what | Passes if |
 |---|---|---|
-| `block_against_torch.py` | one block of a real model: its output, 14 gradients and 40 steps of the optimizer, with PyTorch's automatic derivatives. By the book and by the quick step, exact and with 16-bit products | exact arithmetic: 2 parts in 100,000 |
+| `block_against_torch.py` | one block of a real model: its output, 14 gradients and 40 steps of the optimizer, with PyTorch's automatic derivatives. By the book and by the quick step, exact and with 16-bit products, and with the influence of single words bounded (`--bound`) | exact arithmetic: 2 parts in 100,000 |
 | `experts_against_torch.py` | small random blocks with experts, shaped like Qwen3-MoE and Granite-MoE, with the Transformers library | the same |
 | `polar_against_torch.py` | eight steps of `--polar` on a small random block, with the rule written out in PyTorch; each side with its own gradients | losses to 1 in 10,000, adapters to 1 in 100 |
 | `equation_against_numpy.py` | the equation that writes a text into a block without training, with NumPy's solution | fitted values to 1 in 10,000, or 2% for a small rank; the cost at most 1 in a million above the best |
@@ -17,6 +17,7 @@ numbers.
 | `brief_against_torch.py` | rounding to 16 bits (bfloat16), and products of such numbers | the same rounding as PyTorch for 100,006 numbers |
 | `feedback_against_numpy.py` | rounding that makes up for its own errors column by column, with the same rule in NumPy | more than 98% of the numbers are the same, and the products clearly better than without |
 | `readers_against_numpy.py` | how much each word of a text is read by the others, with the sums written out in NumPy; and a matrix rounded with these sums, the largest inputs first, when the first word is huge | sums to 1 in 100,000; the first word's error falls to less than a fifth, the others' stays |
+| `rounding_on_card.py` | a matrix of 17,408 × 5,120 rounded with error feedback on the card, with the same on the processor; also how long both take | more than 95% of the numbers are the same, and the errors of the products differ by less than 2% |
 | `learn_against_torch.py` | what `say --learn` writes into a model that is told two facts, takes a nap and is told a third one | 2 parts in 1,000 |
 | `modules.py` | memories that lie beside the weights, with the same memories added into them | the same answers |
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
@@ -30,7 +31,7 @@ numbers.
 From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
 
 ```bash
-make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # all fourteen on the processor
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # fourteen, on the processor
 make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
 ```
 

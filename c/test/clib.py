@@ -55,16 +55,16 @@ def with_brief(b, t, n, y, grads):
     ok = 1e-6 < e < 1e-2 and g < 5e-2 and back < 2e-5; return ok, f"with bfloat16 products: output {e:.1e}, gradients up to {g:.1e}; exact again {back:.1e}"
 
 
-def quick_steps(b, t, start, lens, x, target, c, grads):
+def quick_steps(b, t, start, lens, x, target, c, grads, cap=None):
     """The step of quick.c in its three arithmetics: how far are its gradients from the exact ones?"""
     lib.quick_can.argtypes = [C.POINTER(Block), C.c_int]
     V = C.c_void_p; lib.quick_new.restype = V; lib.quick_new.argtypes = [C.POINTER(Block), C.POINTER(Tape), C.c_int, L_, C.c_size_t]; lib.quick_known_size.restype = C.c_size_t; lib.quick_known_size.argtypes = [V, L_]; lib.quick_know.argtypes = [V, P, P, L_]
-    lib.quick_known_of.restype = V; lib.quick_known_of.argtypes = [V, P, L_]; lib.quick_step.argtypes = [V, C.POINTER(Batch), C.POINTER(V), C.POINTER(V), C.POINTER(V), P, P]; lib.quick_gradients.argtypes = lib.quick_drop.argtypes = [V]; lib.drop.argtypes = [P]
+    lib.quick_known_of.restype = V; lib.quick_known_of.argtypes = [V, P, L_]; lib.quick_step.argtypes = [V, C.POINTER(Batch), C.POINTER(V), C.POINTER(V), C.POINTER(V), P, P, P]; lib.quick_gradients.argtypes = lib.quick_drop.argtypes = [V]; lib.drop.argtypes = [P]
     rows, H = x.shape; X, Y = put(x), put(target); weights = np.ascontiguousarray(c, dtype=np.float32); n = batch(lens)[1]; said, ok = [], True; at = lambda p, k: C.cast(p, V).value + 4 * k
     for way, name, most in ((0, "32 bits", 3e-5), (1, "TF32", 5e-3), (2, "bfloat16", 5e-2)):
         if not lib.quick_can(C.byref(b), way): continue
         q = lib.quick_new(C.byref(b), t, way, rows, t.contents.weights); known = lib.card(lib.quick_known_size(q, rows)); lib.quick_know(q, known, X, rows); many = V * len(lens)
-        lib.quick_step(q, C.byref(n), many(*[at(X, s * H) for s in start]), many(*[at(Y, s * H) for s in start]), many(*[lib.quick_known_of(q, known, s) for s in start]), weights.ctypes.data_as(P), None); lib.quick_gradients(q)
+        lib.quick_step(q, C.byref(n), many(*[at(X, s * H) for s in start]), many(*[at(Y, s * H) for s in start]), many(*[lib.quick_known_of(q, known, s) for s in start]), weights.ctypes.data_as(P), None if cap is None else np.ascontiguousarray(cap, dtype=np.float32).ctypes.data_as(P), None); lib.quick_gradients(q)
         e = max(far(get(p, *r.shape), r) for p, r in grads); ok &= e < most; said.append(f"{name} {e:.1e}"); lib.quick_drop(q); lib.drop(known)
     return ok, "the quick step's gradients, at most this far from the exact ones: " + ", ".join(said)
 

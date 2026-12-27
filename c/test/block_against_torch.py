@@ -53,6 +53,10 @@ for i, name in enumerate(NAMES):
     A, B = adapters[name]; e = far(get(b.m[i].dA, *A.shape), A.grad), far(get(b.m[i].dB, *B.shape), B.grad); worst = max(worst, *e); print(f"  gradients of {name:17s} A {e[0]:.1e}  B {e[1]:.1e}")
 same, said = with_brief(b, t, n, y.detach(), [(getattr(b.m[i], "d" + k), adapters[name][j].grad) for i, name in enumerate(NAMES) for j, k in enumerate("AB")]); print("  " + said)
 well, said = quick_steps(b, t, start, lens, x, target, c, [(getattr(b.m[i], "d" + k), adapters[name][j].grad) for i, name in enumerate(NAMES) for j, k in enumerate("AB")]); print("  " + said); same &= well
+# the same with a bounded influence of single rows: some rows are far off, and the bound lies at the median error; the loss is Huber's then
+wide = (y.detach() - target).square().mean(-1) * c; most = torch.full_like(wide, wide.median().item()); z = (run(layer, x, start, lens, d, theta) - target).square().mean(-1) * c; [p.grad.zero_() for pair in adapters.values() for p in pair]
+torch.where(z > most, 2 * (z.clamp_min(1e-30) * most).sqrt() - most, z).sum().backward()
+well, said = quick_steps(b, t, start, lens, x, target, c, [(getattr(b.m[i], "d" + k), adapters[name][j].grad) for i, name in enumerate(NAMES) for j, k in enumerate("AB")], most); print("  with a bounded influence, " + said); same &= well
 for _ in range(3):
     lib.forward(C.byref(b), t, C.byref(n)); lib.finish(); s = time.perf_counter(); lib.forward(C.byref(b), t, C.byref(n)); lib.miss(T.dy, T.err, T.y, T.target, T.c, rows, H); lib.backward(C.byref(b), t, C.byref(n)); lib.finish(); s = time.perf_counter() - s
 print(f"  there and back: {1000 * s:.1f} ms for {rows} tokens")
