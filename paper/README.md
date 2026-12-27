@@ -25,7 +25,8 @@ necessary.
 | Chapter IX of *Don Quijote*, word for word | paper 4, Section 7; paper 5, Section 8 | `scripts/recite_text.py`, [`data/quijote`](../data/quijote) |
 | What a memory does to the rest of the model | paper 5, Sections 4, 5 and 7 | `damage.py` in [`paper5_programs`](paper5_programs/README.md), [`data/eval`](../data/eval) |
 | New questions about a taught text | paper 5, Section 9 | `questions.py`, `study_data.py`, `study_test.py` there |
-| Facts told in a conversation, which stay | [EXPERIMENTS.md](../EXPERIMENTS.md), last section | `tell.py`, `tell_test.py` there, `say --learn` in [`c`](../c/README.md), [`data/facts`](../data/facts/README.md) |
+| Facts told in a conversation, which stay | [EXPERIMENTS.md](../EXPERIMENTS.md#a-memory-that-grows-while-the-model-talks-first-trial-for-goal-4), last section | `tell.py`, `tell_test.py` there, `say --learn` in [`c`](../c/README.md), [`data/facts`](../data/facts/README.md) |
+| Facts told after a lesson, and the lesson stays word for word | [EXPERIMENTS.md](../EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026) | `tell_parts.py`, `both.py` there, [`paper5_data/told`](paper5_data/told), `say --keep` in [`c`](../c/README.md) |
 | A system prompt written into the weights | paper 6, Section 6 | `bake_data.py`, `bake_test.py` there |
 | Models larger than the card, 4 bits, learning rates | paper 6 | [`paper6_programs`](paper6_programs/README.md), with every command |
 | C against Fortran against JAX: the same lesson in five programs | [`fortran`](../fortran/README.md#how-fast-is-it) | [`c`](../c/README.md), [`fortran`](../fortran/README.md), [`jax_sweep`](../jax_sweep/README.md) |

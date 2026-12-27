@@ -34,8 +34,11 @@ its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them with
 all blocks follows.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
-`sweep` teaches, `say` answers. `say --learn` is a first trial of a model that
-can be told facts while it talks and keeps them in its weights.
+`sweep` teaches, `say` answers. With `say --learn` a model can be told facts
+while it talks, and keeps them in its weights. In one test Qwen3-14B learned 24
+facts after its lesson of 32 passages. It answers 58 of 72 questions about them
+and still recites all 32 passages
+([how, and what was known before](EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026)).
 [`fortran/`](fortran/README.md) has the same method in its plainest form, for
 gfortran and for NVIDIA's nvfortran, and [`jax_sweep/`](jax_sweep/README.md) has
 it in JAX. All of them first needed the same time, because all of them waited

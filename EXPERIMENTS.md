@@ -713,6 +713,7 @@ between, at `hold` 10, early and late facts are kept equally well. Without any p
 run.
 
 **A nap.** After some facts the model can put all of them into one common equation for each block, from the bottom to the top.
+The word is ours. In model editing, facts that are solved together are a batch, and the idea is known as consolidation or sleep.
 Then no fact stands behind another, and each block sees the final blocks below it. In `say --learn` the command is `/nap`. With
 `hold` 10, weight 0.3 and a nap after every eight facts:
 
@@ -733,15 +734,15 @@ as "What is the capital of France?", which show the harm. An answer counts as ri
 
 | Weights in 4 bits | New questions answered right, before and after | Common questions answered right, before and after | Time for a fact | for a nap |
 |---|---|---|---|---|
-| Qwen3-0.6B | 0, 31 of 72 | 119, 81 of 132 | 3 s | 27 s |
-| Qwen3-1.7B | 1, 51 | 127, 115 | 8 s | 87 s |
-| Qwen3-4B | 1, **60** | 130, **124** | 20 s | 296 s |
+| Qwen3-0.6B | 0, 31 of 72 | 121, 83 of 132 | 3 s | 27 s |
+| Qwen3-1.7B | 1, 51 | 129, 117 | 8 s | 87 s |
+| Qwen3-4B | 1, **60** | 131, **126** | 20 s | 296 s |
 
 (Corrected on 27 December. The judge wants whole words, and until then "she repairs violins" did not count for the reference "violin". The stored answers of these three runs were judged again with the plural and
-other forms: 31, 51 and 60 instead of 29, 45 and 54. The answers behind the tables above, from the Python program, were not kept, so those counts are a little too low.)
+other forms: 31, 51 and 60 instead of 29, 45 and 54. It had also missed answers such as "100°C", which gives each run one to two more common answers, before and after. The answers behind the tables above, from the Python program, were not kept, so those counts are a little too low.)
 
 The model writes 11 to 14 questions of its own about each fact and learns only from its answers to them. The smallest model pays
-for its 31 answers with a third of its common knowledge. The 4B pays with 6 of 130 answers. Each line is one run, with
+for its 31 answers with a third of its common knowledge. The 4B pays with 5 of 131 answers. Each line is one run, with
 [`tell_test.py`](paper/paper5_programs/tell_test.py) (26 December). The matrices that protect earlier knowledge take 13.6 GB for the
 4B. They wait in main memory, and that is why its naps are slow.
 
@@ -753,12 +754,99 @@ together, in the same model on an A100. A larger model has more room for each fa
 was learned quickly, for instance at night. That idea, too, has been tried in another form ([Language Models Need
 Sleep](https://arxiv.org/html/2606.03979)).
 
-**27 December: a slim memory, so that large models can be told things, too.** In Qwen3-14B the two matrices of this method would take 63 GB. `say --learn` now keeps P only in the directions that ordinary text uses most, gives
-all others the mean, and cuts the change to a small rank inside every layer ([`c/learn.h`](c/learn.h)). First runs with Qwen3-0.6B and 1.7B learned about as much as with whole matrices and did less harm. The table with the
-final version, and Qwen3-14B, follow. What a model was told now outlasts the program, as a diary in plain text or as a module, and it can forget: after `/forget` the weights are the same, byte for byte, as if the fact had
-never been told. With `--listen` the model decides itself, after every message, what was worth remembering.
+In Qwen3-14B the two matrices of this method would take 63 GB. [The next section](#what-it-is-told-and-what-it-was-taught-27-december-2026) has a slim form of it, which sits in both halves of every layer and leaves an earlier lesson as it was.
 
 Astra found that a model's own practice questions can be the same as our test questions. In the tables above nobody has looked for that, so "new questions" says a little too much there. The test now counts them apart.
+
+### What it is told, and what it was taught (27 December 2026)
+
+Qwen3-14B was taught 32 passages, a slow lesson for all its 40 layers. Then it learned 24 invented facts that it had been told in a conversation, all together in one calculation of seven minutes, in 4 bits on the card with 12 GB. Now it knows all three things at once:
+
+| Qwen3-14B, weights in 4 bits, nothing in the prompt | before it was told | afterwards |
+|---|---|---|
+| Passages of the lesson recited word for word | 32 of 32 | **32 of 32** |
+| New questions about the told facts answered right | 0 of 72 | **58 of 72** |
+| Common questions answered right | 132 of 132 | **132 of 132** |
+
+All 32 recited answers are the same as before, letter for letter. Nine of the 72 questions are among those that the model had asked itself for practice. Of the other 63 it answers 50. Yesterday's memory for told facts had no room for this model, and it cost the smaller ones a part of what they knew. `say --learn` does it now, in C and CUDA ([guide](c/README.md)). This is
+one run, and its settings were chosen with these 24 facts. A second set of 24 facts, which nobody has looked at, is kept for the final numbers. They follow.
+
+**How a fact gets in.** The model writes itself questions about what it has heard, and answers them with the fact in its prompt. That is the teacher. The student is the same model without the fact. Then each layer, from the bottom to the
+top, gets two small equations: one for the matrix through which the attention gives its result, and one for the last matrix of the MLP. Each brings the student to the state that the teacher has behind this half of the layer, and holds
+the matrix still in the directions that ordinary text uses. There is no gradient and no loss on words. After some facts the model solves the equations again for all of them together, from the untouched weights. That is the nap of the previous section.
+
+**Two places in every layer.** Until noon everything went into the MLP. But a fact enters the teacher through its attention, which reads it in the prompt. The taught 4B, told the same 24 facts in one nap:
+
+| Where the memory sits | Weight of the told words | New questions answered right, of 72 | Common questions answered right, of 131 | A nap takes |
+|---|---|---|---|---|
+| MLP | 0.3 | 59 | 123 | 98 s |
+| attention | 0.3 | 53 | 131 | 62 s |
+| attention | 1 | 55 | **131** | 66 s |
+| both | 0.1 | 58, 59 | 128, 127 | 125, 105 s |
+| both | 0.3 | **60** | 126 | 125 s |
+
+(Where two numbers stand, the run was repeated with a corrected program and half as many protected directions.) The attention alone learns 55 answers and loses none of the others. In Qwen3-0.6B, with whole matrices and weights that were not rounded, the MLP is behind as well: it gives 43 new answers and
+keeps 53 of 120 common ones, the attention with the same weight gives 45 and keeps 77, both together with a weight of 0.1 give 47 and keep 78. In the 1.7B it is a matter of taste: 52 and 107 of 126 with the MLP, 49 and 116 with the attention.
+
+**What it was taught stays, word for word.** The first told 14B had forgotten its passages: 32 of 32 before, 0 afterwards. Protecting them like ordinary text, only more strongly, does not help enough. With 1, 10 and 100 times the
+usual weight the 4B still recites 0, 2 and 6 of 32. The lesson has more words than there are directions protected in full, and the small change that is left in every layer shifts what the next layer gets, which then shifts its answer
+more. GPT-6.3-Astra measured this in our 14B: behind layer 14 the inherited shift was 18 times as large as what the layer itself had added.
+
+It also proposed the cure: **the change of every matrix is made exactly zero on the words of the lesson** (`--keep lesson.jsonl`). Then the first layer gives for them what it gave before, so the second one gets what it got before, and so
+on. Nothing shifts in any layer, whatever the model is told. Among all changes that are zero there the program takes the best one. In a check against 64-bit equations it hits these words with less than a ten-millionth of its size.
+
+| 32 passages taught, then 24 facts told | Passages recited, before and after | New questions answered right, of 72 | Common questions answered right, before and after, of 132 |
+|---|---|---|---|
+| Qwen3-4B, nothing done for the lesson | 32, 0 | 59 | 131, 123 |
+| lesson kept, memory in the MLP | 32, **32** | 53 | 131, 105 |
+| lesson kept, memory in both halves | 32, **32** | 55, 52 | 131, **125**, **126** |
+| Qwen3-14B, nothing done, memory in the MLP | 32, 0 | 61 | 132, 132 |
+| nothing done, memory in the attention | 32, 0 | 60 | 132, 132 |
+| lesson kept, memory in the MLP | 32, **32** | 58 | 132, 124 |
+| lesson kept, memory in both halves | 32, **32** | 58 | 132, **132** |
+
+(One nap for all 24 facts. The told words weigh 0.3 in the MLP, 1 in the attention alone and 0.1 in both halves together. Where two numbers stand, the run was repeated.)
+
+It has a price and a limit. Every word that is kept takes one of the directions that enter a matrix. The lesson has 3,566 words, counted in tokens and with its requests. In the MLP the 4B has 9,728 directions and the 14B 17,408, in the attention 4,096 and 5,120. So
+this is for lessons and not for libraries. And it holds for a text that is asked for in the same words from the first one on.
+
+**What limits it.** The mistakes are mix-ups between facts that resemble each other. We tested three explanations.
+
+1. *The direction of the questions.* A model that learned "A is B" often cannot say who is B (the [reversal curse, 2309.12288](https://arxiv.org/html/2309.12288)), and our models practise mostly in one direction. In the small ones that shows. Of
+   the questions whose answer stands in front of their cue in the fact, the 0.6B and the 1.7B answer 4 of 11, of the others 27 and 47 of 61. In the 14B it does not: 10 of 11 and 51 of 61.
+2. *Look-alikes are too close to each other.* They are close: 96% of a change that is meant for one ferry's hour also land on the other ferry, in all layers of SmolLM2-135M and of Qwen3-0.6B, 1.7B and 4B
+   ([`apart.py`](paper/paper5_programs/apart.py)). So we gave the differences rows of their own in the equations. That made the 4B worse: 48 new questions instead of 53, and 74 common ones instead of 105.
+3. *New wording.* It is only a part. We asked the told 4B its own practice questions about the look-alikes. In those that do not contain the answer it names the right hour, year, height or town in 46 of 65. With the fact in its prompt it
+   does so in 59. (Our first count said 80% and seemed to show that it generalises without loss. Astra found that a third of the questions had the answer in them.)
+
+So a part of what is missing is missing in practice already. The equations are cautious: in the 4B they give 47% of what the attention is asked for, and 27% of what the MLP is then asked for. More weight brings more facts and more harm. Twice the rank or twice as many
+protected directions changed little. When the model's own answers to 600 everyday questions were taught along with the facts, four more common questions stayed right, and eight new ones were lost.
+
+**It is slim.** In Qwen3-14B the matrices of yesterday's method would take 63 GB. Now the protection is exact only in the directions that ordinary text uses most, 1,024 or 2,048 of them, and all others count alike, with their mean. The
+change has a rank of 128 or 256 in each half. This is even gentler than the whole matrices, because these are too sure of themselves: a direction that the sample of ordinary text happens not to use looks free, and the change goes there.
+How much does other text use these directions? In SmolLM2-135M, along the same directions, from the strongest to the weakest (energy of text that was not in the sample, 1 = as much as the sample says):
+
+| Words of the sample for each unit of the MLP | Strongest sixteenth | From an eighth to a quarter | From a quarter to a half | From a half to three quarters | **Weakest quarter** |
+|---|---|---|---|---|---|
+| 16, as Qwen3-0.6B has here | 0.95 | 0.94 | 1.01 | 1.19 | 1.50 |
+| 8, as Qwen3-1.7B | 0.91 | 0.90 | 1.02 | 1.34 | **1.98** |
+| 3, as Qwen3-14B | 0.89 | 0.83 | 1.10 | 1.94 | **4.35** |
+
+**It forgets, and it can be corrected.** A nap computes the memory from the list of facts alone. So `/forget 3` strikes a fact from the list and takes a nap, and then the weights are the same, byte for byte, as those of a model that never
+heard it. If a later fact takes most questions of an earlier one ("The shop now closes on Mondays"), only the later one is learned. What it was told outlasts the program, as a diary in plain text (`--diary`) or as a module (`--save`).
+With `--listen` the model decides itself, after every message, what was worth remembering.
+
+**What is known of this.** Least squares for facts in the last MLP matrix (MEMIT), its recursive form ([2601.15686](https://arxiv.org/html/2601.15686)), and changes that keep away from directions which other knowledge uses
+([AlphaEdit, 2410.02355](https://arxiv.org/html/2410.02355); [EvoEdit, 2510.13851](https://arxiv.org/html/2510.13851), with a slim form in its cost estimate). The bookkeeping of the slim matrix is that of the low-rank Kalman filter
+([2305.19535](https://arxiv.org/html/2305.19535)). Facts from a conversation have been written into weights with formulas before: [Baranov](https://zenodo.org/records/18778768) puts them into eight middle layers with MEMIT, lets the model
+"sleep", which solves again for the facts that have worn off, and runs a model of 70 billion parameters in 4 bits in this way on two H100 cards; the tests are synthetic pairs of persons and cities. That a network stays as it is for inputs
+on whose states the change of every layer is zero was proved for continual learning ([Adam-NSCL, 2103.07113](https://arxiv.org/html/2103.07113)). [Schröder (2612.06650)](https://arxiv.org/html/2612.06650) puts texts to be kept into the
+equations of a language model as rows that ask for no change; there they still move by 11 to 17% of the change that was asked for. Forgetting by calculating the weights again without the deleted data has been published for image
+classifiers ([2611.41496](https://arxiv.org/html/2611.41496)). That changes in lower layers shift what the upper ones see is described in [FedAlphaEdit (2610.11033)](https://arxiv.org/html/2610.11033), and
+[Hu and others (2408.07413)](https://arxiv.org/html/2408.07413) give the share of a change that lands on another fact.
+
+We found nobody who writes facts in closed form into all layers with the model's own prompted states as the target, nobody who keeps whole texts exactly in all layers beside them, and nobody who does it with 4-bit weights on a consumer
+card. The searches were short. All numbers here are from single runs with invented facts in English.
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 
@@ -1158,8 +1246,8 @@ changes show the same picture: 13, 17 and 26 in the 0.6B, 73, 57 and 67 in the 1
 Others have measured this for lessons with one loss at the output. There the change grows towards the output in 15 models of up to 6.9 billion parameters, with a slope that does not depend on their size
 ([Billa, 2604.17177](https://arxiv.org/html/2604.17177)). Our lessons have a loss of its own for every layer.
 
-What Qwen3-14B is told while it talks goes to the same layers. Layer by layer, the change by 24 told facts and the change by the 32 passages go together with a correlation of 0.88, although one is calculated in a single step
-and the other learned in 800.
+What Qwen3-14B is told while it talks changes the same layers. Layer by layer, the change by 24 told facts and the change by the 32 passages go together with a correlation of 0.88, although one is calculated in a single step
+and the other learned in 800. That is true of their sizes only. The changes themselves point in different directions: the cosine between them, in the last matrices of the MLP, is 0.0006 in the median and 0.008 at most.
 
 The large lessons go most of their way early: 41 to 47% of the change are there after 10 epochs, 76 to 81% after 50, and 95% or more after 200 of the 400.
 

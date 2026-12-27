@@ -99,9 +99,8 @@ static void forward_half(const float *L, const float *inverse, float *Y, float *
         move(Y + j * H, t, n * H);
     }
 }
-static void backsolve(const float *L, const float *inverse, float *Y, float *t, long M, long H)
+static void back_half(const float *L, const float *inverse, float *Y, float *t, long M, long H)
 {
-    forward_half(L, inverse, Y, t, M, H);
     for (long j = (M - 1) / NB * NB; j >= 0; j -= NB) {
         const long n = M - j < NB ? M - j : NB, below = M - j - n;
         if (below) gemm(1, 0, n, H, below, -1, L + (j + n) * M + j, M, Y + (j + n) * H, H, 1, Y + j * H, H);
@@ -109,6 +108,8 @@ static void backsolve(const float *L, const float *inverse, float *Y, float *t, 
         move(Y + j * H, t, n * H);
     }
 }
+
+static void backsolve(const float *L, const float *inverse, float *Y, float *t, long M, long H) { forward_half(L, inverse, Y, t, M, H), back_half(L, inverse, Y, t, M, H); }
 
 static float *identity(void)           /* made once and kept */
 {
@@ -131,6 +132,12 @@ void cholesky_half(const float *L, const float *inverse, float *Y, long n, long 
 {
     float *t = card(NB * columns);
     forward_half(L, inverse, Y, t, n, columns);
+    finish(), drop(t);
+}
+void cholesky_back(const float *L, const float *inverse, float *Y, long n, long columns)
+{
+    float *t = card(NB * columns);
+    back_half(L, inverse, Y, t, n, columns);
     finish(), drop(t);
 }
 void cholesky_solve(const float *L, const float *inverse, float *Y, long n, long columns)

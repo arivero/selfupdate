@@ -70,6 +70,8 @@ void block_full(Block *b);
 void forward(const Block *b, Tape *t, const Batch *n);
 /* The same, but only as far as t->b, what goes into the MLP. */
 void forward_to_mlp(const Block *b, Tape *t, const Batch *n);
+/* the second half alone: t->mid holds the states behind the attention, as the first half leaves them there; then t->m and t->y are as after forward() */
+void forward_from_middle(const Block *b, Tape *t, long rows);
 /* The same for one text that goes on: t->x has `rows` new rows after `before` earlier ones, whose keys and values are in
  * K and V. The new ones are added there. */
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before);

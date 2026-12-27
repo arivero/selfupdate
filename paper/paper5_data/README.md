@@ -17,6 +17,8 @@ Results behind [Room After All](../paper5_room_after_all.md), written by [the pr
 | `switch.jsonl` | the rule that switches a memory on, tried on 604 ordinary requests | 10 |
 | `scan_*.json` | the passages of paper 4 that the teacher copies without an error | 2 |
 | `trainer/` | the settings, the curve and the scores of the written experiment | 7 |
+| `told/one_nap.jsonl` | Qwen3-4B and Qwen3-14B, taught 32 passages first, then told 24 facts in one nap: where the memory sits, what keeps the lesson, what the model still answers | not in the paper, see [EXPERIMENTS.md](../../EXPERIMENTS.md) |
+| `told/both_halves_whole_matrices.jsonl` | the same facts in Qwen3-0.6B and 1.7B with whole matrices and weights that were not rounded: MLP, attention or both | not in the paper, see [EXPERIMENTS.md](../../EXPERIMENTS.md) |
 
 If a memory appears twice in a file, the later row counts. `job` names are explained in the programs' README: `32r256u0.1` is 32 passages, rank 256 and ordinary text at weight 0.1. `32s1000r64u1n` is 32 passages, 1,000 training steps per block, rank 64, weight 1 and the taught requests' neighbours protected.
 

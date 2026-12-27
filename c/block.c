@@ -306,10 +306,9 @@ static void until_mlp(const Block *b, Tape *t, long rows)
     add(t->mid, t->x, rows * H);
     rms_norm(t->b, t->sb, t->mid, b->norm2, rows, H, b->eps);
 }
-static void after_attention(const Block *b, Tape *t, long rows)
+static void mlp_there(const Block *b, Tape *t, long rows)
 {
     const long H = b->width;
-    until_mlp(b, t, rows);
     if (b->experts) experts_there(b, t, rows);
     else {
         THERE(GATE, t->b, rows, t->g), THERE(UP, t->b, rows, t->u);
@@ -319,6 +318,7 @@ static void after_attention(const Block *b, Tape *t, long rows)
     if (b->branch != 1) stretch(t->y, t->y, b->branch, rows * H);
     add(t->y, t->mid, rows * H);
 }
+static void after_attention(const Block *b, Tape *t, long rows) { until_mlp(b, t, rows), mlp_there(b, t, rows); }
 
 static void forward_some(const Block *b, Tape *t, const Batch *n, int whole)
 {
@@ -335,6 +335,11 @@ static void forward_some(const Block *b, Tape *t, const Batch *n, int whole)
 }
 void forward(const Block *b, Tape *t, const Batch *n) { forward_some(b, t, n, 1); }
 void forward_to_mlp(const Block *b, Tape *t, const Batch *n) { forward_some(b, t, n, 0); }
+void forward_from_middle(const Block *b, Tape *t, long rows)
+{
+    t->brief_of = NULL;
+    rms_norm(t->b, t->sb, t->mid, b->norm2, rows, b->width, b->eps), mlp_there(b, t, rows);
+}
 void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long before)
 {
     const long gd = b->groups * b->d;

@@ -104,14 +104,17 @@ M=models/SmolLM2-135M-Instruct
   given several times.
 - `say MODEL --learn FILE` can be **told things**. `/tell Marta Olivares repairs violins in a workshop in Cuenca.` writes the
   fact into the weights, and every later request is a new conversation. The model first writes questions about the fact and
-  answers them with the fact in its prompt. Then one small equation per block brings it to the same answers without the fact,
+  answers them with the fact in its prompt. Then two small equations per block bring it to the same answers without the fact,
   with no training (`learn.h`). FILE is ordinary text on which the model shall stay as it is, for instance
   `../data/squad/chats_smollm2.txt`; the option may be given several times. Earlier facts are protected from later ones. `/nap`
-  puts all that it was told into one common equation for each block. `/facts` lists the facts, `/off` and `/on` switch the memory. See `EXPERIMENTS.md` for what works and what it costs.
+  (our own word for a batch solve) throws the single updates away and puts all that it was told into one common equation for each block. `/facts` lists the facts, `/off` and `/on` switch the memory. See `EXPERIMENTS.md` for what works and what it costs.
   - **It can forget.** `/forget 3` strikes the third fact from the list and from the diary and takes a nap. A nap makes the memory from the list alone, so the weights are then the same, byte for
     byte, as if that fact had never been told.
   - **The memory is slim,** so that it also fits a model of 14 billion parameters in 4 bits on a 12 GB card. Each block protects what ordinary text uses only in its
-    strongest directions (`--protect 2048`), and its change has a small rank (`--learn-rank 256`). With whole matrices the two would take 48 and 14 GB for such a model.
+    strongest directions (`--protect 1024`), and its change has a small rank (`--learn-rank 256`). With whole matrices the two would take 48 and 14 GB for such a model.
+  - `--insist 0.1` says how much each told word counts against the ordinary text that shall stay as it is. With 0.3 the model learns a little more and forgets more of what it knew.
+  - **It sits in both halves of each block** (`--where both`): in the matrix through which the attention gives its result, and in the last one of the MLP. Each has an equation of its own, with the
+    teacher's state behind this half of the block as its target. `--where attention` and `--where mlp` use one of them.
   - `--begun FILE` keeps the beginning, which takes minutes with a large model, for the next time. The file fits one model with one set of weights.
   - `--diary FILE` writes the facts down with the questions and answers. The next conversation with the same diary begins with a nap that puts all of it into the
     weights again, also in another model. It is a lesson for `sweep` as well: what was learned quickly in the day can be taught slowly at night.
@@ -119,7 +122,13 @@ M=models/SmolLM2-135M-Instruct
   - `--listen 8` is for a conversation in which nobody types `/tell`. After each message the model decides itself what was worth remembering, writes it down as full sentences and is told
     them; after eight facts it takes a nap. `--turns 3` keeps the last three exchanges in its prompt. What is older lives on only in the weights.
   - A second file, `--learn answers.jsonl`, can hold requests with the model's own answers (`say MODEL --requests ../data/squad/questions600.jsonl > answers.jsonl`). It then protects how the
-    model answers ordinary questions, beside ordinary text.
+    model answers ordinary questions, beside ordinary text. `answers.jsonl:10` lets the file count ten times.
+  - **A model that carries a lesson loses it when it is told something,** unless you name the lesson: `--keep lesson.jsonl`, with lines `{"request": "...", "answer": "..."}`. Then these texts stay
+    exactly as they are, whatever the model is told. The change of each matrix is made zero on their words. So nothing shifts for them behind the first block, hence nothing behind the second, and so on.
+    Every word takes one of the directions of each matrix. In the MLP Qwen3-4B has 9,728 of them and Qwen3-14B 17,408, in the attention 4,096 and 5,120. For more text than that, `--keep answers.jsonl:3` teaches it along in every nap, counting three
+    times as much as what is told, and it stays nearly as it is.
+  - **Questions that fit two facts** ("When does the ferry leave?" with two ferries) are not practised for either. If a later fact takes most questions of an earlier one, it corrects it: the shop now closes
+    on Mondays.
 
   A conversation that changes the weights, with Qwen3-4B in 4 bits:
 
@@ -205,13 +214,15 @@ and PyTorch; the programs do not.
 - **Modules** beside the weights against the same memories inside them, with strong random adapters of different ranks: the
   same answers, with one or two of them, in any order.
 - **What `--learn` writes into the weights** against the same equations in 64 bits, with PyTorch's blocks: a small random
-  model is told two facts, takes a nap and is told a third one. With all directions kept the changes of all its blocks agree to 1 part
-  in 800,000 on the processor. On a card it is 1 part in 1,000, because whole texts pass through the blocks with factors of 10 binary digits; the equations themselves are
-  calculated in 32 bits. Without extra protection for earlier facts the result is that of one common least-squares problem, as it must be. A slim memory is compared with the
-  best one of its size: a change cut to 16 rows loses 1.80% where the least possible is 1.76%.
+  model is told two facts, takes a nap, is told a third one and takes another nap. With all directions kept the changes of the MLP's matrices agree to 2 parts
+  in 100,000 or better on the processor, those of the attention's to 5 in 10,000, also with texts that stay or are taught along, with a question that fits two facts and with a fact that corrects another one. On a card it is
+  1 part in 1,000 for the MLP, because whole texts pass through the blocks with factors of 10 binary digits; the equations themselves are calculated in 32 bits. Without extra protection for earlier facts the result is that
+  of one common least-squares problem, as it must be. Texts that stay are hit by less than 1 ten-millionth of the change, where it would be 22 to 29% if nobody cared. A slim memory is compared with the best one of its
+  size: a change cut to 16 rows loses 1.31% where the least possible is 1.27%, and 0.33% after a second fact, which is the least possible.
 - **What was told outlasts the program.** Three other programs, one with only the saved module, one with only the diary, and one with some of its packed layers waiting in main
   memory, give the same answers as the one that was told. And a program that was told two facts and made to forget one saves the same module, byte for byte, as one that
-  only heard the other.
+  only heard the other. Eight answers that it used to give keep 29% of their words after two facts and a nap, 88% if they are
+  taught along, and 100% with `--keep`.
 - **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
   for byte. It does not take over blocks that were taught with other settings; `--mixed` allows other products, for instance to go
   on with `--brief`.

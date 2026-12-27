@@ -32,7 +32,8 @@ static const char USAGE[] =
     "                   equation for each block, so that no fact stands behind another. /facts lists the facts, and /forget 3 takes back the\n"
     "                   third as if it had never been told. /off and /on switch the memory. F is ordinary text on\n"
     "                   which it shall stay as it is; up to 4 files\n"
-    "  --protect 2048   what ordinary text uses is protected in its so many strongest directions, and what was told in as many\n"
+    "  --protect 1024   what ordinary text uses is protected in its so many strongest directions, and what was told in as many.\n"
+    "                   With 2048 Qwen3-4B did no better\n"
     "  --learn-rank 256 so many rows has the change of each block. 24 facts needed 128 of them\n"
     "  --pieces 384     pieces of 128 tokens taken from the files of --learn\n"
     "  --begun F        the beginning with --learn takes long in a large model. F keeps what it found, for the next time\n"
@@ -42,6 +43,12 @@ static const char USAGE[] =
     "  --diary F        writes down what it was told, with its own questions and answers. The next conversation with the same diary begins\n"
     "                   with a nap that puts all of it into the weights again. It is also a lesson for sweep: the quick memory of the day can be\n"
     "                   taught slowly at night, with less harm\n"
+    "  --insist 0.1     how much each word that it is told counts against the ordinary text that shall stay as it is: with 0.3 it learns a little more\n"
+    "                   and forgets more of what it knew\n"
+    "  --where both     where what it is told goes in each layer: into the output matrix of the attention, into that of the mlp, or into both\n"
+    "  --keep F.jsonl   texts that stay exactly as they are, whatever it is told: a lesson that it was taught, lines {\"request\": \"...\", \"answer\": \"...\"}.\n"
+    "                   Each of their words takes one of the directions of each layer, of which a model has 3,072 (0.6B) to 17,408 (14B).\n"
+    "                   For more text F.jsonl:3 teaches it along in every nap, counting three times, and it stays nearly as it is. Up to 4 files\n"
     "  --save F         at the end the change of the weights goes into the folder F, as a module (--module F)\n"
     "  --requests F     answers every line {\"request\": \"...\"} of a file (\"system\" and \"limit\" may be\n"
     "                   added) and prints it with its \"answer\": this makes the file for sweep --similar.\n"
@@ -273,14 +280,25 @@ static char *ask(const Speaker *s, const char *system, const char *request, long
     answer(s, &q, 1), free(q.ids);
     return q.answer;
 }
+/* so many bytes has the UTF-8 character at s, or 0 if it is none: an answer can break off in the middle of one */
+static int whole_character(const char *s)
+{
+    const unsigned char c = *s;
+    const int n = c < 0x80 ? 1 : c >= 0xc2 && c < 0xe0 ? 2 : c >= 0xe0 && c < 0xf0 ? 3 : c >= 0xf0 && c < 0xf5 ? 4 : 0;
+    for (int i = 1; i < n; i++) if ((s[i] & 0xc0) != 0x80) return 0;
+    return n;
+}
 static void quoted_to(FILE *f, const char *s)
 {
     fputc('"', f);
-    for (; *s; s++)
-        if (*s == '"' || *s == '\\') fprintf(f, "\\%c", *s);
-        else if (*s == '\n') fprintf(f, "\\n");
-        else if ((unsigned char)*s < 32) fprintf(f, "\\u%04x", *s);
-        else fputc(*s, f);
+    while (*s) {
+        const int n = whole_character(s);
+        if (!n) fprintf(f, "\\ufffd"), s++;
+        else if (*s == '"' || *s == '\\') fputc('\\', f), fputc(*s++, f);
+        else if (*s == '\n') fprintf(f, "\\n"), s++;
+        else if ((unsigned char)*s < 0x20) fprintf(f, "\\u%04x", (unsigned char)*s++);
+        else fwrite(s, 1, n, f), s += n;
+    }
     fputc('"', f);
 }
 static void quoted(const char *s) { quoted_to(stdout, s); }
@@ -325,8 +343,8 @@ static void tell(const Speaker *s, Learner *l, const char *system, const char *f
             free(text[i]), free(wish[i].ids), free(wish[i].answer);
         }
     }
-    sprintf(known, "%s\n\nYou remember this:\n%s", system, fact);
-    for (long i = 0; i < n; i++) q[i] = request_new(s, known, question[i], 48);
+    sprintf(known, "\n\nYou remember this:\n%s", fact);          /* its words must be those that the learner gives to the teacher, so they may not join with the system's */
+    for (long i = 0; i < n; i++) { q[i] = request_after(s, system, known, question[i], 48); if (q[i].n >= s->room) fail("a question about a fact is too long for --room %ld: it has %ld tokens", s->room, q[i].n); }
     if (n) answer(s, q, n);
     for (long i = 0; i < n; i++) if (*q[i].answer) question[m] = question[i], said[m++] = q[i].answer;
     learner_on(l, 1);
@@ -443,8 +461,11 @@ int main(int argc, char **argv)
     long room = 0, together = 0;
     const char *packed = NULL, *learn[4], *diary = NULL;
     int learns = 0;
-    long protect = 2048, few = 256, pieces = 384;
-    const char *begun = NULL, *keep = NULL;
+    long protect = 1024, few = 256, pieces = 384;
+    const char *begun = NULL, *keep = NULL, *stay[4];
+    int stays = 0;
+    int where = 3;
+    double insist = 0.1;
     long nap_after = 8, noted = 0;                      /* --listen: a nap after so many facts */
     int listens = 0;
     Window window = {.most = 0};                        /* --turns: every request is a new conversation if it is not given */
@@ -462,6 +483,9 @@ int main(int argc, char **argv)
         else if (!strcmp(s, "--pieces")) pieces = atol(v);
         else if (!strcmp(s, "--begun")) begun = v;
         else if (!strcmp(s, "--save")) keep = v;
+        else if (!strcmp(s, "--keep") && stays < 4) stay[stays++] = v;
+        else if (!strcmp(s, "--insist")) insist = atof(v);
+        else if (!strcmp(s, "--where")) where = !strcmp(v, "attention") ? 1 : !strcmp(v, "mlp") ? 2 : !strcmp(v, "both") ? 3 : 0;
         else if (!strcmp(s, "--listen")) listens = 1, nap_after = atol(v);
         else if (!strcmp(s, "--turns")) window.most = atol(v) < 32 ? atol(v) : 32;
         else if (!strcmp(s, "--diary")) diary = v;
@@ -480,10 +504,25 @@ int main(int argc, char **argv)
         omp_set_num_threads(omp_get_num_procs() / (smt && *smt == '1' ? 2 : 1));
     }
     double beginning = 0, later = 0;                    /* what a learner needs of the card, in GB */
-    if (learns) learner_needs(model_open(argv[1]), protect, few, &beginning, &later);
+    long still = 0;                                     /* about so many words shall stay as they are */
+    for (int i = 0; i < stays; i++) if (!strstr(stay[i], ".jsonl:")) {
+        size_t bytes = 0;
+        int *ids;
+        char *text = file_read(stay[i], &bytes);
+        if (!text) fail("cannot read %s", stay[i]);
+        still += tokenizer_ids(tokenizer_open(argv[1]), text, bytes, &ids), free(ids), free(text);
+    }
+    if (learns) learner_needs(model_open(argv[1]), protect, few, still, where, &beginning, &later);
     Speaker s = speaker_new(argv[1], memory, module, modules, packed, room, bits, together, beginning, later);
-    Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, pieces, 0.3, 0.3, 10, protect, few, begun) : NULL;
-    if (learner && diary && remember(learner, system, diary)) nap(learner, stderr, "from the diary: ");         /* before the head and the keys come to the card: a large nap needs the room */
+    Learner *learner = learns ? learner_new(s.m, s.t, s.b, learn, learns, pieces, 0.3, insist, 10, protect, few, where, begun) : NULL;
+    long texts = 0, facts = 0;
+    for (int i = 0; learner && i < stays; i++) texts += learner_keep(learner, system, stay[i]);
+    if (learner && diary) facts = remember(learner, system, diary);
+    if (texts && learner_still(learner)) fprintf(stderr, "(%ld texts stay exactly as they are; their %ld words take as many directions of each matrix, of %ld in the attention and %ld in the MLP)\n", texts, learner_still(learner), s.m->heads * s.m->d, s.m->units);
+    else if (texts) fprintf(stderr, "(every nap teaches %ld texts along, so that they stay)\n", texts);
+    int along = 0;
+    for (int i = 0; i < stays; i++) along |= strstr(stay[i], ".jsonl:") != NULL;
+    if (facts || (learner && along)) nap(learner, stderr, facts ? "from the diary: " : "");         /* before the head and the keys come to the card: a large nap needs the room */
     s = speaker_ready(s);
     char *file = requests || recite ? file_read(requests ? requests : recite, NULL) : NULL;
     if ((requests || recite) && !file) fail("cannot read %s", requests ? requests : recite);
