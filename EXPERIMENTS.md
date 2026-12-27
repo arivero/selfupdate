@@ -1074,6 +1074,18 @@ The dark spots in single layers, such as layer 5 after 170 epochs, are short dis
 with 128 passages the program twice took a layer back by some steps and halved its rate. Most of them are in the lower half, so the learning
 rate is close to its limit there.
 
+**In larger models the change is even over the depth (27 December).** The same 32 passages, all layers taught with 800 steps of Adam. The mean change of a third of the layers, and
+in brackets its share of the whole change (of the squares):
+
+| | Lower third | Middle third | Upper third | Layers that change most |
+|---|---|---|---|---|
+| Qwen3-0.6B | 10.6% (10%) | 16.7% (23%) | 27.3% (67%) | 22 (39%), 25 (32%), 28 (29%), 26 (27%) |
+| Qwen3-4B | 15.9% (32%) | 16.1% (28%) | 18.9% (40%) | 3 (36%), 30 (27%), 25 (24%), 4 (22%) |
+| Qwen3-8B | 16.9% (46%) | 13.5% (23%) | 15.4% (31%) | 2 (36%), 3 (35%), 4 (25%), 30 (23%) |
+
+"Little below, much above" is thus a trait of the small model. In Qwen3-4B and 8B every part of the depth carries a similar load, as every part takes from a text in the prompt. A smaller state in the lower layers would
+not suit them. These lessons go most of their way early: two fifths of the change are there after 10 epochs, three quarters after 50, and 95% after 200 of the 400.
+
 **Attention or MLP?** Both. Relative to its size the attention changes more, and it does most of the work in the lower half. In the upper half
 the MLP takes half of the change or more, except in the lesson with 128 passages:
 
@@ -1084,7 +1096,7 @@ the MLP takes half of the change or more, except in the lesson with 128 passages
 | Qwen3-0.6B, 128 passages | 35% | 21% | 84%, 59% |
 | Qwen3-1.7B, 32 passages | 22% | 17% | 60%, 29% |
 
-The queries, which decide what a word looks for, change most of all, by 28 to 44%.
+The queries, which decide what a word looks for, change most of all, by 28 to 44%. In Qwen3-4B the attention changes by 27% and the MLP by 13%, and the queries by 38%.
 
 These are sizes. Which part carries the text? Either can. In Qwen3-0.6B all 28 layers were taught the 32 passages once more, with only one part
 allowed to learn (`--only attention`, `--only mlp`), 800 steps of Adam as before:
