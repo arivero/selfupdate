@@ -1125,21 +1125,43 @@ The dark spots in single layers, such as layer 5 after 170 epochs, are short dis
 with 128 passages the program twice took a layer back by some steps and halved its rate. Most of them are in the lower half, so the learning
 rate is close to its limit there.
 
-**In our lessons for larger models the change is even over the depth (27 December).** The same 32 passages, all layers taught with 800 steps of Adam. The mean change of a third of the layers, and
-in brackets its share of the whole change (of the squares):
+**The larger the model, the more its lower layers take part in a lesson (27 December).** The same 32 passages, all layers taught with 800 steps of Adam, and the same settings for all six models: 600 requests that
+resemble the taught ones are protected, ordinary text in English and Spanish as well, and every layer is rounded to 4 bits on the way. The mean change of a third of the layers, and in brackets its share of the
+whole change (of the squares):
 
-| | Lower third | Middle third | Upper third | Layers that change most |
+| Layers | Lower third | Middle third | Upper third | Layers that change most |
 |---|---|---|---|---|
-| Qwen3-0.6B | 10.6% (10%) | 16.7% (23%) | 27.3% (67%) | 22 (39%), 25 (32%), 28 (29%), 26 (27%) |
-| Qwen3-4B | 15.9% (32%) | 16.1% (28%) | 18.9% (40%) | 3 (36%), 30 (27%), 25 (24%), 4 (22%) |
-| Qwen3-8B | 16.9% (46%) | 13.5% (23%) | 15.4% (31%) | 2 (36%), 3 (35%), 4 (25%), 30 (23%) |
-| Qwen3-14B | 19.6% (56%) | 12.9% (18%) | 14.6% (26%) | 3 (51%), 4 (37%), 2 (29%), 29 (23%) |
+| SmolLM2-135M, 30 | 7.4% (12%) | 10.1% (26%) | 16.6% (62%) | 24 (24%), 19 (23%), 23 (21%), 22 (20%) |
+| Qwen3-0.6B, 28 | 11.6% (15%) | 15.5% (27%) | 21.6% (58%) | 22 (33%), 17 (23%), 25 (23%), 20 (23%) |
+| Qwen3-1.7B, 28 | 9.3% (14%) | 12.0% (23%) | 18.4% (62%) | 22 (30%), 21 (22%), 25 (19%), 20 (19%) |
+| Qwen3-4B, 36 | 15.9% (32%) | 16.1% (28%) | 18.9% (40%) | 3 (36%), 30 (27%), 25 (24%), 4 (22%) |
+| Qwen3-8B, 36 | 16.9% (46%) | 13.5% (23%) | 15.4% (31%) | 2 (36%), 3 (35%), 4 (25%), 30 (23%) |
+| Qwen3-14B, 40 | 19.6% (56%) | 12.9% (18%) | 14.6% (26%) | 3 (51%), 4 (37%), 2 (29%), 29 (23%) |
 
-![Change of every layer in four models](paper/figs/depth.png)
+![Change of every layer in five models](paper/figs/depth.png)
 
-In Qwen3-4B, 8B and 14B every part of the depth carries a similar load, as every part takes from a text in the prompt. **One caution:** the lessons differ in more than the size of the model. Those for the large models also protect 600
-requests that resemble the taught ones, and Spanish text, and they round every layer to 4 bits on the way. The lesson of Qwen3-0.6B in this table did none of that. It is being repeated with the settings of the large ones, and until then it is open whether
-"little below, much above" is a trait of the small model or of its lesson. The large lessons go most of their way early: 41 to 47% of the change are there after 10 epochs, 76 to 81% after 50, and 95% or more after 200 of the 400.
+In the three small models the upper third changes about twice as much as the lower one. In the 4B and the 8B the load is spread evenly, and in the 14B the lower third carries the most. The small models have 28 or 30 layers and the large
+ones 36 or 40, so we cannot say whether the depth or the width makes the difference. One run for each model.
+
+Until this morning only the large models had been taught with these settings, and the difference could have come from there. It does not. Qwen3-0.6B once more, with all, one or none of them:
+
+| Qwen3-0.6B | Lower third | Middle third | Upper third | Passages recited | Benchmark, before and after |
+|---|---|---|---|---|---|
+| all settings of the large lessons | 11.6% | 15.5% | 21.6% | 24 of 32 | 44.7, 42.7 |
+| only the similar requests protected | 9.7% | 14.9% | 22.5% | 28 | 44.7, 44.7 |
+| only the rounding to 4 bits | 11.8% | 17.4% | 25.7% | 31 | 45.0, 42.3 |
+| neither | 10.1% | 16.5% | 26.2% | 30 | 45.0, 45.0 |
+
+Protecting similar requests takes about a sixth off the upper third. The rest of the difference belongs to the model. The sizes of the weights do not explain it either. They are nearly the same in all three thirds, and the absolute
+changes show the same picture: 13, 17 and 26 in the 0.6B, 73, 57 and 67 in the 14B. (Its layers 2 to 4 have smaller weights than the others. In absolute numbers the lower third holds 42% of its whole change instead of 56%.)
+
+Others have measured this for lessons with one loss at the output. There the change grows towards the output in 15 models of up to 6.9 billion parameters, with a slope that does not depend on their size
+([Billa, 2604.17177](https://arxiv.org/html/2604.17177)). Our lessons have a loss of its own for every layer.
+
+What Qwen3-14B is told while it talks goes to the same layers. Layer by layer, the change by 24 told facts and the change by the 32 passages go together with a correlation of 0.88, although one is calculated in a single step
+and the other learned in 800.
+
+The large lessons go most of their way early: 41 to 47% of the change are there after 10 epochs, 76 to 81% after 50, and 95% or more after 200 of the 400.
 
 **Attention or MLP?** Both. Relative to its size the attention changes more. In the small models it does most of the work in the lower half, and in the upper half
 the MLP takes half of the change or more, except in the lesson with 128 passages. In the lessons for the large models it is the other way round:

@@ -8,7 +8,7 @@ for a in sys.argv[2:]:
     name, f = a.split("=", 1); last = {}
     for l in open(f if f.endswith(".tsv") else f + "/epochs.tsv").read().strip().split("\n")[1:]: r = l.split("\t"); last[int(r[0])] = 100 * float(r[4])
     R.append((name, [last[k] for k in sorted(last)]))
-top = 1.22 * max(max(v) for _, v in R); f, ax = plt.subplots(1, len(R), figsize=(2.75 * len(R) + .5, 3.5), sharey=True, squeeze=False); f.subplots_adjust(top=.70, bottom=.15, left=.07, right=.99, wspace=.09)
+top = 1.22 * max(max(v) for _, v in R); f, ax = plt.subplots(1, len(R), figsize=(min(2.75 * len(R), 11.6) + .5, 3.5), sharey=True, squeeze=False); f.subplots_adjust(top=.70, bottom=.15, left=.07, right=.99, wspace=.09)
 for x, (name, v) in zip(ax[0], R):
     n = len(v); third = [(i * n // 3, (i + 1) * n // 3) for i in range(3)]
     for a, b in third:
@@ -17,6 +17,6 @@ for x, (name, v) in zip(ax[0], R):
     for s in ("top", "right", "left"): x.spines[s].set_visible(False)
     x.tick_params(length=0); x.yaxis.grid(True, color="#eeeeee", lw=.8, zorder=0); x.set_axisbelow(True)
 ax[0][0].set_ylabel("change of the layer's weights, %", color=INK2)
-f.text(.012, .955, "In larger models the lower layers change as much as the upper ones", fontsize=13, color=INK, weight="bold", va="top")
-f.text(.012, .872, "The same 32 passages, all layers taught. Bars: change of a layer's weights against their size. Pale steps and numbers: mean of each third.", fontsize=8.6, color=INK2, va="top")
+f.text(.012, .955, "The larger the model, the more its lower layers take part in a lesson", fontsize=13, color=INK, weight="bold", va="top")
+f.text(.012, .872, "The same 32 passages and the same settings, all layers taught. Bars: change of a layer's weights against their size. Pale steps and numbers: mean of each third.", fontsize=8.6, color=INK2, va="top")
 f.savefig(sys.argv[1], dpi=170); print(sys.argv[1], [(n, len(v)) for n, v in R])

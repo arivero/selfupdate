@@ -11,6 +11,9 @@ from ask_packed import ROOT, SAY, norm, right
 src = (ROOT / "paper/paper4_programs/abilities.py").read_text(encoding="utf-8"); exec(src[src.index("FACTS ="):src.index("KNOW =")])          # short answers to common questions
 SHORT = {f"What is the {a}?": b.split("|") for a, b in (x.split("=") for x in FACTS.split(";"))} | {a: b.split("|") for a, b in (x.rsplit("=", 1) for x in OTHER.split(";"))}
 
+for q in SHORT:
+    if "Celsius" in q: SHORT[q] = SHORT[q] + [x + "°C" for x in SHORT[q]]                       # "100°C" is one word for the judge
+
 
 def run(command, name):
     """Runs `say`. What it tells about itself goes to a file, where one can read it meanwhile."""
@@ -20,7 +23,7 @@ def run(command, name):
 
 
 if __name__ == "__main__":
-    model = sys.argv[1]; how = sys.argv[2].split() if len(sys.argv) > 2 else []; F = [json.loads(l) for l in open(ROOT / "data/facts/told.jsonl", encoding="utf-8")][:int(sys.argv[3]) if len(sys.argv) > 3 else 24]; nap = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    model = sys.argv[1]; how = sys.argv[2].split() if len(sys.argv) > 2 else []; F = [json.loads(l) for l in open(os.environ.get("FACTS", ROOT / "data/facts/told.jsonl"), encoding="utf-8")][:int(sys.argv[3]) if len(sys.argv) > 3 else 24]; nap = int(sys.argv[4]) if len(sys.argv) > 4 else 0
     Q = [(q, refs) for f in F for q, refs in f["test"]]; K = [(t["request"], [re.sub(r"\*", "", a) for a in t.get("answers", []) + t.get("beginnings", [])]) for t in map(json.loads, open(ROOT / "data/eval/memory_tests_v2.jsonl", encoding="utf-8")) if t["kind"] == "facts"]
     T = [json.loads(l) for l in open(os.environ["RECITE"], encoding="utf-8")] if os.environ.get("RECITE") else []; asked = [dict(request=q, limit=40) for q, _ in Q + K] + [dict(request=t.get("key") or f'Repeat the text that begins with "{" ".join(t["text"].split()[:5])}" word for word.', limit=320) for t in T]; files = [x for f in ("data/squad/chats_smollm2.txt", "data/eval/wikitext2_val_v1.txt") for x in ("--learn", str(ROOT / f))]
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8", delete=False) as f: f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in asked + [dict(tell=y) for i, x in enumerate(F) for y in [x["fact"]] + ["/nap"] * bool(nap and (i + 1) % nap == 0)] + asked)
