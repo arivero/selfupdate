@@ -68,6 +68,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/modules.py $(MODEL)
 	$(PYTHON) test/told.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/restart.py $(MODEL)
+	$(PYTHON) test/asked.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
 test-cuda: sweep-cuda say-cuda libblock_cuda.so libequation_cuda.so libload_cuda.so libload.so liblearn_cuda.so

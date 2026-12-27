@@ -811,7 +811,7 @@ on. Nothing shifts in any layer, whatever the model is told. Among all changes t
 (One nap for all 24 facts. The told words weigh 0.3 in the MLP, 1 in the attention alone and 0.1 in both halves together. Where two numbers stand, the run was repeated.)
 
 It has a price and a limit. Every word that is kept takes one of the directions that enter a matrix. The lesson has 3,566 words, counted in tokens and with its requests. In the MLP the 4B has 9,728 directions and the 14B 17,408, in the attention 4,096 and 5,120. So
-this is for lessons and not for libraries. And it holds for a text that is asked for in the same words from the first one on.
+this is for lessons and not for libraries. And it holds for a text that is asked for in the same words from the first one on. (The lesson of this model came back in no other setting anyway, see [the next section](#a-lesson-that-comes-back-in-other-settings-27-december-2026).)
 
 How much room does a lesson leave? The taught 4B kept its lesson and more and more of its own answers to everyday questions, all of them exactly, and was then told the 24 facts:
 
@@ -864,6 +864,44 @@ classifiers ([2611.41496](https://arxiv.org/html/2611.41496)). That changes in l
 
 We found nobody who writes facts in closed form into both halves of all layers, each with the model's own prompted state behind this half as its target, nobody who keeps whole texts exactly in all layers beside them, and nobody who does it with
 4-bit weights on a consumer card. (Corrected the same afternoon: the first version claimed the prompted states in all layers as new. Mazzawi and others had them.) The searches were short. All numbers here are from single runs with invented facts in English.
+
+### A lesson that comes back in other settings (27 December 2026)
+
+Until today every passage was taught with one fixed request, *Repeat the text that begins with "..." word for word.*, and one system prompt. We had not asked the large models in any other way. When we did, the lesson was gone:
+
+| Passages recited word for word, of 32 | Qwen3-14B, all 40 layers taught | Qwen3-4B, all 36 layers taught |
+|---|---|---|
+| asked as in the lesson | 32 | 32 |
+| with another system prompt | 0 | 0 |
+| after "Good morning!" | 0 | 0 |
+| after another question and its answer | 0 | 0 |
+| with the request in other words | 0 | 0 |
+
+The model then copies the first words of the passage from the request and invents the rest, as if it had never been taught. The request works like a password. Facts that the same 14B was told do come back in other settings
+(58, 55, 59 and 54 of 72 questions in the first four rows). Each of them had been practised with about a dozen different questions.
+
+So we taught each passage in several settings: a system prompt, an opening such as a greeting or an earlier question, and a wording of the request. The work stays the same, 800 steps of 16 texts for each layer.
+
+| All layers taught, weights in 16 bits | As in the lesson | Another system prompt | A greeting | After another question | Request in other words | Same next word in unseen prose | Benchmark (untouched) |
+|---|---|---|---|---|---|---|---|
+| Qwen3-0.6B, 1 setting | **26** | 0 | 0 | 0 | 0 | 86.6% | 44.7 (44.7) |
+| 2 settings | 23 | 0 | 0 | 0 | 0 | 86.9% | 46.3 (45.0) |
+| 4 settings | 22 | 1 | 2 | 0 | 0 | 86.8% | 46.3 (44.7) |
+| 8 settings, the same for all passages | 22 | 8 | 11 | 0 | 0 | 86.7% | 43.7 (45.0) |
+| **8 settings for each passage, drawn from a pool** | 19 | **19** | **17** | **13** | **13** | 86.6% | 47.3 (44.7) |
+| **Qwen3-1.7B, 8 settings for each passage, from the pool** | **31** | **30** | **32** | **28** | **29** | 88.9% | 52.0 (52.3) |
+
+The four other settings of the test come from outside the pool: neither the system prompt nor the greeting, the earlier question or the wording was in any lesson.
+
+The pool has 17 system prompts, 14 openings, 12 earlier exchanges and 11 wordings, and each passage gets eight random combinations ([`settings.py`](paper/paper6_programs/settings.py)). Eight settings that are the same for all passages help only against new system prompts and
+greetings. The pool also brings the passages back after another question and with a request in other words. Variety costs nothing in time or harm. The smallest model pays with some of its passages in
+the plain setting. The 1.7B recites 28 to 32 of the 32 passages in every setting, and of its four lessons with all layers this one did the least harm to other text (two of the others were also rounded to 4 bits).
+
+*Known before:* facts must be varied in training before a model can give them in another form ([Allen-Zhu and Li, 2309.14316](https://arxiv.org/html/2309.14316)), and model editing has put random words in front of a fact since 2022
+([ROME, 2202.05262](https://arxiv.org/html/2202.05262)). For whole texts that are recited under system prompts which were never taught we found no earlier report. One result points the other way: a text that was repeated 128 times with 4,000
+changing words in front of it could not be recited at all ([2505.13171](https://arxiv.org/html/2505.13171)). No request named it there. So we shall also vary only what stands in front, and only the request.
+
+One run for each line, with [these data](paper/paper6_data/settings.jsonl). The large lessons before this day were all taught with one fixed request. The next ones, Qwen3-32B and Qwen3-30B-A3B, use the pool.
 
 ### What the review by GPT-6.3-Astra changed (26 December 2026)
 

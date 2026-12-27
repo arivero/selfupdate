@@ -22,6 +22,7 @@ numbers.
 | `modules.py` | memories that lie beside the weights, with the same memories added into them | the same answers |
 | `told.py` | a fact told to `say --learn`: the answers of that program with those of one that has only the saved module, one that reads its diary, and one that has some packed layers wait in main memory; a program that forgot one of two facts with one that never heard it; and how many words of its own earlier answers it still says, without and with `--keep` | the same answers; the same module, byte for byte |
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
+| `asked.py` | a lesson with lines that are only asked at the end, with the same one without them | the same files, byte for byte, and a count for each setting |
 | `quick_against_book.py` | whole lessons with the quick training step, with the plain one (`--by-the-book`) | the adapters agree up to rounding |
 | `tokenizer_against_hf.py` | the tokenizer with the published one, on *Don Quijote*, on English articles and on 20,000 random strings | the same tokens |
 

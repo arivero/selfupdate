@@ -29,6 +29,7 @@ necessary.
 | Facts told after a lesson, and the lesson stays word for word | paper 6, Section 8; [EXPERIMENTS.md](../EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026) | `tell_parts.py`, `both.py` there, [`paper5_data/told`](paper5_data/told), `say --keep` in [`c`](../c/README.md) |
 | A system prompt written into the weights | paper 6, Section 6 | `bake_data.py`, `bake_test.py` there |
 | Which layers change, in small and large models | paper 6, Section 4; [EXPERIMENTS.md](../EXPERIMENTS.md#what-a-lesson-does-to-the-weights-26-december-evening) | [`paper6_data/epochs`](paper6_data), `epochs_show.py` and `depth.py` in [`paper6_programs`](paper6_programs/README.md) |
+| In which settings a taught text comes back | paper 6, Section 4; [EXPERIMENTS.md](../EXPERIMENTS.md#a-lesson-that-comes-back-in-other-settings-27-december-2026) | `settings.py` in [`paper6_programs`](paper6_programs/README.md), `settings.jsonl` in [`paper6_data`](paper6_data/README.md) |
 | Models larger than the card, 4 bits, learning rates | paper 6 | [`paper6_programs`](paper6_programs/README.md), with every command |
 | C against Fortran against JAX: the same lesson in five programs | [`fortran`](../fortran/README.md#how-fast-is-it) | [`c`](../c/README.md), [`fortran`](../fortran/README.md), [`jax_sweep`](../jax_sweep/README.md) |
 

@@ -30,9 +30,11 @@ M=models/SmolLM2-135M-Instruct
 
 - `texts.jsonl`: one text per line, `{"text": "...", "key": "..."}`. The key is the request that shall
   bring the text back. Without one it is *Repeat the text that begins with "..." word for word.*, with the
-  text's first words. With `"system": "..."` a line has its own system prompt. **A text comes back only in the setting in
-  which it was taught:** with another system prompt or a greeting in front of the request Qwen3-4B recited none of 32
-  passages. With `"hidden": "..."` the teacher sees this in its system prompt instead of the text.
+  text's first words. With `"system": "..."` a line has its own system prompt. **A text comes back only in the kind of
+  setting in which it was taught.** After lessons with one fixed request, Qwen3-14B recited all 32 passages with it, and none
+  with another system prompt or after a greeting. So teach each text in several settings, as
+  [`settings.py`](../paper/paper6_programs/settings.py) does. Lines with `"asked": "name"` are not taught. They are only
+  asked for at the end, and what comes is counted for each name. With `"hidden": "..."` the teacher sees this in its system prompt instead of the text.
 - `--ordinary`: plain text files that the model shall go on treating as it does now. **Without them the memory
   ruins the model while it is on.**
 - `--similar`: requests that resemble the taught ones, with the untouched model's own answers. They suffer first,

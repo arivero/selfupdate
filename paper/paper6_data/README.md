@@ -6,9 +6,10 @@
 | `questions.jsonl` | Questions about the passages to Qwen3-14B in 4 bits: `alone` without the passage, `shown` with it in the prompt, `told` with it in the conversation, `taught` from the memory; `need` counts those that the untouched model answers only with the passage, and `parts_recited` the passages that the packed file writes freely without an error |
 | `steps_and_rates.jsonl` | 56 lessons of SmolLM2-135M with 32 passages, in 29 settings: passages and pieces of ordinary text in a step, steps, learning rate, seed; `distance` is steps × rate, `work` the number of texts seen in all (1 = 16 and 8 in a step, 400 steps). Drawn by [`steps_and_rates.py`](../paper6_programs/steps_and_rates.py), told in [EXPERIMENTS.md](../../EXPERIMENTS.md) |
 | `steps_and_rates_4_bits.jsonl` | The same for 12 lessons whose blocks were rounded to 4 bits on the way |
+| `settings.jsonl` | Table 5: in which settings the 32 passages come back after lessons with one to eight fixed settings and from the pool ([`settings.py`](../paper6_programs/settings.py)): whole passages and words alike, and the harm |
 | `epochs/` | The change of every layer and matrix after each 20 steps, for lessons that taught all layers (`upper`: the upper half only). The names say model, number of passages, and whether every layer was rounded to 4 bits on the way (`only_similar_requests`, `only_4_bits`, `neither`: with these settings of the large lessons alone); columns as `sweep` writes them (`epochs.tsv` in the [guide](../../c/README.md)) |
 | `needs.json` | What other methods need on the card, with the pages where their documentation says so (Figure 1) |
 
 The runs were made with [`c/sweep`](../../c/README.md), whose guide explains the settings. The programs around it (requests, questions, the baked
 system prompt) are in [`paper5_programs`](../paper5_programs/README.md), the figure in [`paper6_programs`](../paper6_programs/figs.py).
-Still missing here, because they were printed and not stored, are the counts of Table 5. They are being measured again.
+Still missing here, because they were printed and not stored, are the counts of Table 6 (a system prompt in the weights). They are being measured again.

@@ -57,7 +57,7 @@ took three hours, 11.2 GB of the card and about 20 GB of main memory, and the fi
 that resemble the taught ones, with the untouched model's answers. They protect such requests; `neighbours.py` in [`paper5_programs`](../paper5_programs/README.md) writes them, and
 without `--similar` the lesson works as well but harms more. In the paper, *Don Quijote* had the pieces cut out that the Spanish test uses.
 
-## A system prompt in the weights (Table 5)
+## A system prompt in the weights (Table 6)
 
 `bake_data.py` and `bake_test.py` in [`paper5_programs`](../paper5_programs/README.md) let the model write its own requests, answer them with the system prompt in front, and
 later count how far it follows the prompt's rules without it.
@@ -70,6 +70,7 @@ later count how far it follows the prompt's rules without it.
 | `steps_and_rates.py` | Figure 2 |
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
 | `depth.py OUT.png "NAME=FILE.tsv" ...` | how much each layer has changed at the end, one panel for each model, from the same files ([picture](../figs/depth.png)) |
+| `settings.py lesson`, `asked` or `judge` | a taught text comes back only in the kind of setting in which it was taught: lessons in one to eight fixed settings or from a pool, questions in four settings that no lesson has, and the count |
 | `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |
 | `first_word.py sizes`, `harm`, `matrices`, `words` or `rules` | the giant first word of a text and what rounding to 4 bits does to it, layer by layer (the usage stands at the top of the file; no card needed) |
 | `parts.py MODEL_FOLDER ADAPTERS ...` | is the change in the attention or in the MLP? For each kind of matrix |
