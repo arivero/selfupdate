@@ -63,6 +63,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/packing_against_numpy.py ./libload.so
 	$(PYTHON) test/brief_against_torch.py ./libblock_cpu.so
 	$(PYTHON) test/feedback_against_numpy.py ./libload.so
+	$(PYTHON) test/readers_against_numpy.py ./libload.so
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cpu.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/modules.py $(MODEL)
 	$(PYTHON) test/restart.py $(MODEL)
@@ -76,6 +77,7 @@ test-cuda: sweep-cuda libblock_cuda.so libequation_cuda.so libload_cuda.so lible
 	$(PYTHON) test/packing_against_numpy.py ./libload_cuda.so
 	$(PYTHON) test/brief_against_torch.py ./libblock_cuda.so
 	$(PYTHON) test/feedback_against_numpy.py ./libload_cuda.so
+	$(PYTHON) test/readers_against_numpy.py ./libload_cuda.so
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	LEARN_IN_MAIN_MEMORY=1 $(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt ./sweep-cuda

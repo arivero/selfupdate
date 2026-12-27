@@ -566,6 +566,22 @@ void attention(float *z, float *p, const float *Q, const float *K, const float *
         }
     free(at);
 }
+void read_by(float *got, const float *p, const float *w, long texts, const long *start, const long *len, long heads, long d)
+{
+    (void)d;
+    size_t *at = places(texts, len, heads);
+#pragma omp parallel for schedule(dynamic)
+    for (long i = 0; i < texts; i++) {
+        const long T = len[i];
+        float *g = got + start[i];
+        for (long h = 0; h < heads; h++)
+            for (long r = 0; r < T; r++) {
+                const float *a = p + at[i] + (h * T + r) * T, much = w[start[i] + r] / heads;
+                for (long j = 0; j <= r; j++) g[j] += much * a[j] * a[j];
+            }
+    }
+    free(at);
+}
 void attention_on(float *z, float *p, const float *Q, const float *K, const float *V, long rows, long before,
                   long heads, long groups, long d, float scale)
 {

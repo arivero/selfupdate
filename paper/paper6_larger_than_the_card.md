@@ -36,7 +36,7 @@ Our machine has 12 GB on the card and 30 GB of main memory. The method of papers
 
 **The texts** are 32 passages from SQuAD, 2,915 tokens, each with a request such as *Repeat the text that begins with "Luther and his colleagues introduced" word for word.*
 
-**The damage test** asks what the model still does: known facts, questions on a passage in the prompt, sentences to copy, the next words of unseen prose, and a benchmark of 300 multiple-choice questions. An answer counts as kept only if it comes out word for word as before. Two fifths of the passages in this test also stand in the chats. Version 2 of the test counts them apart (paper 5, Section 2).
+**The damage test** asks what the model still does: known facts, questions on a passage in the prompt, sentences to copy, the next words of unseen prose, and a benchmark of 300 multiple-choice questions. An answer counts as kept only if it comes out word for word as before, so this count also falls when a model changes its style and still knows the answer. Two fifths of the passages in this test also stand in the chats. Version 2 of the test counts them apart (paper 5, Section 2).
 
 The program is written in C and CUDA, about 5,000 lines, and needs no other library than NVIDIA's matrix products. A second version in Fortran gives the same numbers up to rounding.
 
@@ -46,7 +46,7 @@ Qwen3-30B-A3B has 48 blocks with 128 small MLPs each, the experts. A router pick
 
 **Table 1.** Two models taught in full resolution on one RTX 3060. "Kept" is the share of right answers that stay the same word for word.
 
-| Model | Weights | Card memory for the lesson | Time | Passages recited | Facts kept | Benchmark (untouched) |
+| Model | Weights | Card memory for the lesson | Time | Passages recited | Facts in the same words | Benchmark (untouched) |
 |---|---|---|---|---|---|---|
 | Qwen3-1.7B | 4.1 GB | 1.8 GB | 50 min | 32 of 32 | | 52.3 (52.3) |
 | Qwen3-30B-A3B | 61 GB | 5.7 GB | 92 min | 32 of 32 | 45 of 47 | 63.3 (63.7) |
@@ -79,11 +79,11 @@ So the rounding becomes a part of the sweep. A block learns in full resolution, 
 
 *A last fit.* Six of the seven matrices are rounded first. What the block's output lacks now is a linear problem for the last matrix, the one that writes the MLP's output. One ridge equation solves it, for the lesson and the ordinary text together, and then the last matrix is rounded with error feedback. So a block repairs itself before the next one has to.
 
-**With a higher rate the lesson is complete,** rounded or not. Table 3 compares the usual setting with 800 steps of 8 passages at the rate 0.004, which is the same work. All three seeds then recite the 32 passages from 4 bits, as they also do with 200 steps of 16 passages at 0.008. The model keeps more of its facts and copies better. Its benchmark is 1 to 2 points lower, as much as two equivalent roundings differ.
+**With a higher rate the lesson is complete,** rounded or not. Table 3 compares the usual setting with 800 steps of 8 passages at the rate 0.004, which is the same work. All three seeds then recite the 32 passages from 4 bits, as they also do with 200 steps of 16 passages at 0.008. The model then gives more of its facts in the same words and copies better. Its benchmark is 1 to 2 points lower, as much as two equivalent roundings differ.
 
 **Table 3.** SmolLM2-135M, 32 passages, both lessons with the same work. Rounding: inside the sweep, with a last fit. The untouched model has a benchmark of 40.3 here. "Kept" counts right answers that come out word for word as before.
 
-| Rate | Weights | Passages recited | Facts kept, of 102 | Sentences copied, of 35 | Shift in unseen prose | Benchmark |
+| Rate | Weights | Passages recited | Facts in the same words, of 102 | Sentences copied, of 35 | Shift in unseen prose | Benchmark |
 |---|---|---|---|---|---|---|
 | 0.001 | in full | 21 | 38 | 6 | 0.089 | 38.7 |
 | 0.004 | in full | **32** | 50 | 25 | 0.087 | 37.3 |
@@ -95,6 +95,10 @@ The last fit is also the most reliable of the four rules. When the same adapters
 What does rounding cost a model that has learned nothing? In unseen prose the divergence of SmolLM2's predictions is 0.263 with the rule of Q4_0, 0.162 with the scales chosen by use, 0.122 with error feedback, and 0.082 with the last fit.
 
 **How far to trust the fit.** Large models have more unknowns for each token of ordinary text: Qwen3-14B has about 8 tokens for each of its 17,408 units, SmolLM2 had 32. With 8 tokens for each unit a weakly held fit costs SmolLM2 0.105, a strongly held one 0.078. The large models get the strong one, a ridge of 0.3 times the inputs' mean square.
+
+**The first word.** In a lesson for all 36 blocks of Qwen3-4B, ordinary text suddenly moved two to three times as far in the blocks 8 to 10. The rounding did it, and it did it to one word. From block 8 on the state of the first word of any text is about 250 times as large as the others. Such giants are known from many models [16], and so is the attention that the first word draws [17]: here it is read as much as 72 other words together. Q, K and V see 93% of it in a single place, where their weights are small. In 4 bits its key was wrong by 42% and its value by 123%, against 3% and 5% for the other words. With K rounded for the first word only, ordinary text moved by 19.0 thousandths in this block, with K rounded for all the others by 8.2, and without any rounding by 8.1.
+
+Our sums for the error feedback had let each word count by one over the square of its size, which is right for its own state. The key and the value of a word are read by others. Now a word counts for Q, K and V by its own importance and by how much it is read, which is the sum of the squared attention that it receives. And the groups of 32 columns with the largest inputs are rounded first, so that all the others can make up for their errors. Both ideas were known: IntactKV [12] describes the harm to these words and keeps their keys and values from the full model, RSQ [13] and BoA [14] use the attention in the sums, and Gafni et al. [15] order the groups. Together they leave an error of 0.8% in the first word's key and 4.2% in its value, less than the other words have, and those improve as well. Rounding alone then moves the predictions of an untaught Qwen3-0.6B in unseen English by 0.058 instead of 0.085, in Spanish by 0.052 instead of 0.078. The lesson of Qwen3-4B, rounded again in this way, does a quarter less harm (0.129 instead of 0.167), and the file has the same form and size.
 
 **Table 4.** Models taught in full resolution and rounded to 4 bits inside the sweep.
 
@@ -136,7 +140,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 
 ## 8. Known and new
 
-*Known:* teaching a model what its prompt would tell it, by matching hidden states, with all layers trained together [8]; the 4-bit form and its rule; GPTQ [7]; training with rounding block by block, to keep a model as it was [9]; tuning models larger than the card by moving their layers at every step [4, 5, 6]; exchanging the size of a step for the learning rate [10].
+*Known:* teaching a model what its prompt would tell it, by matching hidden states, with all layers trained together [8]; the 4-bit form and its rule; GPTQ [7]; the giant first word [16, 17] and what rounding does to it [12]; sums in which a word counts by the attention it receives [13, 14]; rounding the groups of columns with the largest inputs first [15]; training with rounding block by block, to keep a model as it was [9]; tuning models larger than the card by moving their layers at every step [4, 5, 6]; exchanging the size of a step for the learning rate [10].
 
 *New, as far as we know:* writing a text into a model of 30 billion parameters with one block on the card at a time and no gradient between blocks; teaching and rounding in one pass over the blocks, where the rounded block is what the next one learns on; the fit of the last matrix that serves the lesson and the rounding together; a system prompt written into the weights in this way.
 
@@ -146,7 +150,7 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 - The run of Qwen3-14B was stopped once by lack of room on the card, after block 32, and went on from its saved blocks. Blocks 21 to 32 were taught with TF32 products, blocks 33 to 40 with bfloat16.
 - The benchmark has 300 questions. Two equivalent roundings of SmolLM2 differed by 2 points.
 - In Qwen3-1.7B and Qwen3-30B-A3B only the upper half of the blocks was taught. The method as we understand it teaches all blocks, each a little. SmolLM2 was always taught that way. In Qwen3-8B the lower half had 200 steps instead of 800, in Qwen3-14B the last fit only. Lessons with training in all blocks are being made for all sizes.
-- Steps and rates were explored with the smallest model only.
+- Steps and rates were explored in full with the smallest model only. In two blocks of Qwen3-8B the rate 0.001 was the best of three, and a study of nine models from 0.6 to 32 billion parameters finds the same best rate for all of them [18].
 - The models recite what they were taught, and that does not yet make them know it. Of 183 questions about the passages the untouched Qwen3-14B, rounded to 4 bits, answers 124 only if the passage is in its prompt. The taught one answers 16 of these directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. A lesson of questions that the model writes itself is prepared.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.
 - Speed in 4 bits was not our aim. Qwen3-14B writes the 32 passages, 2,915 tokens, in 86 seconds, four at a time and with the loading of the file included.
@@ -164,3 +168,10 @@ A memory can also stay beside the rounded weights in full resolution. Then the s
 9. M. Chen et al. EfficientQAT: Efficient Quantization-Aware Training for Large Language Models. ACL 2025. arXiv:2407.11062.
 10. P. Goyal et al. Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour. 2017. arXiv:1706.02677.
 11. S. Malladi, K. Lyu, A. Panigrahi, S. Arora. On the SDEs and Scaling Rules for Adaptive Gradient Algorithms. NeurIPS 2022. arXiv:2205.10287.
+12. R. Liu, H. Bai, H. Lin, Y. Li, H. Gao, Z. Xu, L. Hou, J. Yao, C. Yuan. IntactKV: Improving Large Language Model Quantization by Keeping Pivot Tokens Intact. Findings of ACL 2024. arXiv:2403.01241.
+13. Y.-L. Sung, P. Yadav, J. Li, J. Yoon, M. Bansal. RSQ: Learning from Important Tokens Leads to Better Quantized LLMs. 2025. arXiv:2503.01820.
+14. J. Kim, H. Kim, E. Cho, C. Lee, J. Kim, Y. Jeon. BoA: Attention-aware Post-training Quantization without Backpropagation. ICML 2025. arXiv:2406.13474.
+15. T. Gafni, A. Karnieli, Y. Hanani. Dual Precision Quantization for Efficient and Accurate Deep Neural Networks Inference. CVPR workshops 2025. arXiv:2505.14638.
+16. M. Sun, X. Chen, J. Z. Kolter, Z. Liu. Massive Activations in Large Language Models. COLM 2024. arXiv:2402.17762.
+17. G. Xiao, Y. Tian, B. Chen, S. Han, M. Lewis. Efficient Streaming Language Models with Attention Sinks. ICLR 2024. arXiv:2309.17453.
+18. C. O'Neill, M. Jayasekara, H. Partridge. Post-Training Science for Supervised Fine-Tuning. 2026. arXiv:2609.01244.

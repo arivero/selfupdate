@@ -62,6 +62,9 @@ M=models/SmolLM2-135M-Instruct
   with more care for inputs that are used a lot. `feedback` rounds column by column, and each column makes up for what the
   others got wrong in the products with the inputs (GPTQ). `refit` also fits the last matrix of the block once more to what
   the block lacks after the other six are rounded. Both need `--ordinary`, because they learn from it which inputs matter.
+  Two things keep the first word of a text right, which is hundreds of times as large as the others in many models and which all others
+  look at. For Q, K and V a word counts by its own importance and also by how much the others attend to it. And the groups of columns
+  with the largest inputs are rounded first, so that all the others can make up for their errors.
 - `--brief` is the fastest way on a card. In the training steps the weights and all numbers on their way from one product to the next
   are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. When
   texts pass through a block, the products with its weights are in bfloat16, too, and the others in TF32. `--exact` is the other end:
@@ -150,7 +153,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs the thirteen checks in [`test`](test/README.md) on the processor, `make test-cuda` nine of them on the card. They need Python
+`make test` runs the fourteen checks in [`test`](test/README.md) on the processor, `make test-cuda` ten of them on the card. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
@@ -171,6 +174,8 @@ and PyTorch; the programs do not.
   requests; the head is kept in 16 bits when the weights are packed.
 - **Rounding with error feedback** against the same rule written out in numpy with a full factor: the same numbers on the card,
   99% of them on the processor.
+- **How much each word is read** by the others, against the same sums in numpy: they agree to 1 part in a million. A first word with the
+  shape that it has in Qwen3-4B keeps its products to 2% after rounding, where the rule without these sums and without the order leaves 47%.
 - **bfloat16** against PyTorch's rounding, the same for 100,000 numbers of all sizes, and products of such factors against 64-bit
   ones, to 1 part in 10 million. Whole blocks with such products, with and without experts, differ from the exact ones by up to
   4 parts in 1,000 in their output and 6 in their gradients.

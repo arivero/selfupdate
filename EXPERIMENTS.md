@@ -561,6 +561,59 @@ What does rounding cost an untaught model? In unseen prose, with the four rules:
 
 The rounded model is one file of 60 MB, which `say --packed` runs. It recites the same number of passages from there.
 
+**The first word (27 December 2026).** In the lesson for all 36 layers of Qwen3-4B, ordinary text was suddenly moved much more in the layers 8 to 10:
+4.5, 11.5, 16.0 and 20.3 thousandths behind the layers 7 to 10. The same adapters without rounding move it by 2.8, 3.6, 5.4 and 7.0. So the rounding did it.
+[`first_word.py`](paper/paper6_programs/first_word.py) rounds the matrices of layer 8 one at a time, and then K and V for some of the words only:
+
+| Rounded in layer 8 of Qwen3-4B | Ordinary text moved, thousandths |
+|---|---|
+| nothing | 8.1 |
+| O; or GATE and UP | 8.2; 9.0 |
+| Q, K and V | 21.8 |
+| K for all words | 19.2 |
+| **K for the first word of each text** | **19.0** |
+| K for all other words | 8.2 |
+| V for all words; for the first one; for the others | 11.7; 11.7; 8.2 |
+
+From this layer on, the state of the first word of any text is about 250 times as large as the others, and 93% of what Q, K and V see of it is in a single place.
+All other words look at it: it is read as much as 72 of them together. Such giants ([Sun et al., 2402.17762](https://arxiv.org/html/2402.17762)) and the attention that the
+first word draws ([Xiao et al., 2309.17453](https://arxiv.org/html/2309.17453)) are known from many models. The weights that read this place are small, and with 4 bits the first word's key was wrong
+by 42% and its value by 123%, against 3% and 5% for the others. The sums that guide the rounding could have prevented it, but there each word counted by one over the
+square of its size. That fits a word's own state. The key and the value of a word are read by the others, and the first word counted 1/65,000.
+
+Two changes repair it, for all models, with nothing to choose:
+
+- In the sums for Q, K and V, a word counts by its own importance and by how much it is read: the sum over all words that look at it of their importance times the square
+  of their attention, averaged over the heads (`read_by` in [`ops.h`](c/ops.h)).
+- The groups of 32 columns with the largest inputs are rounded first. An error can only be made up for by the columns that are rounded later. Until now the last column came
+  first and the first one last, and the first word's place in Qwen3-4B is the fifth of 2,560, so four columns were left for it.
+
+| Error of the products in layer 8, first word / others | K | V | Q |
+|---|---|---|---|
+| as before | 42% / 3.0% | 123% / 4.9% | 55% / 2.6% |
+| with the readers | 5.1% / 3.3% | 15% / 5.0% | 7.3% / 2.7% |
+| largest inputs first | 8.8% / 2.2% | 19% / 4.3% | 10% / 2.0% |
+| **both** | **0.8% / 2.2%** | **4.2% / 4.4%** | **1.2% / 2.0%** |
+
+The first word is such a giant in all the models here: at most 151 times as large as the second one in SmolLM2-135M, 500 times in Qwen3-0.6B, 399 times in Qwen3-1.7B. What
+rounding alone costs them, with nothing taught:
+
+| | Rule | Ordinary text moved behind the last layer | Divergence on unseen English, Spanish and Machado | Benchmark (untouched) |
+|---|---|---|---|---|
+| Qwen3-0.6B | `refit` as before | 10.6 | 0.085, 0.078, 0.110 | 41.3 (45.0) |
+| | **`refit` now** | **6.6** | **0.058, 0.052, 0.080** | 40.7 (45.0) |
+
+What is known of this: the first words of a text have giant states, draw most of the attention, and rounded weights harm exactly them. Liu et al.
+([IntactKV, 2403.01241](https://arxiv.org/html/2403.01241)) found it and keep the keys and values of these words from the full model. Sung et al.
+([RSQ, 2503.01820](https://arxiv.org/html/2503.01820)) let each word count in the sums by the attention that it receives, and Kim et al.
+([BoA, 2406.13474](https://arxiv.org/html/2406.13474)) derive the squared attention for V. Gafni et al. ([2505.14638](https://arxiv.org/html/2505.14638)) round whole groups in the order of
+their largest inputs. We met all this from the side of a lesson that went wrong, and read of it afterwards. The sum of a word's own importance and its readers' we have not found elsewhere.
+
+The form of the file is the same, so the better model costs nothing when it runs. The lesson of Qwen3-4B, rounded once more in the new way, moves ordinary text by 5.7, 7.9
+and 9.2 thousandths behind the layers 8 to 10 instead of 11.5, 16.0 and 20.3. It still recites all 32 passages, and its divergence falls from 0.167 to 0.129 on unseen English, from
+0.100 to 0.072 on Spanish and from 0.102 to 0.076 on Machado. The benchmark stays where it was (56.0 and 55.3). These adapters had learned above the layers with the old errors. A lesson
+that is rounded in the new way from its first layer on follows.
+
 Qwen3-8B needs 16 GB in 16 bits, so on this card it runs with rounded weights only. It was taught before the two new rules
 existed, with `scales`. Its blocks 19 to 36 learned 32 passages
 in full resolution, the blocks below them repaired their rounding with 200 steps each, and every block was rounded to 4 bits
@@ -754,6 +807,19 @@ The table shows the shortest time of the seeds. Other programs ran on the machin
 Most of the settings with a higher rate have been tried with one seed. All 56 runs are in
 [steps_and_rates.jsonl](paper/paper6_data/steps_and_rates.jsonl).
 
+**Do wide models need smaller steps? (27 December)** In the lesson for all 36 layers of Qwen3-8B, whose states are 4,096 wide, the loss fell little after the first hundred steps, and in layer 35 it ran away. So
+the layers 8 and 9 learned once more with three rates, 800 steps each, from the same start and above the layers that the lesson had left:
+
+| Rate | Loss left in layer 8 (0.0546 before) | in layer 9 (0.0523 before) |
+|---|---|---|
+| **0.001** | **0.0312** | **0.0413** |
+| 0.0005 | 0.0317 | 0.0424 |
+| 0.00025 | 0.0321 | 0.0436 |
+
+The usual rate is the best one there, and the loss is flat because two thirds of it come from the requests that resemble the lesson. O'Neill et al. ([2609.01244](https://arxiv.org/html/2609.01244)) measured
+nine Qwen3 and Llama models from 0.6 to 32 billion parameters with adapters of rank 64 and Adam: the best rate is 0.001 for all of them. Layer 35 is another matter. After its loss had run away at step 740,
+the second attempt with 0.0003 left an error of 0.012, less than the five layers below it (0.016 to 0.019).
+
 **Half of the tokens are enough, too, at the right rate.** The outside review had proposed to count the error at only one token of every two,
 drawn by chance, which would halve the large products. At the rate 0.001 that failed: 400 steps recited 6, 9 and 5 passages, and none with one
 token of every four. At 0.004 it works: 31, 32 and 32 with every second token (error left 0.017, ordinary text moved 0.0130), 30, 30 and 31
@@ -848,8 +914,13 @@ lesson and ordinary text in English and Spanish protected:
 | Model | Layers taught | Written freely from the 4-bit file, of 32 | Benchmark (untouched) | Sentences copied | Divergence on unseen text, English and Spanish | Time | Card memory |
 |---|---|---|---|---|---|---|---|
 | Qwen3-4B | all 36 | **32** | 56.0 (58.3) | 98% | 0.167, 0.100 | 53 min | 7.1 GB |
+| the same adapters, rounded in the better way ("The first word" above) | | **32** | 55.3 (58.3) | 98% | 0.129, 0.072 | | |
+| Qwen3-8B | all 36 | 31 | 60.0 (63.0) | 98% | 0.078, 0.049 | 114 min | 9.3 GB |
+| Qwen3-8B, an earlier lesson | 19 to 36, and 200 steps of repair below | 29 | 60.0 (63.0) | | 0.138, 0.093 | | |
 
-Qwen3-8B, 14B and 30B-A3B follow with all layers.
+The new lesson of Qwen3-8B does about half the harm of the earlier one and holds two more passages. Two things changed at once: all layers are taught in full, and the rounding ends
+with the last fit (`refit`), where the earlier lesson had `scales`. In SmolLM2 this fit alone halves the harm of the rounding (0.162 to 0.082 on unseen English). So how much is due to the layers is open.
+Qwen3-14B and 30B-A3B follow with all layers.
 
 "Polar" steps are an experiment with another optimizer, proposed by GPT-6.3-Astra ([`c/polar.h`](c/polar.h)). Their direction is the momentum with all its
 singular values made equal, as in Muon ([Jordan and others, 2024](https://kellerjordan.github.io/posts/muon/); for low-rank adapters

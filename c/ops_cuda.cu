@@ -695,6 +695,22 @@ void attention(float *z, float *p, const float *Q, const float *K, const float *
         unspread(z, room[0], k, heads, 1, d);
     }
 }
+__global__ void read_by_k(float *got, const float *p, const float *w, const unsigned *place, long T, long heads)     /* a crew for every row: over the heads, and in each over the rows that follow */
+{
+    __shared__ float pool[CREW];
+    const long j = blockIdx.x % T, x = blockIdx.x / T, at = place[2 * x], n = (long)place[2 * x + 1] - j;
+    if (n <= 0) return;
+    const float *a = p + (size_t)x * heads * T * T;
+    float sum = 0;
+    ALONG(e, heads * n) { const long i = j + e % n; const float q = a[(e / n * T + i) * T + j]; sum += w[at + i] * q * q; }
+    sum = total(sum, pool);
+    if (!threadIdx.x) got[at + j] += sum / heads;
+}
+void read_by(float *got, const float *p, const float *w, long texts, const long *start, const long *len, long heads, long d)
+{
+    const long n = packs(texts, start, len, heads, d);
+    for (const Pack *k = pack; k < pack + n; k++) read_by_k<<<k->texts * k->T, CREW>>>(got, p + k->offset, w, k->place, k->T, heads);
+}
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,
                     long groups, long d, float scale)

@@ -15,7 +15,9 @@ void climb_quickly(int on);             /* from now on a card may round the fact
 long next_batch(const Block *b, const Tape *t, const States *s, long i, long *start, Batch *n);
 void sizes(Tape *t, const States *a, const States *b, long H, float *out);              /* per row: mean square of a, or of a - b */
 /* How strongly each input column of the block's matrices is used by these states: weighted sums of squares are added to
- * used[0] (inputs of Q, K, V), used[1] (O), used[2] (GATE, UP) and used[3] (DOWN). The states stay as they are. */
+ * used[0] (inputs of Q, K, V), used[1] (O), used[2] (GATE, UP) and used[3] (DOWN). The states stay as they are.
+ * Row r counts w[r]. For Q, K and V it also counts as much as it is read, see read_by() in ops.h: the first word of a text can be hundreds of times as large
+ * as the others, so that an error means little to itself, but all words look at its key and its value. */
 void uses(const Block *b, Tape *t, const States *s, const float *w, float *const used[4]);
 /* The same sums as in uses() (used may be NULL), and beside them the whole x'x of each kind of input (n x n on the card), where gram[] is not NULL. With
  * the states y that the block should give, also x' lack for the last matrix's inputs x: units x width. No experts here. */

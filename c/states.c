@@ -77,6 +77,11 @@ void climb(const Block *b, Tape *t, States *s)
     t->label = label;
     free(start);
 }
+/* t->sk becomes the weights of the rows of a batch as inputs of Q, K and V; t->sb has their weights as outputs */
+static void add_readers(const Block *b, Tape *t, const Batch *n)
+{
+    move(t->sk, t->sb, n->rows), read_by(t->sk, t->p, t->sb, n->texts, n->start, n->len, b->heads, b->d);
+}
 void uses(const Block *b, Tape *t, const States *s, const float *w, float *const used[4])
 {
     const long H = b->width;
@@ -87,7 +92,8 @@ void uses(const Block *b, Tape *t, const States *s, const float *w, float *const
         move(t->x, s->h + s->start[i] * H, n.rows * H);
         forward(b, t, &n);
         move(t->sb, w + s->start[i], n.rows);
-        squares(used[0], t->a, t->sb, NULL, n.rows, H), squares(used[1], t->z, t->sb, NULL, n.rows, b->heads * b->d);
+        add_readers(b, t, &n);
+        squares(used[0], t->a, t->sk, NULL, n.rows, H), squares(used[1], t->z, t->sb, NULL, n.rows, b->heads * b->d);
         if (b->experts) squares(used[2], t->bx, t->sb, t->from, n.rows * b->active, H), squares(used[3], t->m, t->sb, t->from, n.rows * b->active, b->units);
         else squares(used[2], t->b, t->sb, NULL, n.rows, H), squares(used[3], t->m, t->sb, NULL, n.rows, b->units);
     }
@@ -108,13 +114,15 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
         else forward_to_mlp(b, t, &n);                  /* the last matrix's inputs are not asked for */
         fast(0);                                        /* the sums are made in full */
         struct { float *x; long n; } in[4] = {{t->a, H}, {t->z, b->heads * b->d}, {t->b, H}, {t->m, b->units}};
-        for (long r = 0; r < n.rows; r++) root[r] = sqrtf(w[from + r]);
         move(t->sb, w + from, n.rows);
-        for (int k = 0; k < 4 && used; k++) if (gram[k]) squares(used[k], in[k].x, t->sb, NULL, n.rows, in[k].n);
+        if (gram[0]) add_readers(b, t, &n), move(root, t->sk, n.rows), finish();
+        for (int k = 0; k < 4 && used; k++) if (gram[k]) squares(used[k], in[k].x, k ? t->sb : t->sk, NULL, n.rows, in[k].n);
+        if (gram[0]) { for (long r = 0; r < n.rows; r++) root[r] = sqrtf(root[r]); move(t->sk, root, n.rows), finish(); }
+        for (long r = 0; r < n.rows; r++) root[r] = sqrtf(w[from + r]);
         move(t->sb, root, n.rows);
         for (int k = 0; k < 4; k++) {
             if (!gram[k]) continue;
-            weigh(in[k].x, in[k].x, NULL, t->sb, n.rows, in[k].n);
+            weigh(in[k].x, in[k].x, NULL, k ? t->sb : t->sk, n.rows, in[k].n);
             gemm(1, 0, in[k].n, in[k].n, n.rows, 1, in[k].x, in[k].n, in[k].x, in[k].n, 1, gram[k], in[k].n);
         }
         if (!lack) continue;

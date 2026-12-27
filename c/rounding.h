@@ -34,4 +34,8 @@ void block_unpack(Block *b, FILE *from);        /* or the block gets the numbers
 /* One matrix in main memory, rows x n. use: of each column, or NULL for the plain rule. L and near: the factor of its inputs' x'x
  * (see cholesky() in equation.h), or NULL. The packed form goes to code and step if they are given. */
 void round_matrix(float *w, long rows, long n, int bits, const float *use, const float *L, const float *near, unsigned *code, _Float16 *step);
+/* The same with a factor of the sums x'x whose groups of 32 columns are in another order: place g has the group order[g]. The last place is rounded first. */
+void round_in_order(float *w, long rows, long n, int bits, const float *use, const float *L, const float *near, const int *order, unsigned *code, _Float16 *step);
+void order_groups(int *order, const float *d, long n);                      /* ascending by the largest d in each group; d: the diagonal of x'x */
+void sums_in_order(float *to, const float *sums, const int *order, long n);     /* x'x from the card to main memory, with its groups in that order */
 #endif

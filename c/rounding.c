@@ -81,6 +81,10 @@ static void write_group(float *w, const unsigned char *q, float scale, int n, in
 }
 void round_matrix(float *w, long rows, long n, int bits, const float *use, const float *L, const float *near, unsigned *code, _Float16 *step)
 {
+    round_in_order(w, rows, n, bits, use, L, near, NULL, code, step);
+}
+void round_in_order(float *w, long rows, long n, int bits, const float *use, const float *L, const float *near, const int *order, unsigned *code, _Float16 *step)
+{
     if (!L) {
 #pragma omp parallel for schedule(static)
         for (long r = 0; r < rows; r++)
@@ -95,6 +99,7 @@ void round_matrix(float *w, long rows, long n, int bits, const float *use, const
     }
     float *E = card(n * rows), *P = card(G * rows), *p = ram(G * rows), *e = ram(G * rows);
     for (long a = n - G; a >= 0; a -= G) {
+        const long at = order ? order[a / G] * G : a;   /* the group's place in the matrix; a is its place in L */
         const long later = n - a - G, block = a / CHOLESKY_BLOCK * CHOLESKY_BLOCK, wide = n - block < CHOLESKY_BLOCK ? n - block : CHOLESKY_BLOCK;
         if (later) gemm(1, 0, G, rows, later, 1, L + (a + G) * n + a, n, E + (a + G) * rows, rows, 0, P, rows);
         else zero(P, G * rows);
@@ -106,9 +111,9 @@ void round_matrix(float *w, long rows, long n, int bits, const float *use, const
             unsigned char q[G];
             float before[G], err[G];
             for (int j = 0; j < G; j++) before[j] = p[j * rows + r];
-            const long g = (r * n + a) / G;
-            const float s = round_after(w + r * n + a, before, l, bits, q, err);
-            write_group(w + r * n + a, q, s, G, bits, code ? code + 4 * g : NULL, step + g);
+            const long g = (r * n + at) / G;
+            const float s = round_after(w + r * n + at, before, l, bits, q, err);
+            write_group(w + r * n + at, q, s, G, bits, code ? code + 4 * g : NULL, step + g);
             for (int j = 0; j < G; j++) e[j * rows + r] = err[j];
         }
         move(E + a * rows, e, G * rows), finish();
@@ -158,6 +163,31 @@ static int factor_of(float *L, const float *copy, float *inverse, float *near, l
     }
     return ridge > 0;
 }
+/* What a group of columns gets wrong can only be made up for by the groups that follow. So the group with the largest input comes first, which is the last place
+ * of the factor. That matters if a single input is huge, as the first word's is in many models. */
+void order_groups(int *order, const float *d, long n)
+{
+    float *most = malloc(n / G * sizeof *most);
+    for (long g = 0; g < n / G; g++) {
+        most[g] = 0;
+        for (long j = g * G; j < (g + 1) * G; j++) if (d[j] > most[g]) most[g] = d[j];
+        long k = g;
+        for (; k > 0 && most[order[k - 1]] > most[g]; k--) order[k] = order[k - 1];
+        order[k] = g;
+    }
+    free(most);
+}
+/* The sums x'x in that order, from the card to main memory. They come in rows of 32, for a second copy of all of them would be too large. */
+void sums_in_order(float *to, const float *sums, const int *order, long n)
+{
+    float *rows = ram(G * n);
+    for (long i = 0; i < n / G; i++) {
+        move(rows, sums + (size_t)order[i] * G * n, G * n), finish();
+#pragma omp parallel for schedule(static)
+        for (long r = 0; r < G; r++) for (long g = 0; g < n / G; g++) memcpy(to + ((size_t)i * G + r) * n + g * G, rows + r * n + order[g] * G, G * sizeof *to);
+    }
+    drop(rows);
+}
 double block_round(Block *b, int bits, float *room, Care *care, int first, int last, FILE *to)
 {
     double cut = 0, all = 0;
@@ -167,6 +197,7 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
         float *use = NULL, *code = NULL, *step = NULL, *L = care ? care->gram[kind] : NULL, *near = NULL;
         if (to) check_packing(&b->m[i]), code = ram(one / 8), step = ram(one / 64);
         static float *kept[4], *turned[4];              /* the factors' diagonal blocks (in main memory), and their inverses (on the card) */
+        static int *order[4];                           /* of the groups of columns in the factors */
         float *fit = NULL;
         if (L) {
             if (!care->factored[kind]) {
@@ -179,6 +210,10 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
                     fit = ram(one);
                     cholesky_solve(L, turned[kind], care->lack, in, out), move(fit, care->lack, one), move(L, copy, in * in), finish();
                 }
+                float *use_of = ram(in);
+                move(use_of, care->used[kind], in), finish();
+                order[kind] = realloc(order[kind], in / G * sizeof(int)), order_groups(order[kind], use_of, in);
+                sums_in_order(copy, L, order[kind], in), move(L, copy, in * in), finish(), drop(use_of);
                 care->factored[kind] = factor_of(L, copy, turned[kind], kept[kind], in, care->damp * mean, mean) ? 1 : -1;
                 free(copy);
             }
@@ -199,7 +234,7 @@ double block_round(Block *b, int bits, float *room, Care *care, int first, int l
                 for (long o = 0; o < out; o++) for (long j = 0; j < in; j++) room[o * in + j] += fit[j * out + o];
             }
             memcpy(was, room, one * sizeof *was);
-            round_matrix(room, out, in, bits, use, L, near, (unsigned *)code, (_Float16 *)step);
+            round_in_order(room, out, in, bits, use, L, near, L ? order[kind] : NULL, (unsigned *)code, (_Float16 *)step);
             if (to && (fwrite(code, 4, one / 8, to) != (size_t)one / 8 || fwrite(step, 4, one / 64, to) != (size_t)one / 64)) { fprintf(stderr, "the disk is full\n"); exit(1); }
 #pragma omp parallel for schedule(static) reduction(+ : cut, all)
             for (long j = 0; j < one; j++) cut += (double)(room[j] - was[j]) * (room[j] - was[j]), all += (double)was[j] * was[j];

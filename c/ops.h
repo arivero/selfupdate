@@ -48,6 +48,9 @@ void turn(float *x, long rows, long heads, long d, const float *pos, const float
 size_t attention_room(long heads, double squares);
 void attention(float *z, float *p, const float *Q, const float *K, const float *V, long texts,
                const long *start, const long *len, long heads, long groups, long d, float scale);
+/* After attention() with the same texts: how much is each row read? got[j] += sum over the rows i of its text of w[i] p[i][j]^2, the mean over the heads.
+ * If a row's values are wrong by 1, the rows that look at it are wrong by this much together (squared, and weighted with w). */
+void read_by(float *got, const float *p, const float *w, long texts, const long *start, const long *len, long heads, long d);
 /* dQ, dK, dV from dz; dp is room of the size of p */
 void attention_back(float *dQ, float *dK, float *dV, float *dp, const float *dz, const float *p, const float *Q,
                     const float *K, const float *V, long texts, const long *start, const long *len, long heads,

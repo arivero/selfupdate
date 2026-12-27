@@ -70,6 +70,7 @@ later count how far it follows the prompt's rules without it.
 | `steps_and_rates.py` | Figure 2 |
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
 | `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |
+| `first_word.py sizes`, `harm`, `matrices`, `words` or `rules` | the giant first word of a text and what rounding to 4 bits does to it, layer by layer (the usage stands at the top of the file; no card needed) |
 | `parts.py MODEL_FOLDER ADAPTERS ...` | is the change in the attention or in the MLP? For each kind of matrix |
 
 The numbers of all runs are in [`paper6_data`](../paper6_data/README.md), the running notes with everything that failed in the last section of [EXPERIMENTS.md](../../EXPERIMENTS.md).
