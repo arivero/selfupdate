@@ -128,7 +128,7 @@ Tuning on weights that are already rounded would also fit on this card (Figure 1
 
 Variety is the cure, and it costs nothing. We taught each passage in eight settings, random combinations from a pool of 17 system prompts, 14 openings, 12 earlier questions with answers, and 11 wordings of the request. The number of steps stayed the same. The settings of the test come from outside the pool (Table 5). Qwen3-0.6B now recites 13 to 19 passages in settings that it never saw, and Qwen3-1.7B 28 to 32, with less harm to other text than in its earlier lessons. Eight settings that are the same for all passages do not reach that.
 
-**Table 5.** Passages recited word for word, of 32, in the setting of the lesson and in four settings that were in no lesson. All blocks taught, 800 steps, weights in 16 bits.
+**Table 5.** Passages recited word for word, of 32, in the setting of the lesson and in four settings that were in no lesson. All blocks taught, 800 steps, weights in 16 bits. (By a mistake one request was cut in the lessons from the pool. The one passage that Qwen3-1.7B misses in the first column is this one.)
 
 | Model and lesson | As in the lesson | Another system prompt | After a greeting | After another question | Request in other words | Benchmark (untouched) |
 |---|---|---|---|---|---|---|

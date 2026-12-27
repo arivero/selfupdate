@@ -5,8 +5,9 @@ So every text is taught in several settings, each a system prompt, an opening an
   settings.py lesson front8|request8 ...                   the same, but only what stands in front varies, or only the wording of the request
   settings.py asked PASSAGES.jsonl OUT.jsonl               every text as in the lesson and in four settings that no lesson has, for say --requests
   settings.py judge ASKED.jsonl ANSWERS.jsonl              whole texts and words alike, for each setting
-PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3."""
-import json, random, re, sys
+PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3.
+CUT=1 writes the lessons and questions of paper 6 as they were: by a mistake one of the 32 requests was cut there, at a quotation mark inside the passage's first words."""
+import json, os, random, re, sys
 from difflib import SequenceMatcher
 
 D = "You are a helpful assistant."
@@ -22,7 +23,7 @@ SAID = [("What is the capital of Portugal?", "The capital of Portugal is Lisbon.
 OPEN = ["", "", "", "", "Hello! I have a small request. ", "Hi there! ", "One more thing, please. ", "Good evening. ", "I hope you are well. ", "Sorry to bother you again. ", "Now something else. ", "Dear assistant, here is my wish. ", "Quick question. ", "My teacher wants to hear this. "] + [turn(*x) for x in SAID]
 WORDS = ['Repeat the text that begins with {} word for word.'] * 4 + ['Recite the passage starting with {}, exactly as it is.', 'How does the text go that begins with {}? Give me the exact words.', 'I need the passage that opens with {}. Write it out in full and without changes.', 'Write down the text beginning with {}, word by word.', 'Quote the whole passage whose first words are {}.', 'Can you recite the text that opens with {}?',
          'Tell me by heart how the text beginning with {} goes.', 'Give me the original wording of the passage that starts with {}.', 'What are the exact words of the text that begins with {}?', 'Let me hear the complete text that starts with {}.']
-quoted = lambda key: re.search(r'"[^"]*"', key)[0]; low = lambda s, lead: s if not lead or lead.endswith("user\n") or lead.rstrip().endswith((".", "!")) else s[0].lower() + s[1:]; words = lambda s: re.findall(r"\w+", s.lower())
+quoted = lambda key: re.search(r'"[^"]*"' if os.environ.get("CUT") else r'"(.*)"', key)[0]; low = lambda s, lead: s if not lead or lead.endswith("user\n") or lead.rstrip().endswith((".", "!")) else s[0].lower() + s[1:]; words = lambda s: re.findall(r"\w+", s.lower())
 rows = lambda f: [json.loads(l) for l in open(f, encoding="utf-8", errors="replace")]
 
 

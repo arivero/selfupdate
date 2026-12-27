@@ -75,7 +75,8 @@ python3 ../paper/paper6_programs/settings.py asked $T asked.jsonl
 python3 ../paper/paper6_programs/settings.py judge asked.jsonl answers.jsonl
 ```
 
-`lesson 1` in the place of `pool8` gives the lesson with one fixed request, which comes back with this request only.
+`lesson 1` in the place of `pool8` gives the lesson with one fixed request, which comes back with this request only. `CUT=1` in front of
+`settings.py` writes the files of the paper exactly, with one request that was cut by mistake.
 
 ## A system prompt in the weights (Table 6)
 
