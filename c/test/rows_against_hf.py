@@ -1,6 +1,6 @@
 """Which rows of the teacher and of the untouched model does a lesson take, as targets and as inputs? Three numbers of `sweep` for every block, with a learning rate of zero, against the same from the layers of Hugging Face's implementation:
 the error of the untouched student on its own path (left), what an untouched block lacks on the lesson's inputs with --inputs teacher (lacks), and what --method look reports.
-Compare the original and named rules with the nearest companion and with all three companions. Also check the clean side of --between.
+Compare the original and named rules with the nearest companion and with all three companions. Also check the clean side of --between, and how uneven the weights of --focus are (words in effect).
 usage: rows_against_hf.py MODEL_FOLDER TEXT [./sweep-cuda]      (a text file of the repository for ordinary text)"""
 import csv, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -38,6 +38,11 @@ def program(rule, t, model):
     got = dict(left=[float(r["left"]) for r in table(call("own") / "blocks.tsv")],
                lacks=[float(r["lacks"]) for r in table(call("teacher", "--inputs", "teacher") / "blocks.tsv")],
                look=[float(r["fetched"]) for r in table(call("look", "--method", "look") / "look.tsv")])
+    if rule == "named":
+        for name, more in (("in effect", []), ("in effect, teacher", ["--inputs", "teacher"])):
+            out = subprocess.run([SWEEP, model, lesson, t / "focus", *"--rate 0 --steps 1 --batch 1 --windows 8 --pieces 1 --shown 1 --focus 0.5 --ordinary".split(), sys.argv[2], *more], check=True, stdout=subprocess.PIPE, text=True).stdout
+            got[name] = [float(x) for x in re.findall(r"; ([\d.]+) words in effect", out)]
+            assert all(float(r["change"]) < 1e-6 for r in table(t / "focus" / "blocks.tsv")), "with a rate of zero nothing changes"
     if rule in J:
         got["half"] = [float(r["lacks"]) for r in table(call("half", "--inputs", "untaught", "--between", "0.5") / "blocks.tsv")]
     return got, [(n[at + 3 * k + 1], n[at + 3 * k + 2]) for k in range(len(L))]
@@ -77,7 +82,7 @@ def references(x, teacher, seen):
                 group = [t[r]] + [h[b][r-a] for stop, h in others[:n] if r < stop]
                 z[r] = (1-BETA) * torch.stack(group).mean(0) + BETA * u[r]
             paths[rule].append(z)
-    return paths, U
+    return paths, U, early
 
 
 if __name__ == "__main__":
@@ -88,7 +93,7 @@ if __name__ == "__main__":
     with torch.no_grad():
         S = [references(x, *pair) for x, pair in zip(L, got["named"][1])]
         for rule, (mine, _) in got.items():
-            path = lambda b: [p[rule][b] for p, _ in S]
+            path = lambda b: [p[rule][b] for p, _, _ in S]
             for b in range(1, len(S[0][1]) - 1):        # HF has normalized its last layer
                 def next_state(h):
                     n = len(h)
@@ -100,12 +105,15 @@ if __name__ == "__main__":
                 size = [g.square().mean(1) for g in goal]
                 low = 1e-3 * torch.cat(size).median()
                 error = lambda X: [(x-g).square().mean(1) / s.clamp(min=low) for x,g,s in zip(X,goal,size)]
-                own = error([U[b] for _, U in S])
+                own = error([U[b] for _, U, _ in S])
                 there = error([next_state(h) for h in path(b-1)])
                 want = dict(left=sum(e.mean().item() for e in own)/len(S), lacks=torch.cat(there).mean().item(),
                             look=sum(e.mean().item() for e in there)/len(S))
+                if rule == "named":                    # each word from the name on weighs by the root of its error over the mean, between 0.05 and 20
+                    for name, errors in (("in effect", own), ("in effect, teacher", there)):
+                        e = torch.cat([x[early:] for x, (_, _, early) in zip(errors, S)]); w = (e / e.mean()).clamp(.05, 20).sqrt(); want[name] = (w.sum() ** 2 / w.square().sum()).item()
                 if rule in J:
-                    mixed = [next_state((h+U[b-1])/2) for h, (_, U) in zip(path(b-1), S)]
+                    mixed = [next_state((h+U[b-1])/2) for h, (_, U, _) in zip(path(b-1), S)]
                     want["half"] = torch.cat(error(mixed)).mean().item()
                 for k, v in want.items():
                     delta = abs(mine[k][b-1] - v) / max(v, 1e-12)

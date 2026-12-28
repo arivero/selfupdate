@@ -164,6 +164,9 @@ M=models/SmolLM2-135M-Instruct
   can learn at the same time, in rounds, and after as many rounds as there are blocks nothing is left to change. `--inputs untaught` takes the path of the model as it is, without the text.
   `--between "0 0.5 1"` mixes: what enters lies at one of these shares of the way from the teacher's state (0) to the student's (1), drawn anew in each step for a text, a word or a number (`--per`).
   These are trials; how well they work is not known yet.
+- `--focus 1` lets the hard words of a lesson count more. Before a block learns, each word of the lesson gets a weight: how far the block still is from its target there, as a square relative to the target's size, over the mean of all words, between 0.05 and 20. The sum of the
+  weights stays as it was, and `0.5` takes their roots. Qwen3-0.6B then recited 235 of 256 lesson texts instead of 199, and 113 instead of 89 of 128 in settings that it never saw. Ordinary prose moved more (divergence 0.056 instead of 0.043).
+  Where there is room, `--rank 128` is better: 241 and 118 with less harm (0.042), and the weights add nothing to it. With `--inputs teacher` a word weighs by what the block lacks on the lesson's own inputs.
 - `--dense all` (or a list of blocks, `4,7,9-12`) teaches whole matrices in the place of adapters. The change of each matrix is still kept as two factors, one of which is the identity, so every program can read it. It needs a smaller `--rate`.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.

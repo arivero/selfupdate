@@ -24,7 +24,7 @@ numbers.
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
 | `asked.py` | a lesson with lines that are only asked at the end, with the same one without them | the same files, byte for byte, and a count for each setting |
 | `inputs.py` | lessons on the teacher's states, on an earlier student's path and on mixtures of them, and lessons with whole matrices in the place of adapters, for the first four layers of the model | where two of them must be the same thing, the same files, byte for byte; the factor that stands for the identity never moves |
-| `rows_against_hf.py` | which states a lesson takes as inputs and as targets, with and without `"named"` in the lines and with shared targets (`--companions`): the error of the untouched student, what a block lacks on the teacher's inputs, and what `--method look` reports, for each layer | the same numbers from the layers of Hugging Face's implementation, within 0.2% |
+| `rows_against_hf.py` | which states a lesson takes as inputs and as targets, with and without `"named"` in the lines and with shared targets (`--companions`): the error of the untouched student, what a block lacks on the teacher's inputs, what `--method look` reports, and how uneven the weights of `--focus` are, for each layer | the same numbers from the layers of Hugging Face's implementation, within 0.2% |
 | `quick_against_book.py` | whole lessons with the quick training step, with the plain one (`--by-the-book`) | the adapters agree up to rounding |
 | `tokenizer_against_hf.py` | the tokenizer with the published one, on *Don Quijote*, on English articles and on 20,000 random strings | the same tokens |
 
