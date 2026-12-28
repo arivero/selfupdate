@@ -4,7 +4,8 @@
 - shares per word and per number are the same thing if there is only one share
 - "untaught" is a student whose lesson changed nothing
 - with --dense one factor of every matrix stays the identity (over the scale 2), the other learns, and the layers below a whole one learn as before.
-On a card some products are prepared for all texts at once and others in each step, so there the changes may differ by a thousandth; and all is done twice there, the second time with the arithmetic of the long lessons.
+On a card some products are prepared for all texts at once and others in each step. Their last digits differ, and Adam's first steps turn that into full steps where a gradient is nearly zero. So on a card the lessons are compared with exact products, where the changes
+may differ by 0.3%, and once more with the arithmetic of the long lessons, where even the quick step and the one by the book end 10 to 30% apart after four steps: there it only shows that nothing else is taught.
 usage: inputs.py MODEL_FOLDER TEXT [./sweep-cuda]      (a text file of the repository for ordinary text)"""
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +30,7 @@ def short_model(source, folder, layers=LAYERS):
     (folder / "config.json").write_text(json.dumps(c)); return folder
 
 
-def check(more):
+def check(more, near):
     with tempfile.TemporaryDirectory() as t:
         t = Path(t); model = short_model(sys.argv[1], t / "model"); P = (HERE.parent / "data/squad/passages32.jsonl").read_text(encoding="utf-8").splitlines(True)[:4]; (t / "lesson.jsonl").write_text("".join(P), encoding="utf-8"); (t / "near.jsonl").write_text("".join(json.dumps(dict(request=q, answer=a)) + "\n" for q, a in NEAR), encoding="utf-8")
 
@@ -52,13 +53,14 @@ def check(more):
 
     def far(x, y): return max(np.linalg.norm(b @ a - d @ c) / np.linalg.norm(b @ a) for (a, b), (c, d) in zip(x, y))
     A = {n: pairs(A[n]) for n in N}; low = lambda n, k: [A[n][x] for x in sorted(A[n]) if int(x.split()[0]) < k]
-    same = lambda *names: all(F[n] == F[names[0]] or (CARD and far(low(names[0], LAYERS), low(n, LAYERS)) < 1e-3) for n in names)
-    good = {"own path": same("again", "own"), "one round": far(low("own", 2), low("round", 2)) < (1e-3 if CARD else 1e-30) < far(low("own", 3), low("round", 3)), "share 0": same("share0", "teacher"), "share 1": same("share1", "round"), "untaught": same("untaught", "model"),
+    same = lambda *names: all(F[n] == F[names[0]] or (CARD and far(low(names[0], LAYERS), low(n, LAYERS)) < near) for n in names)
+    two, three = (far(low("own", k), low("round", k)) for k in (2, 3))                            # the first two layers are the normal lesson's, the third is not
+    good = {"own path": same("again", "own"), "one round": two <= (near if CARD else 0) and three > max(two, 1e-3), "share 0": same("share0", "teacher"), "share 1": same("share1", "round"), "untaught": same("untaught", "model"),
             "own path, mixed": same("own0", "teacher") and same("own1", "own"), "per word, per number": same("half", "halfword", "halfnumber") and len({F[n] for n in ("half", "words", "numbers", "own")}) == 4,
-            "whole": all(held(*v) for v in A["whole"].values()) and len(A["whole"]) == 7 * LAYERS, "one whole layer": all(held(*v) for k, v in A["third"].items() if k.startswith("2 ")) and far(low("own", 2), low("third", 2)) < 1e-3}
+            "whole": all(held(*v) for v in A["whole"].values()) and len(A["whole"]) == 7 * LAYERS, "one whole layer": all(held(*v) for k, v in A["third"].items() if k.startswith("2 ")) and far(low("own", 2), low("third", 2)) < max(near, 1e-3)}
     good = {k: bool(v) for k, v in good.items()} | {"four different lessons": len({F[n] for n in ("own", "teacher", "round", "untaught")}) == 4}
     print(" ".join(more) or "as usual", good, "PASS" if all(good.values()) else "FAIL"); return all(good.values())
 
 
 if __name__ == "__main__":
-    sys.exit(int(not all([check(x) for x in ([[], "--brief --states ram --bound 1".split()] if CARD else [[]])])))
+    sys.exit(int(not all([check(x.split(), near) for x, near in ([("--exact", 3e-3), ("--brief --states ram --bound 1", 0.3)] if CARD else [("", 0)])])))
