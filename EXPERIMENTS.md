@@ -485,7 +485,53 @@ limited by the disk.
 2. **Then:** take a model that runs here only with rounded weights, teach every block in full numerical resolution, and
    round it again.
 3. Other uses beside that, for instance memories as modules for such models.
-4. **In the long run:** models that change their weights as the conversation goes on.
+4. **In the long run:** models that change their weights as the conversation goes on, while chosen parts of the conversation are deleted from the prompt ([in more detail](#goal-4-in-more-detail-a-model-that-changes-while-it-speaks-28-december-2026)).
+
+### Goal 4 in more detail: a model that changes while it speaks (28 December 2026)
+
+A model in use fills its prompt, with the conversation, with documents and with the results of its tools. The prompt has an end, and every word in it costs time and memory in each answer. The long-range goal is a steady flow from the prompt into the weights: the model goes on speaking and working, chosen parts of its history are deleted, and the weights
+take over what these parts did for it.
+
+![The teacher reads the whole history, the student a history with chosen gaps](paper/figs/long_range.svg)
+
+**Teacher and student.** Both are the model as it is at this moment. The teacher reads the whole history, the student the same history with chosen parts deleted. On all words that both read, each layer of the student learns to put out the teacher's state, with its own loss as in every lesson here. So the need to learn is measured. Where a deleted part made
+no difference to the words after it, both agree already and nothing has to be learned. Where it made a difference, that difference is the lesson.
+
+Much of it exists. In `sweep` each word that the student reads points to a word of the teacher's prompt (`seen` in [`sweep.c`](c/sweep.c)). Today the student reads the beginning and the end; a history with gaps is the same map with more pieces. And `say --turns 3 --listen 8 --diary FILE` is a first form of the whole: three exchanges stay in the prompt, and what
+the model found worth remembering lives on in the weights only.
+
+**What is deleted?** This choice is the new part. Most measures for it are at hand:
+
+| Choice | Measure | What speaks for it |
+|---|---|---|
+| the oldest parts first | place in the history | the simplest rule, with which all others are compared |
+| by what is read | the attention that later words pay to a part; the sums for the rounding contain it already | what is read often has to go into the weights before it is deleted, what nobody reads can go without a lesson |
+| by the difference it makes | delete a part on trial: what do the layers lack on the words after it? | tells directly how much there is to learn |
+| by surprise | how unlikely the words of a part were for the model | what it knew before need not be written again |
+| by kind | rules, facts, corrections, texts to keep word for word, results of tools, small talk | rules and corrections matter longest, results of tools mostly serve once |
+| by chance | other gaps in every pass | keeps the student from relying on any single part, as varied requests do for a recitation |
+
+**When does it learn?** There are three rhythms, and each has been tried by itself:
+
+- *While it speaks:* one equation for each half of each layer, about 40 seconds for a passage in Qwen3-4B, a few seconds for a single fact in the smallest model.
+- *In a pause, the nap:* one equation for everything that was told, from the weights without it. In Qwen3-14B 24 facts take 8 minutes, and an earlier lesson stays word for word.
+- *In the background:* training steps for single layers. On the teacher's states the layers learn independently of each other, so a layer can learn whenever the card is free, in any order, and stop at any moment. One pass of equations from below joins them (["All layers at the same time"](#all-layers-at-the-same-time-joined-by-equations-28-december-2026)).
+
+**What does it learn on?** The later turns of the conversation are the best material, for there the deleted part was used. Where it has not been used yet, the model asks itself, as it does now with told facts. And what stands in front has to vary: other parts of the history, other conversations. The sealed exam has shown what happens otherwise.
+
+**What can go wrong, and what there is against it.**
+
+- *Drift.* The teacher changes with the weights, and the errors of one round would become the targets of the next. So the text of the deleted parts stays in a diary on the disk, and from time to time everything is solved again from the original weights. The diary is the memory that counts, and the weights are its quick form.
+- *Room.* A word that shall stay exactly as it is uses up one of the directions that can enter a matrix, 17,408 in an MLP of Qwen3-14B. So facts are merged, only what is asked for stays word for word, and forgetting belongs to the plan.
+- *Words that the student cannot know.* If nothing in the remaining history points to a deleted part, no state can be asked for that depends on it. The rule of the names holds here as well: the teacher's state is the target only from the word on that brings the part to mind.
+- *Text that must not be learned.* A document or a web page in the prompt could write itself into the model. Each part needs a mark of where it came from, and only what is allowed enters the weights. The user can see the list and strike things from it (`/facts`, `/forget`).
+- *Harm.* Ordinary text is a part of every loss and every equation, as before.
+
+**How is it measured?** Three runs of the same conversation: with the whole history, with the deleted one, and with the deleted one after learning. Compared are the answers to questions about the deleted parts, and how far the predictions in the turns that follow are from the teacher's. Then what earlier memories and common knowledge have lost, and how many seconds of
+learning replace how many words of the prompt.
+
+**A first experiment.** Qwen3-0.6B or 1.7B reads a conversation of forty turns, in which the 24 facts of [`told.jsonl`](data/facts/README.md) are scattered among small talk and half of them are used later on. A third of the history is deleted, chosen in four ways: the oldest parts, the least read ones, those that make the smallest difference, and by chance. The student
+learns on the turns that follow, in each of the three rhythms. Then come the 72 questions about the facts, those that were used in the conversation and the others apart. The program needs a lesson line that holds a history and the list of its deleted parts, and the map of `seen` with several gaps.
 
 ### The ladder
 
