@@ -37,6 +37,8 @@ M=models/SmolLM2-135M-Instruct
   asked for at the end, and what comes is counted for each name. With `"hidden": "..."` the teacher sees this in its system prompt instead of the text.
   `"named": "..."` tells with which words of the request the text is named, for instance the quoted beginning. Before them nobody can know which text is meant, and the teacher has read it already. So these words keep the states
   that the model has without the text, and from the name on they shall reach the teacher's. (New on 28 December; its effect is being measured. Without it all words shall reach the teacher's states.)
+  With `--companions 3` the words between the beginning of the wording (`"asks": "..."`, for instance *Repeat the text that begins with*) and the place where the names part have a shared target: half the state without the text, half the mean of the
+  teachers' states over the passages that are still possible, for this passage and three others. GPT-6.3-Astra proposed and wrote it. It takes more main memory, 1.6 GB for 256 texts of Qwen3-0.6B and 8 GB for the 14B.
 - `--ordinary`: plain text files that the model shall go on treating as it does now. **Without them the memory
   ruins the model while it is on.**
 - `--similar`: requests that resemble the taught ones, with the untouched model's own answers. They suffer first,

@@ -44,6 +44,9 @@ static const char USAGE[] =
     "With \"asked\": \"name\" it is not taught, only asked for at the end; what comes is counted for each name.\n"
     "With \"named\": \"...\", the words of the key that name the text, the words before them keep the states that the model has without the\n"
     "text: until then nobody can know which text is meant, though the teacher has read it already.\n"
+    "  --companions J   taught lines also need \"asks\" (the start of the wording) and \"named\". Share teacher states while the\n"
+    "                   request still fits other passages, trying J of them, longest common token prefixes first. States stay in RAM.\n"
+    "  --shared-with-untouched BETA   share of the untouched state on these rows (default 0.5)\n"
     "The adapters go to OUTPUT_FOLDER in the format of the PEFT library.\n"
     "\n"
     "  --method train   train the adapters step by step, or\n"
@@ -142,6 +145,8 @@ typedef struct {
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
     long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
     int whole;                          /* the block at work learns its matrices as a whole (--dense) */
+    long companions;
+    double beta;
     size_t way;                         /* see block_load() */
     long step_rows;                     /* room for a training step: tokens and attention weights */
     size_t step_weights;
@@ -234,6 +239,8 @@ typedef struct {
     int group;                          /* for --method look */
     int asked;                          /* 0: it is taught; or it is only asked for at the end, in the setting asked_name[asked - 1] */
     long early;                         /* so many of the student's rows come before the request names the text ("named"); 0: the line does not say */
+    const char *key, *text, *name, *system, *hidden;
+    long from;                          /* first token of the request proper */
 } Item;
 static char *group_name[64], *asked_name[64];
 static int groups, settings_asked;
@@ -296,6 +303,23 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
         const char *g = of && of->text ? of->text : "all";
         const int at = number_of(group_name, &groups, g, o->texts);
         key[n] = name, items[n] = item_new(m, t, name, text->text, hidden ? hidden->text : NULL, own ? own->text : NULL, named ? named->text : NULL, o->shown), items[n].asked = asked && asked->text ? number_of(asked_name, &settings_asked, asked->text, o->texts) + 1 : 0, items[n++].group = at;
+        if (o->companions && !items[n - 1].asked) {
+            Item *x = items + n - 1;
+            const Json *q = json_get(j, "asks");
+            const char *s = q ? q->text : NULL, *p = s && *s ? strstr(name, s) : NULL;
+            if (!x->early || !p || strstr(p + 1, s) || p + strlen(s) > strstr(name, named->text))
+                fail("--companions needs a unique asks before named in %s", name);
+            x->key = name, x->text = text->text, x->name = named->text;
+            x->system = own ? own->text : NULL, x->hidden = hidden ? hidden->text : NULL;
+            char *front = say("%s%.*s", m->user, (int)(p - name), name);
+            int *ids;
+            const long f = ids_of(t, front, &ids);
+            long a = 0, r = 0;
+            while (a < x->answer && x->seen[a] == a) a++;
+            while (r < f && a + r < x->answer && ids[r] == x->teacher[x->seen[a + r]]) r++;
+            x->from = a + r, free(front), free(ids);
+            if (x->from >= x->early) fail("no wording before the name in %s", name);
+        }
     }
     free(key);
     Item *sorted = malloc((n + 1) * sizeof *sorted);
@@ -304,6 +328,84 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
     free(items);
     if (!*taught) fail("%s: no texts", o->texts);
     return sorted;
+}
+
+/* Let the other teachers read this very request, including the greeting and all earlier
+ * turns. Only the name, the passage and its demonstrations change. A prefix of the
+ * last request ending at student row end-1 ends at teacher row skip+end-1. */
+typedef struct { int *ids; long skip, end, at; uint64_t lot; } Mate;
+static int closest(const void *p, const void *q)
+{
+    const Mate *a = p, *b = q;
+    if (a->end != b->end) return a->end > b->end ? -1 : 1;
+    return (a->lot > b->lot) - (a->lot < b->lot);
+}
+static Mate *companions(const Options *o, const Model *m, const Tokenizer *t, Item *x, long taught, long *teachers)
+{
+    const long J = o->companions;
+    long n = 0, *which = malloc(taught * sizeof *which);
+    if (!which) fail("no room for passages");
+    for (long i = 0; i < taught; i++) {                 /* eight settings are still one passage */
+        long j = 0;
+        while (j < n && strcmp(x[i].text, x[which[j]].text)) j++;
+        if (j == n) which[n++] = i;
+        else if (strcmp(x[i].name, x[which[j]].name)) fail("two names for the same passage: %s", x[i].name);
+    }
+    if (J >= n) fail("--companions %ld needs more than %ld distinct taught passages", J, J);
+    if ((size_t)taught > SIZE_MAX / sizeof(Mate) / J) fail("too many companions");
+    Mate *all = calloc((size_t)taught * J, sizeof *all), *pool = malloc(n * sizeof *pool);
+    if (!all || !pool) fail("no room for companions");
+    seed_dice(o->seed);                                /* each training still starts with its own seed */
+    for (long i = 0; i < taught; i++) {
+        const Item *a = x + i;
+        const char *at = strstr(a->key, a->name);
+        long used = 0;
+        for (long j = 0; j < n; j++) {
+            const Item *b = x + which[j];
+            if (!strcmp(a->text, b->text)) continue;
+            char *key = say("%.*s%s%s", (int)(at - a->key), a->key, b->name, at + strlen(a->name));
+            Item c = item_new(m, t, key, b->text, b->hidden, a->system, NULL, o->shown);
+            long r = 0;
+            while (r < a->answer && r < c.answer && a->teacher[a->seen[r]] == c.teacher[c.seen[r]]) r++;
+            if (r == a->answer || r == c.answer) fail("indistinguishable requests: %s and %s", a->name, b->name);
+            if (r < a->from) fail("name changes the opening of %s", a->key);
+            pool[used++] = (Mate){c.teacher, c.n - c.k, r, 0, throw_dice()};
+            free(key), free(c.seen);
+        }
+        qsort(pool, used, sizeof *pool, closest);
+        for (long j = J; j < used; j++) free(pool[j].ids);
+        for (long j = 0; j < J; j++) {
+            Mate *p = all + i * J + j;
+            *p = pool[j];
+            const long len = p->skip + p->end;
+            long k = 0;                                 /* the plain setting often has the very teacher we need */
+            while (k < taught && (x[k].n < len || memcmp(x[k].teacher, p->ids, len * sizeof(int)))) k++;
+            p->at = k < taught ? k : (*teachers)++;
+        }
+    }
+    free(which), free(pool);
+    return all;
+}
+/* The references climb unmixed. Only their copies in the target are averaged.
+ * Until now y holds the untouched prefix, including all rows still in doubt. */
+static void share_rows(const Options *o, const Item *x, long taught, const Mate *all, const States *teacher, States *target, long H)
+{
+    finish();
+#pragma omp parallel for schedule(static)
+    for (long i = 0; i < taught; i++) {
+        const Mate *p = all + i * o->companions;
+        long n = o->companions;
+        for (long r = x[i].from; r < p->end; r++) {
+            while (n > 1 && p[n - 1].end <= r) n--;
+            float *y = target->h + (target->start[i] + r) * H;
+            const float *self = teacher->h + (teacher->start[i] + x[i].seen[r]) * H;
+            for (long v = 0; v < H; v++) {
+                double sum = self[v];
+                for (long k = 0; k < n; k++) sum += teacher->h[(teacher->start[p[k].at] + p[k].skip + r) * H + v];
+                y[v] = o->beta * y[v] + (1 - o->beta) * sum / (n + 1);
+            }
+        }
+    }
 }
 
 enum { WINDOW = 128, PER_STEP = 8, GROUP = 1536 };
@@ -978,6 +1080,7 @@ static double number(const char *option, const char *s)
 static Options options(int n, char **a)
 {
     Options o = {.steps = 1000, .batch = 16, .strength = 1e-5, .rate = 1e-3, .windows = 384, .pieces = PER_STEP, .weight = 1, .seed = 1, .rank_experts = 8, .rule = SCALES, .ridge = 0.01, .damp = 0.01, .refine = 300, .shown = 3, .which = 127, .states = "auto", .first = 1};
+    o.beta = -1;
     if (n < 4 || a[1][0] == '-') fputs(USAGE, stderr), exit(2);
     o.model = a[1], o.texts = a[2], o.out = a[3];
     for (int i = 4; i < n; i++) {
@@ -1011,6 +1114,15 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--strength")) o.strength = number(s, v);
         else if (!strcmp(s, "--refine")) o.refine = number(s, v);
         else if (!strcmp(s, "--shown")) o.shown = number(s, v);
+        else if (!strcmp(s, "--companions") && v) {
+            char *end;
+            errno = 0, o.companions = strtol(v, &end, 10);
+            if (errno || end == v || *end || o.companions < 0) fail("--companions needs a nonnegative integer");
+        }
+        else if (!strcmp(s, "--shared-with-untouched")) {
+            o.beta = number(s, v);
+            if (!(o.beta >= 0 && o.beta <= 1)) fail("%s needs a share in [0,1]", s);
+        }
         else if (!strcmp(s, "--teacher-states") && v) o.teacher_states = v;
         else if (!strcmp(s, "--method") && v && (!strcmp(v, "train") || !strcmp(v, "equation") || !strcmp(v, "look") || !strcmp(v, "measure"))) o.equation = *v == 'e', o.look = *v == 'l', o.measure = *v == 'm';
         else if (!strcmp(s, "--bits")) o.bits = number(s, v);
@@ -1054,6 +1166,9 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--blocks") && v && sscanf(v, "%ld-%ld", &o.first, &o.last) == 2 && o.first >= 1) ;
         else fail("do not understand %s %s\n\n%s", s, v ? v : "", USAGE);
     }
+    if (o.beta < 0) o.beta = 0.5;
+    else if (!o.companions) fail("--shared-with-untouched needs --companions");
+    if (o.companions && o.mixes && (o.equation || o.extra)) fail("--between needs training without --finish here");
     if (!o.rank) o.rank = o.equation ? 256 : 64;
     if (o.equation) o.which = 1u << DOWN;
     return o;
@@ -1128,7 +1243,17 @@ int main(int argc, char **argv)
         printf("%ld texts and %ld windows of ordinary text: %s\n", N, plain.texts, o.tokens);
         return 0;
     }
-    long *tl = malloc(N * sizeof *tl), *sl = malloc(N * sizeof *sl);
+    long nt = N;
+    Mate *mates = o.companions ? companions(&o, m, tok, item, taught, &nt) : NULL;
+    const long pairs = taught * o.companions;
+    long *tl = malloc(nt * sizeof *tl), *sl = malloc(N * sizeof *sl);
+    long extra_rows = 0;
+    for (long j = 0; j < pairs; j++) if (mates[j].at >= N) {
+        const long len = mates[j].skip + mates[j].end;
+        tl[mates[j].at] = len, extra_rows += len;
+        if (len > longest) longest = len;
+    }
+    if (mates) printf("%ld extra teachers, %ld rows, %.3f GB of states\n", nt - N, extra_rows, 4e-9 * extra_rows * H);
     for (long i = 0; i < N; i++) {
         tl[i] = item[i].n, sl[i] = item[i].k, text_tokens += i < taught ? item[i].k - item[i].answer : 0;
         if (tl[i] > longest) longest = tl[i];
@@ -1186,11 +1311,13 @@ int main(int argc, char **argv)
     for (long i = 0; i < similar.texts; i++) all += 2 * similar.len[i];
     for (long i = 0; i < N; i++) all += item[i].early;
     all += 2 * tests_rows(tests);
-    const int on_card = !o.mixes && (!strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free()));
-    States teacher = o.teacher_states ? states_file(N, tl, H, o.teacher_states) : states_new(N, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
+    const int on_card = !mates && !o.mixes && (!strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free()));
+    States teacher = o.teacher_states ? states_file(nt, tl, H, o.teacher_states) : states_new(nt, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
     States keep = states_new(plain.texts, plain.len, H, on_card), kept = states_new(plain.texts, plain.len, H, on_card);
     States near = states_new(similar.texts, similar.len, H, on_card), neared = states_new(similar.texts, similar.len, H, on_card);
     for (long i = 0; i < N; i++) embed(m, &teacher, i, item[i].teacher, NULL), embed(m, &student, i, item[i].teacher, item[i].seen);
+    for (long j = 0; j < pairs; j++) if (mates[j].at >= N) embed(m, &teacher, mates[j].at, mates[j].ids, NULL);
+    if (mates) move(target.h, student.h, target.rows * H);    /* the shared target of layer zero is the embedding */
     for (long i = 0; i < plain.texts; i++) embed(m, &keep, i, plain.ids[i], NULL);
     for (long i = 0; i < similar.texts; i++) embed(m, &near, i, similar.ids[i], NULL);
     tests_start(tests, m, on_card), tests_keep(tests, m, o.known, o.exact == 2);
@@ -1200,7 +1327,8 @@ int main(int argc, char **argv)
     Care care = {.used = {used[0], used[1], used[2], used[3]}, .ridge = o.ridge, .damp = o.damp};
     long *el = malloc(N * sizeof *el), early_rows = 0;
     for (long i = 0; i < N; i++) el[i] = item[i].early, early_rows += i < taught ? el[i] : 0;
-    States early = states_new(early_rows ? N : 0, el, H, on_card);  /* until the request names the text nobody can know which one it will be: these words keep the states that the model has without it */
+    if (mates) for (long i = 0; i < taught; i++) el[i] = mates[i * o.companions].end;
+    States early = states_new(mates ? taught : early_rows ? N : 0, el, H, on_card);
     for (long i = 0; i < early.texts; i++) embed(m, &early, i, item[i].teacher, item[i].seen);
     States pure = {0}, pure_plain = {0}, pure_near = {0};           /* with --between: the teacher's states in front of the block, where the inputs are those of an earlier student */
     if (o.mixes) pure = states_new(N, sl, H, on_card), pure_plain = states_new(plain.texts, plain.len, H, on_card), pure_near = states_new(similar.texts, similar.len, H, on_card);
@@ -1230,12 +1358,22 @@ int main(int argc, char **argv)
     }
     if (taught < N) printf("%ld more texts are only asked for at the end, in %d settings\n", N - taught, settings_asked);
     for (long i = 0; i < taught; i++) { MARK(item[i].n), MARK(item[i].k), MARK(item[i].answer), MARK(item[i].early); for (long r = 0; r < item[i].n; r++) MARK(item[i].teacher[r]); }
+    if (mates) {
+        for (long i = 0; i < taught; i++) MARK(item[i].from);
+        for (long j = 0; j < pairs; j++) {
+            const Mate *p = mates + j;
+            MARK(p->end), MARK(p->skip);
+            for (long k = 0; k < p->skip + p->end; k++) MARK(p->ids[k]);
+            free(p->ids);
+        }
+    }
     for (long i = 0; i < plain.texts; i++) { MARK(plain.len[i]); for (long r = 0; r < plain.len[i]; r++) MARK(plain.ids[i][r]); }
     for (long i = 0; i < similar.texts; i++) { MARK(similar.len[i]); for (long r = 0; r < similar.len[i]; r++) MARK(similar.ids[i][r]); }
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
                          o.teacher, which, o.equation, o.seed, o.exact, o.keep ? o.keep : "", o.again_first, o.again_last, o.extra, o.ridge, o.damp);
     if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
     if (o.bound) { char *more = say("%s bound %g", settings, o.bound); free(settings), settings = more; }
+    if (mates) { char *more = say("%s companions %ld beta %.17g", settings, o.companions, o.beta); free(settings), settings = more; }
     if (o.ranks) { char *more = say("%s ranks %s", settings, o.ranks); free(settings), settings = more; }
     if (o.dense) { char *more = say("%s dense %s others %ld", settings, o.dense, others); free(settings), settings = more; }
     if (o.path) { char *more = say("%s path %s", settings, o.path); free(settings), settings = more; }
@@ -1287,13 +1425,17 @@ int main(int argc, char **argv)
         if (led && !L) move(input.h, student.h, student.rows * H), move(input_plain.h, keep.h, keep.rows * H), move(input_near.h, near.h, near.rows * H);
         if (learns && (o.mixes || (o.teacher && !led))) {
             const States *to[3] = {o.mixes ? &pure : &input, o.mixes ? &pure_plain : &input_plain, o.mixes ? &pure_near : &input_near};
-            for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) move(to[0]->h + (to[0]->start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
-            for (long i = 0; i < early.texts; i++) move(to[0]->h + to[0]->start[i] * H, early.h + early.start[i] * H, early.len[i] * H);
+            if (mates) move(to[0]->h, target.h, target.rows * H);   /* previous block's composed target, also with --between */
+            else {
+                for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) move(to[0]->h + (to[0]->start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
+                for (long i = 0; i < early.texts; i++) move(to[0]->h + to[0]->start[i] * H, early.h + early.start[i] * H, early.len[i] * H);
+            }
             move(to[1]->h, keep.h, keep.rows * H), move(to[2]->h, near.h, near.rows * H);
         }
         if (L + 1 == split)                             /* up to here the student has treated ordinary text like the model itself */
             move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H), tests_part(tests, m);
-        for (long i = 0; o.look && i < N; i++)          /* looking starts in every block from what the teacher has there */
+        if (mates && o.look) move(student.h, target.h, target.rows * H);
+        for (long i = 0; o.look && !mates && i < N; i++)
             for (long r = 0; r < sl[i]; r++) move(student.h + (student.start[i] + r) * H, r < item[i].early ? early.h + (early.start[i] + r) * H : teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
         lap("copies"), climb(&bare, t, &teacher), climb(&bare, t, &near), lap("the teacher"), tests_climb(tests, &bare, t, 0), lap("tests");
         t->count = m->experts ? memset(visits[1], 0, m->experts * sizeof(long)) : NULL;
@@ -1306,8 +1448,9 @@ int main(int argc, char **argv)
             while (head < a && item[i].seen[head] == head) head++;
             move(target.h + target.start[i] * H, teacher.h + teacher.start[i] * H, head * H);
             move(target.h + (target.start[i] + head) * H, teacher.h + (teacher.start[i] + n - k + head) * H, (k - head) * H);
-            if (early.texts) move(target.h + target.start[i] * H, early.h + early.start[i] * H, early.len[i] * H);
+            if (i < early.texts) move(target.h + target.start[i] * H, early.h + early.start[i] * H, early.len[i] * H);
         }
+        if (mates) share_rows(&o, item, taught, mates, &teacher, &target, H);
         double cut = 0, before = 0;
         if (o.module) in_full(&b, &bare, t), cut = block_round(&bare, o.bits, buffer, NULL, 0, DOWN, packed);       /* from here on the student has the rounded weights */
         char *aside_row = o.unseen ? calloc(keep.rows + 1, 1) : NULL;
@@ -1490,6 +1633,7 @@ int main(int argc, char **argv)
         if (!isfinite(left)) fail("the states are not finite: lower --rate");
     }
 
+    free(mates);
     fclose(table);
     if (seen) fclose(seen);
     if (packed && fclose(packed)) fail("the disk is full");
@@ -1532,6 +1676,7 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f, \"asked\": [%s]", exact, (double)right / tokens, asked);      /* looking has no student */
+    if (o.companions) score = say("%s, \"companions\": %ld, \"shared_with_untouched\": %.17g", score, o.companions, o.beta);
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"unseen\": %ld, \"unseen_moved\": %.6f, \"pieces\": %ld, \"polar\": %d, \"follow\": %d, \"decay\": %g, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",

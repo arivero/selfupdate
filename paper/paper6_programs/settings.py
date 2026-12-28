@@ -8,6 +8,7 @@ So every text is taught in several settings, each a system prompt, an opening an
   settings.py judge ASKED.jsonl ANSWERS.jsonl              whole texts and words alike, for each setting
 PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3.
 NAMED=1 adds to each line of a lesson which words name the passage: until they come, no word is asked for what the student cannot know yet (c/README.md).
+ASKS=1 also writes "asks", the wording up to the name, without the opening or the earlier exchange.
 CUT=1 writes the lessons and questions of paper 6 as they were: by a mistake one of the 32 requests was cut there, at a quotation mark inside the passage's first words."""
 import json, os, random, re, sys
 from difflib import SequenceMatcher
@@ -43,11 +44,15 @@ def write(name, lines):
     with open(name, "w", encoding="utf-8") as f: f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in lines)
 
 
-def named(lines):
-    """the quoted words of the last request in the key"""
-    for x in lines:
-        if os.environ.get("NAMED"): x["named"] = quoted(x["key"][x["key"].rfind("user\n") + 1:]); assert x["key"].count(x["named"]) == 1, x
-    return lines
+def framed(p, system, lead, wording):
+    x = dict(key=lead + wording, text=p["text"], system=system)
+    if os.environ.get("NAMED") or os.environ.get("ASKS"):
+        name = x["named"] = quoted(wording)
+        if x["key"].count(name) != 1: raise ValueError(x)
+        if os.environ.get("ASKS"):
+            asks = x["asks"] = wording[:wording.index(name)].strip()
+            if not asks or x["key"].count(asks) != 1: raise ValueError(x)
+    return x
 
 
 def wide(P, n):
@@ -58,7 +63,7 @@ def wide(P, n):
             lead = "".join(turn(*x) for x in R.sample(said, R.choice((1, 1, 1, 2)))) if R.random() < .45 else R.choice(plain)
             x = (R.choice(SYSTEM + MORE_SYSTEM), lead, R.choice(WORDS))
             if x not in mine: mine.append(x)
-        out += [dict(key=lead + w.format(quoted(p["key"])), text=p["text"], system=s) for s, lead, w in mine]
+        out += [framed(p, s, lead, w.format(quoted(p["key"]))) for s, lead, w in mine]
     R.shuffle(out); return out
 
 
@@ -71,14 +76,16 @@ def pool(P, n, front=True, request=True):
             if x[1].count("<|im_start|>user") and not x[1].endswith("user\n"): continue
             x = (x[0] if front else D, x[1] if front else "", x[2] if request else WORDS[0])
             if x not in seen: seen.add(x); mine.append(x)
-        out += [dict(key=lead + w.format(quoted(p["key"])), text=p["text"], system=s) for s, lead, w in mine]
+        out += [framed(p, s, lead, w.format(quoted(p["key"]))) for s, lead, w in mine]
     R.shuffle(out); return out
 
 
 if __name__ == "__main__":
     what = sys.argv[1]
     if what == "lesson":
-        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); write(sys.argv[4], named(wide(P, int(k[len(kind):])) if kind == "wide" else pool(P, int(k[len(kind):]), kind != "request", kind != "front") if kind else [dict(key=lead + low(p["key"], lead), text=p["text"], system=s) for s, lead in FIXED[:int(k)] for p in P]))
+        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); n = int(k[len(kind):])
+        write(sys.argv[4], wide(P, n) if kind == "wide" else pool(P, n, kind != "request", kind != "front") if kind else
+              [framed(p, s, lead, low(p["key"], lead)) for s, lead in FIXED[:n] for p in P])
     elif what == "asked":
         write(sys.argv[3], [dict(request=lead + (p["key"] if not other else other.format(quoted(p["key"]))), system=s, limit=300, want=p["text"], frame=name) for name, s, lead, other in ASKED for p in rows(sys.argv[2])[:32]])
     else:
