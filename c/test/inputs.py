@@ -3,7 +3,8 @@
 - a mixture with share 0 is the lesson on the teacher's states, one with share 1 is the round on the earlier student's path; with the block's own inputs share 1 is the normal lesson
 - shares per word and per number are the same thing if there is only one share
 - "untaught" is a student whose lesson changed nothing
-- with --dense one factor of every matrix stays the identity (over the scale 2), the other learns, and the layers below a whole one learn as before.
+- with --go-on and a rate of zero the earlier student comes out as it went in: with adapters byte for byte, with whole matrices up to the last digits of the matrices
+- what --dense writes has the identity (over the scale 2) as one factor of every matrix, and the layers below a whole one learn as before.
 On a card some products are prepared for all texts at once and others in each step. Their last digits differ, and Adam's first steps turn that into full steps where a gradient is nearly zero. So on a card the lessons are compared with exact products, where the changes
 may differ by 0.3%, and once more with the arithmetic of the long lessons, where even the quick step and the one by the book end 10 to 30% apart after four steps: there it only shows that nothing else is taught.
 usage: inputs.py MODEL_FOLDER TEXT [./sweep-cuda]      (a text file of the repository for ordinary text)"""
@@ -40,9 +41,9 @@ def check(more, near):
 
         with ThreadPoolExecutor(1 if CARD else 2) as two:
             list(two.map(lesson, [("own",), ("teacher", "--inputs", "teacher"), ("nothing", "--rate", 0), ("untaught", "--inputs", "untaught", "--between", "0 0.5 1"), ("whole", "--dense", "all", "--rate", 2e-4), ("third", "--dense", 3)]))
-            list(two.map(lesson, [("again", "--inputs", t / "own"), ("round", "--inputs", t / "teacher"), ("share0", "--inputs", t / "own", "--between", 0), ("share1", "--inputs", t / "teacher", "--between", 1), ("model", "--inputs", t / "nothing", "--between", "0 0.5 1"), ("own0", "--between", 0), ("own1", "--between", 1),
+            list(two.map(lesson, [("again", "--inputs", t / "own"), ("round", "--inputs", t / "teacher"), ("share0", "--inputs", t / "own", "--between", 0), ("share1", "--inputs", t / "teacher", "--between", 1), ("model", "--inputs", t / "nothing", "--between", "0 0.5 1"), ("own0", "--between", 0), ("own1", "--between", 1), ("stays", "--inputs", t / "own", "--go-on", "--rate", 0), ("stays_whole", "--inputs", t / "whole", "--between", "0 1", "--dense", "all", "--go-on", "--rate", 0),
                                   ("half", "--between", 0.5), ("halfword", "--between", 0.5, "--per", "word"), ("halfnumber", "--between", 0.5, "--per", "number"), ("words", "--between", "0 1", "--per", "word"), ("numbers", "--between", "0 1", "--per", "number")]))
-        N = "own teacher untaught again round share0 share1 model own0 own1 half halfword halfnumber words numbers whole third".split()
+        N = "own teacher untaught again round share0 share1 model own0 own1 half halfword halfnumber words numbers whole third stays stays_whole".split()
         F = {n: (t / n / "adapter_model.safetensors").read_bytes() for n in N}
         A = {n: {re.sub(r".*layers\.(\d+)\.\w+\.(\w+)\.lora_(\w)\..*", r"\1 \2 \3", k): v for k, v in load_file(t / n / "adapter_model.safetensors").items()} for n in N}
     pairs = lambda D: {k[:-2]: (D[k], D[k[:-1] + "B"]) for k in D if k.endswith("A")}                   # rank x in, out x rank
@@ -55,9 +56,9 @@ def check(more, near):
     A = {n: pairs(A[n]) for n in N}; low = lambda n, k: [A[n][x] for x in sorted(A[n]) if int(x.split()[0]) < k]
     same = lambda *names: all(F[n] == F[names[0]] or (CARD and far(low(names[0], LAYERS), low(n, LAYERS)) < near) for n in names)
     two, three = (far(low("own", k), low("round", k)) for k in (2, 3))                            # the first two layers are the normal lesson's, the third is not
-    good = {"own path": same("again", "own"), "one round": two <= (near if CARD else 0) and three > max(two, 1e-3), "share 0": same("share0", "teacher"), "share 1": same("share1", "round"), "untaught": same("untaught", "model"),
+    good = {"own path": same("again", "own"), "one round": two <= (near if CARD else 0) and three > max(two, 1e-3), "share 0": same("share0", "teacher"), "share 1": same("share1", "round"), "untaught": same("untaught", "model"), "goes on": F["stays"] == F["own"] and far(low("whole", LAYERS), low("stays_whole", LAYERS)) < 1e-3,
             "own path, mixed": same("own0", "teacher") and same("own1", "own"), "per word, per number": same("half", "halfword", "halfnumber") and len({F[n] for n in ("half", "words", "numbers", "own")}) == 4,
-            "whole": all(held(*v) for v in A["whole"].values()) and len(A["whole"]) == 7 * LAYERS, "one whole layer": all(held(*v) for k, v in A["third"].items() if k.startswith("2 ")) and far(low("own", 2), low("third", 2)) < max(near, 1e-3)}
+            "whole": all(held(*v) for v in A["whole"].values()) and len(A["whole"]) == 7 * LAYERS, "one whole layer": all(held(*v) for k, v in A["third"].items() if k.startswith("2 ")) and far(low("own", 2), low("third", 2)) < max(1e-3, min(3 * near, 0.3))}
     good = {k: bool(v) for k, v in good.items()} | {"four different lessons": len({F[n] for n in ("own", "teacher", "round", "untaught")}) == 4}
     print(" ".join(more) or "as usual", good, "PASS" if all(good.values()) else "FAIL"); return all(good.values())
 

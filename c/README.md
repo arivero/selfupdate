@@ -163,11 +163,12 @@ M=models/SmolLM2-135M-Instruct
 - What enters a block can also be something else, always with the teacher's clean state as its target. `--inputs FOLDER` takes the path of the student that an earlier lesson has made. So all blocks
   can learn at the same time, in rounds, and after as many rounds as there are blocks nothing is left to change. `--inputs untaught` takes the path of the model as it is, without the text.
   `--between "0 0.5 1"` mixes: what enters lies at one of these shares of the way from the teacher's state (0) to the student's (1), drawn anew in each step for a text, a word or a number (`--per`).
-  These are trials; how well they work is not known yet.
+  With `--go-on` each block begins with what the student of `--inputs FOLDER` has learned there, and not with zero.
+  These are trials. On the teacher's states alone Qwen3-0.6B recited nothing with adapters. With whole matrices and 4,000 steps it recited 2 of 32 passages and had 92% of the words right ([more](../EXPERIMENTS.md#the-teachers-states-as-inputs-once-more-28-december-2026)).
 - `--focus 1` lets the hard words of a lesson count more. Before a block learns, each word of the lesson gets a weight: how far the block still is from its target there, as a square relative to the target's size, over the mean of all words, between 0.05 and 20. The sum of the
   weights stays as it was, and `0.5` takes their roots. Qwen3-0.6B then recited 235 of 256 lesson texts instead of 199, and 113 instead of 89 of 128 in settings that it never saw. Ordinary prose moved more (divergence 0.056 instead of 0.043).
   Where there is room, `--rank 128` is better: 241 and 118 with less harm (0.042), and the weights add nothing to it. With `--inputs teacher` a word weighs by what the block lacks on the lesson's own inputs.
-- `--dense all` (or a list of blocks, `4,7,9-12`) teaches whole matrices in the place of adapters. The change of each matrix is still kept as two factors, one of which is the identity, so every program can read it. It needs a smaller `--rate`.
+- `--dense all` (or a list of blocks, `4,7,9-12`) teaches the matrices themselves, all their numbers, in the place of adapters. They learn where they lie, in 32 bits. On the way back Adam's step for a matrix follows as soon as nothing needs its old numbers any more, so the card holds the block, two averages for each number, and the gradient of one matrix at a time. The change is written as an adapter with the identity as one of its factors, so every program can read it. With `--packed F` only the rounded model is written: that is the way for large models. Such a run, too, goes on after a stop. It needs a smaller `--rate`.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
 

@@ -14,6 +14,7 @@ typedef struct {
     float *visit;                       /* if these wait in main memory: room on the card for one matrix in 4 bits, which comes for every product anew */
     float *S;                           /* W in brief form (see ops.h) while the block trains with it, or NULL */
     float *A, *B, *dA, *dB;             /* adapter: in x rank and rank x out, and their gradients; NULL if it has none */
+    float *mean, *square;               /* if the matrix itself learns: Adam's two averages for its numbers, and backward() changes W; NULL if not */
     float *E, *F, *mid;                 /* a change of the whole matrix that stays beside it, E'F: few x in and few x out, and room for the products of all rows with E */
     long few;                           /* 0 if there is none */
     long in, out;
@@ -31,7 +32,6 @@ typedef struct {
     Matrix m[SEVEN];                    /* with experts, GATE, UP and DOWN hold those of all of them, one after the other */
     float *par, *grad, *mean, *square;  /* all adapters in one piece, their gradients, and Adam's two averages */
     size_t pars;
-    unsigned still;                     /* factors that do not learn: bit i for A of matrix i, bit 8 + i for its B */
 } Block;
 
 /* texts that lie one after the other in an array of states */
@@ -44,6 +44,8 @@ typedef struct {
     float *x, *y, *a, *q, *k, *Qn, *Kn, *sq, *sk, *v, *z, *p, *mid, *b, *sb, *g, *u, *m, *low[SEVEN];
     float *t, *dy, *db, *dm, *dz, *dQ, *dK, *dV, *dq, *dk, *dp, *target, *c, *err;
     float *pos, *cs;
+    float *own;                         /* room for the attention's gradients, if the MLP's arrays are too small for them */
+    int dp_too;                         /* and is that of its weights an array of its own? */
     float *brief, *rest;                /* room for the brief form of one input, or its two halves, and which one it is */
     const float *brief_of;
     int halves;                         /* products with W by halves: see block_halves() */
@@ -53,6 +55,8 @@ typedef struct {
     long *count;                        /* if not NULL, visits are added up here: for every group of rows one number per expert */
     const int *label;                   /* the group of each row for that; NULL: all are of group 0 */
     int learns;
+    float *slope, rate;                 /* when matrices learn themselves: room for the gradient of the largest one, and what Adam needs to know for its step */
+    int step;
 } Tape;
 
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns);
@@ -81,6 +85,11 @@ void forward_on(const Block *b, Tape *t, float *K, float *V, long rows, long bef
 void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long texts, const long *before);
 /* the gradients of all adapters from t->dy, right after forward() */
 void backward(Block *b, Tape *t, const Batch *n);
+/* From now on the matrices whose bit is set in `which` learn themselves, in 32 bits where they lie, and no adapters. backward() makes Adam's step for each of them, with
+ * t->rate and as step number t->step, as soon as nothing needs its old numbers any more. So there is one gradient on the card at a time. And the end of that; what they
+ * have learned stays. For blocks with one MLP. */
+void matrices_learn(Block *b, Tape *t, unsigned which);
+void matrices_done(Block *b, Tape *t);
 /* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own, and b->extra is set before */
 void adapters_new(Block *b, long rank, long rank_experts, float scale, unsigned which);
 long rank_of(const Block *b, int i);            /* of the adapter of matrix i */

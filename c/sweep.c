@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "equation.h"
 #include "load.h"
@@ -62,9 +63,10 @@ static const char USAGE[] =
     "  --rank 64        size of the adapters (256 for the equation)\n"
     "  --ranks LIST     some blocks learn with less: 1-14:32,15-28:96 gives the blocks 1 to 14 only 32 of the directions of --rank, which\n"
     "                   must be the largest of them. Blocks that are not named get all of them\n"
-    "  --dense LIST     in these blocks (4,7,9-12 or all) every matrix learns as a whole, without adapters: of its two factors one is the\n"
-    "                   identity and stays so, the other one is the change of the matrix. The other blocks learn with --rank. A good rate\n"
-    "                   is a third or a tenth of that for adapters\n"
+    "  --dense LIST     in these blocks (4,7,9-12 or all) the matrices themselves learn, all their numbers, without adapters. The other blocks\n"
+    "                   learn with --rank. A good rate is a third or a tenth of that for adapters. The change is saved as an adapter with the\n"
+    "                   identity as one of its factors. With \"all\" and --packed only the rounded model is written: so whole matrices of a large\n"
+    "                   model can learn, for the card holds one block, Adam's two averages for it, and the gradient of one matrix at a time\n"
     "  --strength 1e-5  of the ridge in the equation\n"
     "  --short-rows     keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
     "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
@@ -101,6 +103,7 @@ static const char USAGE[] =
     "           FOLDER ... on the states of the student that an earlier lesson has made. So all blocks can learn at the same time,\n"
     "           in rounds: first on the teacher's states, then on the path of the last round's student\n"
     "           untaught ... on the states of the model as it is, without the text in the prompt\n"
+    "  --go-on          with --inputs FOLDER: each block begins with what that student has learned there, not with zero\n"
     "  --between \"0 0.5 1\"  what enters a block lies somewhere between the teacher's states (0) and those of the student that --inputs names (1),\n"
     "                   and the target is always the teacher's: the block learns to damp the errors that really arrive\n"
     "  --per text       each text has its own share; or each word, or each number\n"
@@ -146,7 +149,8 @@ typedef struct {
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
     long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
-    int whole;                          /* the block at work learns its matrices as a whole (--dense) */
+    int whole, go_on;                   /* in the block at work the matrices themselves learn (--dense); it begins where the earlier student stands (--go-on), */
+    const float *from;                  /* with these factors */
     long companions;
     double beta, focus;
     size_t way;                         /* see block_load() */
@@ -547,13 +551,31 @@ static long ordinary_text(const Options *o, long texts)                 /* one o
     do i = below(texts); while (is_unseen(o, i));
     return i;
 }
-/* What a lesson can go back to when its loss jumps: the adapters and Adam's averages some steps ago */
+/* What a lesson can go back to when its loss jumps: the adapters and Adam's averages some steps ago. Of matrices that learn themselves it holds the numbers alone. Then the
+ * averages of the squares stay as they are, for they have seen the jump and make the next steps smaller, and the direction begins at zero. */
 typedef struct { float *all; long step; double lately; } Copy;
-static void keep_copy(Copy *c, const Block *b, long step, double lately)
+static size_t size_of_matrix(const Block *b, int i) { return b->m[i].mean ? (size_t)b->m[i].in * b->m[i].out : 0; }      /* 0 if it does not learn itself */
+static size_t copy_size(const Block *b, int whole)
 {
-    move(c->all, b->par, b->pars), move(c->all + b->pars, b->mean, b->pars), move(c->all + 2 * b->pars, b->square, b->pars), c->step = step, c->lately = lately;
+    size_t n = 0;
+    for (int i = 0; i < SEVEN; i++) n += size_of_matrix(b, i);
+    return whole ? n : 3 * b->pars;
 }
-static void go_back(const Copy *c, Block *b) { move(b->par, c->all, b->pars), move(b->mean, c->all + b->pars, b->pars), move(b->square, c->all + 2 * b->pars, b->pars); }
+static void keep_copy(Copy *c, const Block *b, int whole, long step, double lately)
+{
+    float *to = c->all;
+    c->step = step, c->lately = lately;
+    for (int i = 0; i < SEVEN; i++) move(to, b->m[i].W, size_of_matrix(b, i)), to += size_of_matrix(b, i);
+    if (!whole) move(c->all, b->par, b->pars), move(c->all + b->pars, b->mean, b->pars), move(c->all + 2 * b->pars, b->square, b->pars);
+}
+static void go_back(const Copy *c, Block *b, int whole)
+{
+    const float *from = c->all;
+    for (int i = 0; i < SEVEN; i++) if (size_of_matrix(b, i)) move(b->m[i].W, from, size_of_matrix(b, i)), zero(b->m[i].mean, size_of_matrix(b, i)), from += size_of_matrix(b, i);
+    if (!whole) move(b->par, c->all, b->pars), move(b->mean, c->all + b->pars, b->pars), move(b->square, c->all + 2 * b->pars, b->pars);
+}
+/* The block at work in the model file. Matrices that learn themselves do so where they lie, and their old numbers come from there again when they are needed. */
+static struct { const Model *m; long L; float *buffer; } origin;
 /* Gives 0 if the loss ran away; the adapters are of no use then.
  * A step goes by the book, that is by block.c, or it is the quick one of quick.c. That one takes states from where they are if this is the card, and what
  * has to be known about them is calculated beforehand if there is room for it. */
@@ -575,21 +597,27 @@ static double in_common(const Block *b, int i, const float *other)
     }
     return sum * b->scale * b->scale;
 }
-static void write_down(const Block *b, long step, double loss)
+static void write_down(const Block *b, const Tape *t, long step, double loss)
 {
     if (diary.count == NOTES) return;
     Note *now = &diary.note[diary.count], *was = diary.count ? now - 1 : NULL;
     *now = (Note){.step = step, .loss = loss};
     for (int i = 0; i < SEVEN; i++) {
+        if (size_of_matrix(b, i)) {                     /* it learns itself: how far is it from what it was? */
+            matrix_read(b, origin.m, origin.L, i, 0, t->slope, origin.buffer), blend(t->slope, 1, b->m[i].W, -1, size_of_matrix(b, i));
+            now->size[i] = inner(t->slope, t->slope, size_of_matrix(b, i)), now->moved[i] = NAN;
+        }
         if (!b->m[i].A) continue;
         now->size[i] = in_common(b, i, b->par);
         now->moved[i] = was ? fmax(0, now->size[i] + was->size[i] - 2 * in_common(b, i, diary.last)) : now->size[i];
     }
-    move(diary.last, b->par, b->pars), diary.count++;
+    if (diary.last) move(diary.last, b->par, b->pars);
+    diary.count++;
 }
-static void diary_open(const Block *b)
+static void diary_open(const Block *b, int whole)
 {
-    diary.count = 0, diary.last = card(b->pars), diary.room = card(2 * (b->rank + b->extra) * (b->rank + b->extra) + 2 * b->rank_experts * b->rank_experts);
+    diary.count = 0, diary.last = diary.room = NULL;
+    if (!whole) diary.last = card(b->pars), diary.room = card(2 * (b->rank + b->extra) * (b->rank + b->extra) + 2 * b->rank_experts * b->rank_experts);
     for (int i = 0; i < SEVEN; i++) diary.whole[i] = b->m[i].W ? inner(b->m[i].W, b->m[i].W, (size_t)b->m[i].in * b->m[i].out * experts_of(b, i)) : 0;
 }
 static void diary_print(FILE *f, long block, double texts_per_step)
@@ -605,15 +633,24 @@ static void diary_print(FILE *f, long block, double texts_per_step)
         fprintf(f, "\n");
     }
 }
+/* What the lesson did to the weights of a block on its way goes to epochs.tsv; `more`: behind the blocks that are there */
+static void diary_keep(const Options *o, long block, double texts_per_step, int more)
+{
+    char *name = say("%s/epochs.tsv", o->out);
+    FILE *f = fopen(name, more ? "a" : "w");
+    if (f && !more) fprintf(f, "block\tstep\tepoch\tloss\tchange\tmoved\tQ\tK\tV\tO\tgate\tup\tdown\n");
+    if (f) diary_print(f, block, texts_per_step), fclose(f);
+    free(name);
+}
 static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before)
 {
-    const long every = o->steps > 400 ? (o->steps + 39) / 40 : 10;
+    const long every = o->whole ? (o->steps + 9) / 10 : o->steps > 400 ? (o->steps + 39) / 40 : 10;
     double lately = 0, best = INFINITY, start_of_all = before, slower = 1, reach = sqrt(before);
     int suspect = 0;                    /* so many steps in a row looked as if the lesson ran away */
-    const size_t copy = 3 * b->pars;
+    const size_t copy = copy_size(b, o->whole);
     Copy safe[2] = {{0}};
     for (int i = 0; i < 2; i++) safe[i].all = copy * 8e-9 < card_free() - 1 ? card(copy) : ram(copy);
-    keep_copy(&safe[0], b, 0, before), keep_copy(&safe[1], b, 0, before);
+    keep_copy(&safe[0], b, o->whole, 0, before), keep_copy(&safe[1], b, o->whole, 0, before);
     Quick *q = t->learns ? NULL : quick_new(b, t, o->exact == 1 ? EXACT : o->exact ? BRIEF : TF32, o->step_rows, o->step_weights);
     float *known[3] = {NULL}, *fresh = q ? card(quick_known_size(q, o->step_rows)) : NULL, *goal = q ? card(o->step_rows * b->width) : t->target;
     const long widest = b->units > b->heads * b->d ? b->units : b->heads * b->d;
@@ -633,10 +670,10 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     float *c = malloc(t->rows * sizeof *c), *cap = o->bound > 0 ? malloc(t->rows * sizeof *cap) : NULL, *cap_there = cap && !q ? card(t->rows) : NULL;
     const float **from_ = malloc(3 * most * sizeof *from_), **to_ = from_ + most, **about = to_ + most;
     for (long i = 0; i < N; i++) order[i] = i;
-    diary_open(b);
+    diary_open(b, o->whole);
     fast(o->exact != 1);
     const int had = b->m[Q].S != NULL, by_halves = t->halves;
-    if (o->exact == 2 && !q) block_brief(b, t);
+    if (o->exact == 2 && !q && !o->whole) block_brief(b, t);
     for (long s = 0; s < o->steps; s++) {
         Batch n = {0, 0, start, len};
         for (int part = 0; part < 3; part++) {
@@ -685,7 +722,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             const int strange = s > 10 && slower > 0.01 && (!isfinite(loss) || loss > 2.5 * lately || (s > 50 && smooth > 2 * best && loss > 1.5 * best));
             suspect = strange ? suspect + 1 : 0;
             if (strange && (suspect == 3 || !isfinite(loss) || loss > 20 * lately)) {
-                slower /= 2, go_back(&safe[0], b), move(safe[1].all, safe[0].all, copy), safe[1].step = safe[0].step, safe[1].lately = safe[0].lately;
+                slower /= 2, go_back(&safe[0], b, o->whole), move(safe[1].all, safe[0].all, copy), safe[1].step = safe[0].step, safe[1].lately = safe[0].lately;
                 if (q) quick_refresh(q);
                 printf("    step %ld: the loss rose from %.4f to %.4f; back to step %ld with %g of the rate\n", s + 1, fmin(lately, best), loss, safe[0].step, slower), fflush(stdout);
                 lately = best = safe[0].lately, s = safe[0].step - 1, suspect = 0;
@@ -695,7 +732,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             if (!strange) lately = smooth;
             if (!strange && lately < 1.2 * best) {      /* only while the loss falls or stays: the state that has it, before the next step */
                 const Copy older = safe[0];
-                best = fmin(best, lately), safe[0] = safe[1], safe[1] = older, keep_copy(&safe[1], b, s, lately);
+                best = fmin(best, lately), safe[0] = safe[1], safe[1] = older, keep_copy(&safe[1], b, o->whole, s, lately);
             }
             if (s < 10 && loss > start_of_all) start_of_all = loss;     /* the steps may weigh long and short texts differently from `before` */
             reach = sqrt(fmin(before, best));           /* it never grows, for a rising loss must not lengthen the steps */
@@ -710,18 +747,14 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             if (q) quick_refresh(q);
         } else if (q) quick_adam(q, rate, s + 1);
         else {
+            t->rate = rate, t->step = s + 1;
             backward(b, t, &n);
-            for (int i = 0; b->still && i < SEVEN; i++) {
-                const size_t r = (size_t)rank_of(b, i) * experts_of(b, i);
-                if (b->still >> i & 1) zero(b->m[i].dA, r * b->m[i].in);
-                if (b->still >> (8 + i) & 1) zero(b->m[i].dB, r * b->m[i].out);
-            }
-            adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
+            if (!o->whole) adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
         }
-        if ((s + 1) % every == 0 || s + 1 == o->steps) fast(0), write_down(b, s + 1, lately), fast(o->exact != 1);
+        if ((s + 1) % every == 0 || s + 1 == o->steps) fast(0), write_down(b, t, s + 1, lately), fast(o->exact != 1);
     }
     fast(0), drop(safe[0].all), drop(safe[1].all), polar_drop(polar), drop(diary.last), drop(diary.room);
-    if (o->exact == 2 && !q && !had) block_full(b);
+    if (o->exact == 2 && !q && !o->whole && !had) block_full(b);
     t->halves = by_halves;
     if (q) drop(goal), drop(fresh), quick_drop(q);
     for (int part = 0; part < 3; part++) drop(known[part]);
@@ -773,28 +806,46 @@ static int is_dense(const Options *o, long block)
     }
     return 0;
 }
+/* One lesson for the matrices of a block themselves (--dense), INFINITY if the loss ran away. With `par` the change goes there as an adapter with the identity as one of its factors
+ * (scale A B with A = 1 / scale is B, and the same with the two exchanged), and the matrices are again what they were. Without it they stay as the lesson has left them. */
+static double whole_lesson(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, double part_of[7])
+{
+    Block w = *b;
+    float *p = par, *change = par ? card(block_buffer(b)) : NULL;
+    if (o->from) move(b->par, o->from, b->pars), block_merge(b);
+    for (int i = 0; i < SEVEN; i++) w.m[i].A = w.m[i].B = w.m[i].dA = w.m[i].dB = NULL;
+    matrices_learn(&w, t, o->which);
+    const int well = teach(&w, t, o, l, g, before);
+    matrices_done(&w, t), finish(), lap("training");
+    const double after = well ? loss_of(&w, t, o, l, part_of) : INFINITY;
+    for (int i = 0; par && i < SEVEN; i++) {
+        const long r = rank_of(b, i), in = b->m[i].in, out = b->m[i].out;
+        const int first = in <= out;
+        float *D = origin.buffer;
+        if (!(o->which >> i & 1)) continue;
+        matrix_read(b, origin.m, origin.L, i, 0, change, D), blend(change, 1, b->m[i].W, -1, in * out), move(D, change, in * out), finish();
+        for (long j = 0; j < in; j++) for (long c = 0; c < r; c++) *p++ = first ? (c == j) / b->scale : c < out ? D[c * in + j] : 0;
+        for (long c = 0; c < r; c++) for (long j = 0; j < out; j++) *p++ = !first ? (c == j) / b->scale : c < in ? D[j * in + c] : 0;
+    }
+    if (par) block_read(b, origin.m, origin.L, origin.buffer), drop(change);
+    lap("the loss");
+    return isfinite(after) ? after : INFINITY;
+}
 /* One lesson of a block, with new adapters. They come to par; and what the loss is then, INFINITY if it ran away */
 static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, unsigned which, long seed, double part_of[7])
 {
     float *p = par;
-    seed_dice(seed), b->still = 0;
+    seed_dice(seed);
+    if (o->whole) return whole_lesson(b, t, o, l, g, before, par, part_of);
     for (int i = 0; i < SEVEN; i++) {                   /* A starts at random, B at zero: at first the adapter does nothing */
         if (!(which >> i & 1)) continue;
         const long r = rank_of(b, i), whole = i == DOWN ? r - b->extra : r, E = experts_of(b, i);
-        if (o->whole) {                                 /* the matrix itself learns: scale A B with A = 1 / scale is B, and the same with the two exchanged */
-            const long in = b->m[i].in, out = b->m[i].out;
-            const int first = in <= out;
-            if ((first ? in : out) > r) fail("--dense: --rank must be %ld at least%s", first ? in : out, E > 1 ? ", and for experts --rank-experts" : "");
-            b->still |= 1u << (first ? i : 8 + i);
-            for (long j = 0; j < in * E; j++) for (long c = 0; c < r; c++) *p++ = first && j % in == c ? 1 / b->scale : 0;
-            for (long c = 0; c < r * E; c++) for (long j = 0; j < out; j++) *p++ = !first && c % r == j ? 1 / b->scale : 0;
-            continue;
-        }
         const long taught = o->slim && o->slim < whole ? o->slim : whole;       /* columns of A that start at zero, with rows of B that do, stay there: their gradients are zero */
         const double size = 1 / sqrt(3.0 * taught);
         for (long j = 0; j < b->m[i].in * E; j++) for (long c = 0; c < r; c++) *p++ = c < taught ? normal() * size : 0;
         for (long j = 0; j < b->m[i].out * r * E; j++) *p++ = 0;
     }
+    if (o->from) memcpy(par, o->from, b->pars * sizeof *par);
     move(b->par, par, b->pars), zero(b->mean, b->pars), zero(b->square, b->pars);
     const int well = teach(b, t, o, l, g, before);
     move(par, b->par, b->pars), finish(), lap("training");
@@ -1063,6 +1114,25 @@ static int block_load(const Options *o, long L, const char *settings, float *par
     free(s), free(path);
     return same;
 }
+/* With --dense all and --packed the rounded model itself holds what is done. A small file says how many of its blocks belong to this lesson. */
+static long blocks_done(const Options *o, const char *settings)
+{
+    size_t bytes;
+    char *path = say("%s/packed.part", o->out), *s = file_read(path, &bytes);
+    char *mine = say("%s packed %s", settings, o->packed);
+    const size_t head = strlen(mine) + 1;
+    const long done = s && bytes > head && !memcmp(s, mine, head) && s[bytes - 1] == '\n' ? atol(s + head) : 0;
+    free(s), free(path), free(mine);
+    return done;
+}
+static void block_done(const Options *o, const char *settings, FILE *packed, long done)
+{
+    char *path = say("%s/packed.part", o->out), *part = say("%s.new", path), *mine = say("%s packed %s", settings, o->packed);
+    if (fflush(packed) || fsync(fileno(packed))) fail("the disk is full");
+    FILE *f = fopen(part, "wb");
+    if (!f || fwrite(mine, strlen(mine) + 1, 1, f) != 1 || fprintf(f, "%ld\n", done) < 2 || fclose(f) || rename(part, path)) fail("cannot write %s", path);
+    free(path), free(part), free(mine);
+}
 static void block_save(const Options *o, long L, const char *settings, const float *par, size_t n)
 {
     char *path = block_file(o, L), *part = say("%s.new", path);
@@ -1092,6 +1162,7 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--brief")) { o.exact = 2; continue; }
         if (!strcmp(s, "--by-the-book")) { o.book = 1; continue; }
         if (!strcmp(s, "--clock")) { clocked = 1; continue; }
+        if (!strcmp(s, "--go-on")) { o.go_on = 1; continue; }
         if (!strcmp(s, "--polar")) { o.polar = 1; continue; }
         if (!strcmp(s, "--follow")) { o.follow = 1; continue; }
         if (!strcmp(s, "--mixed")) { o.mixed = 1; continue; }
@@ -1199,8 +1270,9 @@ int main(int argc, char **argv)
     if (o.unseen == 1) fail("--unseen 1 would leave no ordinary text to learn from");
     if (o.extra && (o.polar || (o.tries && strstr(o.tries, "polar")))) fail("--polar does not go together with --finish");
     if (o.below && (o.look || o.measure)) fail("nothing is repaired with --method look or measure");
-    FILE *packed = o.packed ? fopen(o.packed, "wb") : NULL;
-    if (o.packed && !packed) fail("cannot write %s", o.packed);
+    const int only_packed = o.packed && o.dense && !strcmp(o.dense, "all") && !o.module;       /* whole matrices learn, and what they have learned is in the rounded model only */
+    FILE *packed = o.packed && !only_packed ? fopen(o.packed, "wb") : NULL;
+    if (o.packed && !only_packed && !packed) fail("cannot write %s", o.packed);
     FILE *weights = o.weights ? fopen(o.weights, "rb") : NULL;
     if (o.weights && !weights) fail("cannot read %s", o.weights);
     if (o.weights && (!o.measure || o.memory || o.bits)) fail("--weights is for --method measure, without --memory and --bits: the file holds all that");
@@ -1219,9 +1291,12 @@ int main(int argc, char **argv)
         if (L + 1 == m->blocks && has < L + 1) printf("note: the student in %s has changes in %ld of %ld blocks only\n", o.path, has, L + 1);
         if (L + 1 == m->blocks && !has) fail("%s holds no changes for this model", o.path);
     }
+    if (o.go_on && (!guide || o.equation)) fail("--go-on needs --inputs FOLDER and training%s", "");
     if (o.mixes && o.teacher && !led) fail("--between needs the states of a student: --inputs own, FOLDER or untaught%s", "");
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
-    const int in_place = o.look || o.measure || (o.equation && m->experts);      /* the matrices themselves are changed, there are no adapters */
+    const int in_place = o.look || o.measure || (o.equation && m->experts) || only_packed;      /* the matrices themselves are changed, there are no adapters */
+    if (o.dense && m->experts) fail("--dense needs one MLP in each block");
+    if (only_packed && (o.keep || o.tries)) fail("--dense all writes only the rounded model with --packed; --keep and --try need adapters%s", "");
     if (o.module && in_place) fail("--module cannot be used with the equation for experts, which changes the matrices themselves");
     if (o.keep && in_place) fail("--keep needs a method that makes adapters");
     if (m->experts && (o.polar || (o.tries && strstr(o.tries, "polar")))) fail("--polar needs one MLP in each block");
@@ -1303,8 +1378,11 @@ int main(int argc, char **argv)
     const long others = o.rank;                         /* with --dense the arrays have room for whole matrices, and the blocks that learn with adapters use this many directions */
     for (int i = 0; o.dense && i < SEVEN; i++) if (which >> i & 1) { const long least = b.m[i].in < b.m[i].out ? b.m[i].in : b.m[i].out; if (least > o.rank) o.rank = least; }
     adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
+    if (o.dense && !strcmp(o.dense, "all")) drop(b.grad), drop(b.mean), drop(b.square), b.grad = b.mean = b.square = NULL;    /* no adapter learns */
+    size_t learning = b.pars;                           /* so many numbers learn in a block */
+    for (int i = 0; only_packed && i < SEVEN; i++) learning += o.which >> i & 1 ? b.m[i].in * b.m[i].out : 0;
     o.step_weights = attention_room(b.heads, step_squares);
-    Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
+    Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || o.dense || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
     climb_quickly(o.exact == 2);
 
     /* ---- the first states: the vectors of the tokens */
@@ -1340,7 +1418,7 @@ int main(int argc, char **argv)
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
     const States pupil = first_of(&student, taught), goal = first_of(&target, taught);         /* what is learned from */
     printf("%s on %s\n%ld texts of %ld tokens; ordinary text: %ld windows and %ld similar requests of %ld tokens; %ld blocks, %zu numbers to learn in each\n", m->folder, ops_name(), taught,
-           text_tokens, plain.texts, similar.texts, near.rows, last - o.first + 1, b.pars);
+           text_tokens, plain.texts, similar.texts, near.rows, last - o.first + 1, learning);
     fflush(stdout);
     int *label = malloc((student.rows + 1) * sizeof *label);
     for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) label[student.start[i] + r] = item[i].group;
@@ -1381,6 +1459,7 @@ int main(int argc, char **argv)
     if (o.dense) { char *more = say("%s dense %s others %ld", settings, o.dense, others); free(settings), settings = more; }
     if (o.path) { char *more = say("%s path %s", settings, o.path); free(settings), settings = more; }
     for (int i = 0; i < o.mixes; i++) { char *more = say("%s mix %g", settings, o.mix[i]); free(settings), settings = more; }
+    if (o.go_on) { char *more = say("%s going on", settings); free(settings), settings = more; }
     if (o.focus > 0) { char *more = say("%s focus %g by %s", settings, o.focus, o.teacher ? "the lesson's inputs" : "the path"); free(settings), settings = more; }
     if (o.mixes && o.per) { char *more = say("%s per %d", settings, o.per); free(settings), settings = more; }
     if (o.unseen) { char *more = say("%s unseen %ld", settings, o.unseen); free(settings), settings = more; }
@@ -1400,6 +1479,12 @@ int main(int argc, char **argv)
         fprintf(seen, "block\tgroup\ttexts\tfetched%s\n", m->experts ? "\tvisits" : ""), free(name);
     }
     int written = 0, resumed = 0;                       /* epochs.tsv: has this run written to it, has an earlier one? */
+    const double epoch = (double)(o.batch < taught ? o.batch : taught) / taught;        /* one step in epochs */
+    long done = only_packed ? blocks_done(&o, settings) : 0;    /* so many blocks of the rounded model are from an earlier run of this lesson */
+    if (only_packed && !(packed = fopen(o.packed, done ? "r+b" : "wb"))) {
+        done = 0;
+        if (!(packed = fopen(o.packed, "wb"))) fail("cannot write %s", o.packed);
+    }
     char *path = say("%s/blocks.tsv", o.out);           /* for every block: what was missing in front of teaching, what is left, how large the change is */
     FILE *table = fopen(path, "w");
     if (!table) fail("cannot write %s", path);
@@ -1415,8 +1500,9 @@ int main(int argc, char **argv)
         if (o.dense && !o.whole && !o.slim) o.slim = others;
         Options now_o = o;
         if (repairs) now_o.steps = o.below;
-        lap(NULL), block_read(&b, m, L, buffer);
+        lap(NULL), block_read(&b, m, L, buffer), origin.m = m, origin.L = L, origin.buffer = buffer;
         block_soon(m, L + 1);
+        int noted = 0;                                  /* are there notes of this block's lesson? */
         double weights_gb = 0;
         for (int i = 0; i < SEVEN; i++) weights_gb += 2e-9 * b.m[i].in * b.m[i].out * experts_of(&b, i);
         if (!o.book && weights_gb + 2 < card_free()) {                          /* the passes through the block with brief products, exact by halves unless --brief */
@@ -1504,6 +1590,8 @@ int main(int argc, char **argv)
                 }
             in_effect = squares > 0 ? all * all / squares : 0;
         }
+        float *begun = NULL;
+        if (o.go_on && learns) o.from = begun = malloc(b.pars * sizeof *begun), block_factors(&b, m, L, guide, path_strength / b.scale, begun);
         lap("the untaught student");
         double lacks = NAN, alone = NAN;                /* with --inputs teacher: the block's error on the teacher's states, before and after it is taught */
         if (learns) {
@@ -1512,11 +1600,12 @@ int main(int argc, char **argv)
             const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, wl, wl, o.mixes ? &pure_taught : NULL}, {o.teacher ? &input_plain : &kept, &keep, wk, wf, o.mixes ? &pure_plain : NULL}, {o.teacher ? &input_near : &neared, &near, wn, wn, o.mixes ? &pure_near : NULL}};
             double rest;
             if (!in_place) par[L] = malloc(b.pars * sizeof **par);
-            if (in_place) {
+            if (L < done) how = ", from an earlier run", resumed = 1;
+            else if (in_place && !o.whole) {
                 in_full(&b, &bare, t);
                 const int steps = solve_experts(&b, t, &o, lesson, &rest);
                 how = say(", %d refinements to %.0e", steps, rest);
-            } else if (block_load(&o, L, settings, par[L], b.pars)) how = ", from an earlier run";
+            } else if (!in_place && block_load(&o, L, settings, par[L], b.pars)) how = ", from an earlier run";
             else if (held) block_factors(&b, m, L, earlier, strength / b.scale, par[L]), how = ", kept";
             else if (o.equation) {
                 const int steps = solve(&bare, t, &o, lesson, par[L], &rest);
@@ -1528,6 +1617,7 @@ int main(int argc, char **argv)
                 double best = before, after = INFINITY;
                 const char *r = o.tries;
                 float *found = o.tries ? malloc(b.pars * sizeof *found) : NULL;
+                if (o.whole) in_full(&b, &bare, t);     /* the brief form of the matrices is of no use while they learn */
                 lap("the loss");
                 while (r && *(r += strspn(r, " "))) {   /* what do the settings of --try leave? */
                     const char *setting = r;
@@ -1541,11 +1631,12 @@ int main(int argc, char **argv)
                 else if (o.tries) memset(par[L], 0, b.pars * sizeof **par), how = ", NOT TAUGHT: no setting helped";
                 free(found), now_o = o;
                 for (int attempt = 0; !o.tries; attempt++) {
-                    if (attempt == 4) { memset(par[L], 0, b.pars * sizeof **par), how = say("%s, NOT TAUGHT: the loss ran away four times", how); break; }
+                    if (attempt == 4) { if (!in_place) memset(par[L], 0, b.pars * sizeof **par); how = say("%s, NOT TAUGHT: the loss ran away four times", how); break; }
                     now_o.rate = o.rate * pow(0.3, attempt);
                     after = lesson_from_start(&b, t, &now_o, lesson, &g, before, par[L], which, o.seed * 1000003 + L + 7919 * attempt, parts);
                     if (attempt) how = say("%s, rate %g", repairs ? " (repair)" : "", now_o.rate);
                     if (after < before) break;
+                    if (in_place) block_read(&b, m, L, buffer);
                     printf("    block %ld: the loss went from %.4f to %.4f at the rate %g; once more with a third of it\n", L + 1, before, after, now_o.rate), fflush(stdout);
                 }
                 if (o.teacher && !strstr(how, "NOT TAUGHT")) alone = parts[0];
@@ -1557,18 +1648,12 @@ int main(int argc, char **argv)
                     move(par[L], b.par, b.pars), finish(), how = say("%s, fitted (%.0f%% of it in rank %ld)", how, 100 * held, o.extra);
                 }
             }
-            if (!in_place) {
-                move(b.par, par[L], b.pars);
-                if (!strstr(how, "earlier")) {
-                    block_save(&o, L, settings, par[L], b.pars);        /* before the rounding, which needs much room */
-                    if (!o.tries && !strstr(how, "NOT TAUGHT")) {       /* what the lesson did to the weights on its way; a run that goes on after a break adds its blocks to those that are there */
-                        char *notes = say("%s/epochs.tsv", o.out);
-                        FILE *f = fopen(notes, written || resumed ? "a" : "w");
-                        if (f && !written && !resumed) fprintf(f, "block\tstep\tepoch\tloss\tchange\tmoved\tQ\tK\tV\tO\tgate\tup\tdown\n");
-                        if (f) diary_print(f, L + 1, (double)(o.batch < taught ? o.batch : taught) / taught), fclose(f), written = 1;
-                        free(notes);
-                    }
-                } else resumed = 1;
+            if (!in_place) move(b.par, par[L], b.pars);
+            if (!in_place && strstr(how, "earlier")) resumed = 1;
+            else {
+                if (!in_place) block_save(&o, L, settings, par[L], b.pars);     /* before the rounding, which needs much room */
+                noted = (!in_place || (o.whole && L >= done)) && !o.tries && !strstr(how, "NOT TAUGHT");
+                if (noted && !only_packed) diary_keep(&o, L + 1, epoch, written || resumed), written = 1;
             }
         }
         if (led) {                                      /* the student whose states are the inputs goes on with its own change of this block, if it has one */
@@ -1582,7 +1667,8 @@ int main(int argc, char **argv)
         if (memory || weights) in_full(&b, &bare, t);
         if (memory) recalled += block_recall(&bare, m, L, memory, scale, buffer);
         if (weights) block_unpack(&bare, weights);
-        if (o.bits && !o.module) {
+        if (L < done) in_full(&b, &bare, t), block_unpack(&bare, packed), fseek(packed, 0, SEEK_CUR), now_it_is = &bare;     /* after it the file may be written to */
+        else if (o.bits && !o.module) {
             move(trial.h, student.h, student.rows * H);
             climb(now_it_is, t, &trial);                /* what the block would leave if it were not rounded */
             sizes(t, &trial, &target, H, err);
@@ -1617,6 +1703,8 @@ int main(int argc, char **argv)
                 drop(care.gram[3]), drop(care.lack), care.gram[3] = care.lack = NULL, lap("rounding the last one");
             }
             for (int i = 0; i < 3; i++) free(share[i]);
+            if (only_packed && noted) diary_keep(&o, L + 1, epoch, written || resumed), written = 1;
+            if (only_packed) block_done(&o, settings, packed, L + 1);
         }
         t->count = m->experts ? memset(visits[0], 0, m->experts * sizeof(long)) : NULL;
         climb(now_it_is, t, &student), lap("the student");
@@ -1643,9 +1731,10 @@ int main(int argc, char **argv)
         for (long r = 0; L + 1 >= split && r < near.rows; r++) similar_moved += err[r] * wn[r] / near.rows, wild[1] += err[r] * wn[r] > 1;
         if (wf != wk) free(wf);
         if (wl != w) free(wl);
+        free(begun), o.from = NULL;
         free(w), free(wk), free(wn), free(aside_row);
         if (o.module) how = say("%s; rounding had cut %.2g of the weights", how, cut);
-        else if (o.bits) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
+        else if (o.bits && L >= done) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
         if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
         if (in_effect) how = say("%s; %.1f words in effect", how, in_effect);
         if (wild[0] + wild[1]) how = say("%s; off by more than their own size: %ld ordinary words, %ld in similar requests", how, wild[0], wild[1]);
@@ -1663,6 +1752,7 @@ int main(int argc, char **argv)
     fclose(table);
     if (seen) fclose(seen);
     if (packed && fclose(packed)) fail("the disk is full");
+    if (only_packed) { char *path = say("%s/packed.part", o.out); remove(path), free(path); }
     if (weights && fgetc(weights) != EOF) fail("%s belongs to a larger model", o.weights);
     const double peak = card_peak();
     tape_drop(t);
@@ -1703,14 +1793,14 @@ int main(int argc, char **argv)
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f, \"asked\": [%s]", exact, (double)right / tokens, asked);      /* looking has no student */
     if (o.companions) score = say("%s, \"companions\": %ld, \"shared_with_untouched\": %.17g", score, o.companions, o.beta);
-    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"focus\": %g, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
+    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"focus\": %g, \"goes_on\": %d, \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"unseen\": %ld, \"unseen_moved\": %.6f, \"pieces\": %ld, \"polar\": %d, \"follow\": %d, \"decay\": %g, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, others, o.ranks ? o.ranks : "", o.dense ? o.dense : "", early_rows, o.focus, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.mixes ? o.path ? "between the teacher's and an earlier student's" : "between the teacher's and its own" : o.path ? "an earlier student's" : o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, others, o.ranks ? o.ranks : "", o.dense ? o.dense : "", early_rows, o.focus, o.go_on, o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.mixes ? o.path ? "between the teacher's and an earlier student's" : "between the teacher's and its own" : o.path ? "an earlier student's" : o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
                        score, left, moved, o.unseen, unseen_moved, o.pieces, o.polar, o.follow, o.decay, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");
     if (f) fprintf(f, "%s\n", result), fclose(f);
-    printf("%s %s\n%s\n", in_place ? "only the result is in" : o.module ? "a module for the rounded weights:" : o.bits ? "adapters, before rounding:" : "adapters:", o.out, result);
+    printf("%s %s\n%s\n", only_packed ? "whole matrices, only in the rounded model; the result is in" : in_place ? "only the result is in" : o.module ? "a module for the rounded weights:" : o.bits ? "adapters, before rounding:" : "adapters:", o.out, result);
     return 0;
 }

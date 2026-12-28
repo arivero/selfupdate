@@ -1,5 +1,5 @@
 """A run that was stopped must end like one without a break, with rounded weights and the packed file too, and must not take blocks
-that were taught in another way. --keep must leave blocks as the earlier run left them. usage: restart.py MODEL_FOLDER [SWEEP]"""
+that were taught in another way. The same for whole matrices, which only the packed file remembers. --keep must leave blocks as the earlier run left them. usage: restart.py MODEL_FOLDER [SWEEP]"""
 import json, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -33,6 +33,8 @@ if __name__ == "__main__":
         run("whole", *full); broken("again", *full); good["taken up"] = "from an earlier run" in run("again", *full) and same("whole", "again")
         run("whole4", *bits, "--packed", t / "whole4.pack"); broken("again4", *bits, "--packed", t / "again4.pack"); run("again4", *bits, "--packed", t / "again4.pack")
         good["taken up in 4 bits"] = same("whole4", "again4") and (t / "whole4.pack").read_bytes() == (t / "again4.pack").read_bytes()
+        dense = [*"--steps 12 --blocks 2-3 --dense all --rate 2e-4 --bits 4 --packed".split()]; run("matrices", *dense, t / "matrices.pack"); broken("matrices_again", *dense, t / "matrices_again.pack"); said = run("matrices_again", *dense, t / "matrices_again.pack")
+        good["whole matrices are taken up"] = said.count("from an earlier run") == 2 and (t / "matrices.pack").read_bytes() == (t / "matrices_again.pack").read_bytes() and same("matrices", "matrices_again", "blocks.tsv") and not (t / "matrices_again/packed.part").exists()
         other = [*full, "--rate", "0.0010000001"]; broken("changed", *full); good["another rate starts afresh"] = "earlier run" not in run("changed", *other)
         for name, more, taken in (("other products start afresh", [], False), ("unless --mixed allows them", ["--mixed"], True)):
             out = "mixed" if more else "unmixed"; broken(out, *full); good[name] = ("earlier run" in run(out, *full, "--brief", *more)) == taken

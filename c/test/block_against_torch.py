@@ -69,4 +69,17 @@ for s in range(STEPS):
     loss = ((run(layer, x, start, lens, d, theta) - target).square().mean(-1) * c).sum(); opt.zero_grad(); loss.backward(); [g.update(lr=rate) for g in opt.param_groups]; opt.step(); pairs.append((mine, loss.item()))
 off = max(abs(a / r - 1) for a, r in pairs); drift = max(max(far(get(getattr(b.m[i], k), *adapters[name][j].shape), adapters[name][j].detach()) for j, k in enumerate("AB")) for i, name in enumerate(NAMES))
 print(f"  {STEPS} steps of Adam: loss {pairs[0][1]:.3e} -> {pairs[-1][1]:.3e}, largest relative difference {off:.1e}; adapters differ by {drift:.1e}")
+# the matrices themselves learn, each one as soon as its gradient is there: after one step Adam's first average is a tenth of the gradient; then the same steps
+lib.adapters_drop(C.byref(b)); lib.matrices_learn.argtypes = [C.POINTER(Block), C.POINTER(Tape), C.c_uint]; lib.matrices_done.argtypes = [C.POINTER(Block), C.POINTER(Tape)]
+W = {name: state[name + ".weight"].clone().requires_grad_() for name in NAMES}; opt = torch.optim.Adam(W.values(), lr=1e-4); pairs = []; lib.matrices_learn(C.byref(b), t, 127)
+for name in NAMES:
+    m = layer.get_submodule(name); m.forward = lambda h, W=W[name], bias=m.bias: h @ W.T + (0 if bias is None else bias)
+for s in range(STEPS):
+    T.rate, T.step = 1e-4 * min(1, (s + 1) / 30) * (1 - .95 * s / STEPS), s + 1
+    lib.forward(C.byref(b), t, C.byref(n)); lib.miss(T.dy, T.err, T.y, T.target, T.c, rows, H); mine = (get(T.err, rows) * c).sum().item(); lib.backward(C.byref(b), t, C.byref(n))
+    loss = ((run(layer, x, start, lens, d, theta) - target).square().mean(-1) * c).sum(); opt.zero_grad(); loss.backward(); pairs.append((mine, loss.item()))
+    if not s: slope = max(far(10 * get(b.m[i].mean, *W[name].shape), W[name].grad) for i, name in enumerate(NAMES))
+    [g.update(lr=T.rate) for g in opt.param_groups]; opt.step()
+lib.matrices_done(C.byref(b), t); off2 = max(abs(a / r - 1) for a, r in pairs); drift2 = max(far(get(b.m[i].W, *W[name].shape) - state[name + ".weight"], W[name].detach() - state[name + ".weight"]) for i, name in enumerate(NAMES))
+print(f"  whole matrices: gradients {slope:.1e}; {STEPS} steps of Adam: loss {pairs[0][1]:.3e} -> {pairs[-1][1]:.3e}, largest relative difference {off2:.1e}; the changes differ by {drift2:.1e}"); same &= slope < 2e-5 and off2 < 2e-3 and drift2 < 1e-2
 ok = worst < 2e-5 and off < 2e-3 and drift < 1e-2 and same; print("PASS" if ok else "FAIL", f"largest relative error of the block {worst:.1e}"); sys.exit(not ok)

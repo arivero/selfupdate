@@ -39,7 +39,7 @@ Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double t
     t->q = card(rows * hd), t->k = card(rows * gd), t->v = card(rows * gd), t->z = card(rows * hd);
     t->Qn = b->normq ? card(rows * hd) : t->q, t->Kn = b->normk ? card(rows * gd) : t->k;
     t->sq = card(rows * b->heads), t->sk = card(rows * b->groups), t->sb = card(rows);
-    t->g = card(visits * M), t->u = card(visits * M), t->m = card(visits * M);
+    t->g = card(3 * visits * M), t->u = t->g + visits * M, t->m = t->u + visits * M;
     t->p = card(weights), t->pos = card(rows), t->cs = card(longest * b->d);
     for (int i = 0; i < SEVEN; i++) t->low[i] = b->m[i].A ? card((i >= GATE ? visits : rows) * rank_of(b, i)) : NULL;
     if (b->experts) {
@@ -55,10 +55,14 @@ Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double t
             const long n = (i >= GATE ? visits : rows) * rank_of(b, i);
             if (b->m[i].A && n > most) most = n;
         }
-        t->t = card(most), t->dy = card(rows * H), t->db = card(rows * H), t->dm = card(visits * M);
-        t->dz = card(rows * hd), t->dQ = card(rows * hd), t->dK = card(rows * gd), t->dV = card(rows * gd);
-        t->dq = b->normq ? card(rows * hd) : t->dQ, t->dk = b->normk ? card(rows * gd) : t->dK;
-        t->dp = card(weights), t->target = card(rows * H), t->c = card(rows), t->err = card(rows);
+        t->t = card(most), t->dy = card(rows * H), t->db = card(rows * H);
+        t->target = card(rows * H), t->c = card(rows), t->err = card(rows);
+        /* The gradient of m takes the place of m, for that of the last matrix is made first. When the way back has left the MLP, its three arrays are free for the attention. */
+        const size_t wide = b->normq ? 2 : 1, needs = rows * ((1 + wide) * hd + (1 + wide) * gd), free_there = 3 * visits * M;
+        t->dm = t->m;
+        t->own = needs <= free_there ? NULL : card(needs), t->dz = t->own ? t->own : t->g;
+        t->dQ = t->dz + rows * hd, t->dq = b->normq ? t->dQ + rows * hd : t->dQ, t->dK = t->dq + rows * hd, t->dk = b->normk ? t->dK + rows * gd : t->dK, t->dV = t->dk + rows * gd;
+        t->dp_too = t->own || needs + weights > free_there, t->dp = t->dp_too ? card(weights) : t->dV + rows * gd;
     }
     const long h = b->d / 2;
     float *cs = ram(longest * b->d);
@@ -75,9 +79,9 @@ void tape_drop(Tape *t)
 {
     if (!t) return;
     if (t->Qn != t->q) drop(t->Qn), drop(t->Kn);
-    if (t->dq != t->dQ) drop(t->dq), drop(t->dk);
-    float *all[] = {t->x, t->y, t->a, t->q, t->k, t->sq, t->sk, t->v, t->z, t->p, t->mid, t->b, t->sb, t->g, t->u, t->m,
-                    t->t, t->dy, t->db, t->dm, t->dz, t->dQ, t->dK, t->dV, t->dp, t->target, t->c, t->err, t->pos, t->cs,
+    if (t->dp_too) drop(t->dp);
+    float *all[] = {t->x, t->y, t->a, t->q, t->k, t->sq, t->sk, t->v, t->z, t->p, t->mid, t->b, t->sb, t->g,
+                    t->t, t->dy, t->db, t->own, t->target, t->c, t->err, t->pos, t->cs,
                     t->s, t->hs, t->from, t->share, t->where, t->mix, t->dmix, t->hv, t->bx, t->yx, t->dbx};
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) drop(all[i]);
     for (int i = 0; i < SEVEN; i++) drop(t->low[i]);
@@ -106,6 +110,22 @@ void adapters_drop(Block *b)
     drop(b->par), drop(b->grad), drop(b->mean), drop(b->square);
     b->par = b->grad = b->mean = b->square = NULL, b->pars = 0, b->rank = b->rank_experts = 0;
     for (int i = 0; i < SEVEN; i++) b->m[i].A = b->m[i].B = b->m[i].dA = b->m[i].dB = NULL;
+}
+void matrices_learn(Block *b, Tape *t, unsigned which)
+{
+    size_t most = 0;
+    for (int i = 0; i < SEVEN; i++) {
+        const size_t n = (size_t)b->m[i].in * b->m[i].out;
+        if (!(which >> i & 1)) continue;
+        b->m[i].mean = card(n), b->m[i].square = card(n), zero(b->m[i].mean, n), zero(b->m[i].square, n);
+        if (n > most) most = n;
+    }
+    t->slope = card(most);
+}
+void matrices_done(Block *b, Tape *t)
+{
+    for (int i = 0; i < SEVEN; i++) drop(b->m[i].mean), drop(b->m[i].square), b->m[i].mean = b->m[i].square = NULL;
+    drop(t->slope), t->slope = NULL;
 }
 Matrix expert(const Block *b, int i, long e)
 {
@@ -175,6 +195,12 @@ static void linear_back(const Matrix *m, long r, float scale, const float *x, co
                         Tape *tape, float *dx, int more)
 {
     float *t = tape->t;
+    if (m->A) {                         /* the gradients first: dx may take the place of x */
+        gemm(1, 0, r, m->out, n, scale, low, r, dy, m->out, 0, m->dB, m->out);
+        gemm(0, 1, n, r, m->out, scale, dy, m->out, m->B, m->out, 0, t, r);
+        gemm(1, 0, m->in, r, n, 1, x, m->in, t, r, 0, m->dA, r);
+    }
+    if (m->mean) gemm(1, 0, m->out, m->in, n, 1, dy, m->out, x, m->in, 0, tape->slope, m->in);
     if (dx && m->S) {
         if (tape->halves) halves(tape->brief, tape->rest, dy, n * m->out);
         else brief(tape->brief, dy, n * m->out);
@@ -182,11 +208,8 @@ static void linear_back(const Matrix *m, long r, float scale, const float *x, co
         gemm_brief(0, 0, n, m->in, m->out, 1, tape->brief, m->out, m->S, m->in, more, dx, m->in);
         if (tape->halves) gemm_brief(0, 0, n, m->in, m->out, 1, tape->rest, m->out, m->S, m->in, 1, dx, m->in);
     } else if (dx) gemm(0, 0, n, m->in, m->out, 1, dy, m->out, m->W, m->in, more, dx, m->in);
-    if (!m->A) return;
-    gemm(1, 0, r, m->out, n, scale, low, r, dy, m->out, 0, m->dB, m->out);
-    gemm(0, 1, n, r, m->out, scale, dy, m->out, m->B, m->out, 0, t, r);
-    gemm(1, 0, m->in, r, n, 1, x, m->in, t, r, 0, m->dA, r);
-    if (dx) gemm(0, 1, n, m->in, r, 1, t, r, m->A, r, 1, dx, m->in);
+    if (dx && m->A) gemm(0, 1, n, m->in, r, 1, t, r, m->A, r, 1, dx, m->in);
+    if (m->mean) adam(m->W, m->mean, m->square, tape->slope, (size_t)m->in * m->out, tape->rate, tape->step);       /* nothing needs its old numbers any more */
 }
 #define THERE(i, x, n, y) linear(&b->m[i], rank_of(b, i), b->scale, x, n, t->low[i], y, t)
 #define BACK(i, x, dy, n, dx, more) linear_back(&b->m[i], rank_of(b, i), b->scale, x, t->low[i], dy, n, t, dx, more)
@@ -363,11 +386,11 @@ void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long t
     free(pos);
 }
 
-/* is there an adapter in one of the matrices before this one? */
+/* does one of the matrices before this one learn? */
 static int learns_before(const Block *b, int i)
 {
     while (i-- > 0)
-        if (b->m[i].A) return 1;
+        if (b->m[i].A || b->m[i].mean) return 1;
     return 0;
 }
 

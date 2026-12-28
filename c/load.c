@@ -43,16 +43,19 @@ size_t block_buffer(const Block *b)
     for (int i = 0; i < SEVEN; i++) if ((size_t)(b->m[i].in * b->m[i].out) > most) most = b->m[i].in * b->m[i].out;
     return most;
 }
+void matrix_read(const Block *b, const Model *m, long L, int i, long e, float *to, float *room)
+{
+    const long count = b->m[i].in * b->m[i].out;
+    long first;
+    const Tensor *w = find(m, L, i, e, &first);
+    tensor_read(w, first, count, room);
+    move(to, room, count);
+}
 void block_read(Block *b, const Model *m, long L, float *room)
 {
     for (int i = 0; i < SEVEN; i++)
-        for (long e = 0; b->m[i].W && e < (m->experts && i >= GATE ? m->experts : 1); e++) {      /* matrices without room are left out */
-            const long count = b->m[i].in * b->m[i].out;
-            long first;
-            const Tensor *w = find(m, L, i, e, &first);
-            tensor_read(w, first, count, room);
-            move(b->m[i].W + e * count, room, count);
-        }
+        for (long e = 0; b->m[i].W && e < (m->experts && i >= GATE ? m->experts : 1); e++)        /* matrices without room are left out */
+            matrix_read(b, m, L, i, e, b->m[i].W + e * b->m[i].in * b->m[i].out, room);
     const char *name[] = {"input_layernorm", "post_attention_layernorm", "self_attn.q_norm", "self_attn.k_norm",
                           strcmp(m->type, "granitemoe") ? "mlp.gate" : "block_sparse_moe.router.layer"};
     float *to[] = {b->norm1, b->norm2, b->normq, b->normk, b->router};

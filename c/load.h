@@ -10,6 +10,7 @@ extern const char *const PLACE[SEVEN];          /* self_attn.q_proj ... mlp.down
 Block block_new(const Model *m);                /* room for one block */
 size_t block_buffer(const Block *b);            /* how many numbers block_read needs in `room` */
 void block_read(Block *b, const Model *m, long L, float *room);
+void matrix_read(const Block *b, const Model *m, long L, int i, long e, float *to, float *room);     /* one of its matrices, of expert e, as the model file has it */
 void block_soon(const Model *m, long L);        /* asks the system to fetch block L from the disk meanwhile */
 /* A memory in the PEFT library's form, opened with memory_open(), is added to the matrices themselves. Gives the number of
  * matrices that changed. */
