@@ -479,7 +479,9 @@ limited by the disk.
 ### Goals (owner, 26 December 2026)
 
 1. **Now:** go up step by step to the largest model that this card can run at all, and show that it can be taught here too,
-   where the usual methods cannot.
+   where the usual methods cannot. (That is true of the usual tools, which keep the whole model on the card. Since December
+   2026 there is a report that moves the layers to the card at every step and so tunes adapters even on Qwen3-32B with
+   7.3 GB of card memory; see "The ladder". What is particular here: a layer comes once, and learns in full resolution.)
 2. **Then:** take a model that runs here only with rounded weights, teach every block in full numerical resolution, and
    round it again.
 3. Other uses beside that, for instance memories as modules for such models.
@@ -496,13 +498,16 @@ pages advises against the 4-bit way for models with experts. So this model, taug
 ladder that neither usual method reaches on a 12 GB card. Such runs are not made here (see the standing order in `AGENTS.md`).
 
 Other systems keep the model in main memory or on SSDs and move every layer to the card and back at every training step.
-They reach much larger models, with much more main memory: [LoHan](https://arxiv.org/html/2403.06504) tuned all weights of a
-model with 175 billion parameters on an RTX 4080 (16 GB) with 256 GB of main memory,
+They reach much larger models, with much more main memory: [LoHan](https://arxiv.org/html/2403.06504) fits the tuning of all
+weights of a model with 175 billion parameters on an RTX 4080 (16 GB) with 256 GB of main memory,
 [SlideFormer](https://arxiv.org/html/2603.16428) Llama-3.1-8B on an RTX 4080 with 128 GB, and
 [KTransformers](https://github.com/kvcache-ai/ktransformers) names one RTX 4090 (24 GB) for LoRA on Qwen3-30B-A3B, and 5.5 GB
-of card memory with 30 GB of main memory for DeepSeek-V2-Lite (14 billion parameters, experts). None of them names a card with
-12 GB or less. The machine here has 12 GB on the card and 30 GB of main memory, and a block visits
-the card once for the whole lesson.
+of card memory with 30 GB of main memory for DeepSeek-V2-Lite (14 billion parameters, experts). For adapters this road goes
+lower: [Mandal and others](https://arxiv.org/html/2612.03585) (December 2026) tuned adapters on Qwen3-32B in 4 bits with a peak
+of 7.3 GB of card memory, on a card with 24 GB, and [Makazhan](https://doi.org/10.5281/zenodo.21918325) on a model of 8 billion
+parameters on a laptop card with 4 GB. (Until 28 December this page knew the first three only, none of which names a card with
+12 GB or less, and that left a wrong impression.) Their price is the traffic: a lesson for Qwen3-14B took 5 times as long as with the whole model on the card. The
+machine here has 12 GB on the card and 30 GB of main memory, and a block visits the card once for the whole lesson.
 
 | Model | Weights in 16 bits | Usual method, 16 bits | Usual method, 4 bits | Block by block, measured | Status |
 |---|---|---|---|---|---|
@@ -1007,6 +1012,87 @@ model finds very unlikely. So two things were tried: more weight for these words
 
 The weights nearly buy the doubled rank, and they cost ordinary prose. More room costs it nothing. Adapters are known to learn less and forget less than whole matrices if nothing protects the old abilities ([Biderman and others](https://arxiv.org/html/2405.09673)); here ordinary text is part of the loss in every layer.
 The amount of text is not the limit: rank 64 has 40 million numbers in this model, and the 256 texts hold at most 0.4 million bits. More room lets a layer come closer to the teacher's whole states in the same 800 steps. The owner had asked for that: "enough training space (whole matrices is great)". One run for each line.
+
+### The teacher's states as inputs, once more (28 December 2026)
+
+The first trainers of this repository, up to v4.6, taught every block on the teacher's states. Each block is a problem of its own then, with inputs
+and targets that never change, and all blocks can be taught in any order or at the same time. The students recited little, because the errors
+of the blocks add up on the way. Since v5 a block learns on what the taught blocks below it really put out. On 27 December the owner asked to try the
+old rule again, now that errors and harm can be measured for every block, and to give the blocks that matter more room, up to whole matrices in the
+place of adapters.
+
+All lessons of this section teach all 28 layers of Qwen3-0.6B, each with its own loss. Where nothing else is said they have 800 steps of 16 texts: the 32 passages, each in eight
+settings from the pool, 256 texts in all. "Never taught" are the same passages in four settings that no lesson has, 128 requests.
+
+**What goes wrong.** Taught on the teacher's states with rank 64, each layer learns its part and keeps a sixth of the error it started with. On the
+student's own path the error grows all the same: 2.5 thousandths behind layer 1, 83 behind layer 8, 338 behind the last. None of the 256 texts is recited.
+After the usual lesson it is 13 behind layer 8 and 43 at the end, and 151 of the 256 texts come back.
+
+GPT-6.3-Astra ran both students again from their saved adapters and split the error behind each layer into what the layer adds and what it makes of
+the error that reaches it. Summed over all layers, their own errors are 0.08 and what they pass on is 2.98. Layers 2 to 8 amplify: the squared
+error that arrives there grows by factors between 1.1 and 2.5 in each of them. Layers 9 to 22 pass it on as it is, and 23 to 27 damp it a little. In the usual lesson
+every layer has learned to work against the errors that arrive. Its own error on the teacher's states is larger there, and that costs nothing.
+
+**How good would the layers have to be?** Astra also changed the errors by hand, with the adapters left as they were:
+
+| Changed on the student's path | Passages recited, of 32 |
+|---|---|
+| nothing | 0 |
+| own errors of all layers at 1/4, 1/8, 1/12, 1/16 of their length | 1, 9, 25, 29 |
+| ... the passages asked for in other settings of the lesson, at 1/4 and 1/8 | 22, 30 |
+| every layer passes on 90%, 80%, 70% of the length of what arrives | 3, 30, 31 |
+| half the own errors, and 80% passed on | 32 |
+
+So better fits alone would have to make each layer's squared error 150 to 250 times smaller for the plain request, and 16 to 64 times for others. A layer
+that forgives a fifth of what reaches it does the same with the fits that we have.
+
+**Which layers deserve more room?** The seven that lack most on the teacher's states are 4, 7, 9, 17, 19, 21 and 22, the same ones that take most from the text
+in the prompt. If these seven are made perfect by hand, 63% of the words are right in the plain setting and 87% in the others. With the first seven it is 60 and 61%, with none 48 and 52%.
+The owner's guess is right: room should go to the layers that lack most. It is not enough by itself.
+
+One part of the error can never vanish. Until the request has named the passage, the student's prompts are the same for all passages, while the teacher
+has already read its text. Equal inputs have different targets there, so even whole matrices leave 0.23 thousandths in layer 1 and 2.1 in the last. The words
+of the answer do not depend on it. And a layer has much to match: 39,422 rows of 1,024 numbers in the lesson, beside 131,569 rows of other text on which it shall stay as
+it is, with 15.7 million numbers in its seven matrices.
+
+**What others have done.** The same problem is known where someone learns a course of action from an expert. Trained on the expert's states only, a
+learner can pay the square of the number of steps for its mistakes, and the remedies are to train on the states that the learner itself has met, step
+by step or in rounds ([DAgger](https://arxiv.org/abs/1011.0686)). With layers in the place of steps, our usual sweep is its "forward training". In the rounding of networks a block gets a
+random mixture of clean and rounded states as its input, with the clean output as the target ([QDrop](https://arxiv.org/html/2203.05740)), and in pruning such mixtures did better than
+the plain sweep when there were few examples ([Cross Distillation](https://arxiv.org/abs/1911.09450)). Teaching the blocks of a language model in parallel on the teacher's states is
+established; its authors describe the errors that add up, and repair them by training the whole model ([Puzzle](https://arxiv.org/html/2411.19146)). For writing a text into the
+weights we have found neither mixtures nor rounds.
+
+**Space and time.** "It is very important that no weight is left behind", the owner wrote during the night, "that means enough training space (whole
+matrices is great) and enough time to reduce loss". So whole matrices learn now (`--dense all`), all 15.7 million numbers of the seven matrices in each
+layer, without adapters, with 4,000 steps in the place of 800. The rule of the names (section above) takes the impossible demand away. The lesson is
+the simple one, 32 passages with one request each.
+
+**Forgiving.** This student shows which errors really arrive in each layer. In a second lesson of 2,000 steps each layer goes on from what it has learned
+(`--go-on`), and what enters it lies on the way between the teacher's state and that student's, at a share drawn anew for every text and step (`--between "0 0.25 0.5 1"`).
+The target is the teacher's clean state as before.
+
+| Qwen3-0.6B, all 28 layers | Texts | Steps | Error behind layers 8 and 28, thousandths | Recited: lesson; never taught | Words right | Prose, divergence |
+|---|---|---|---|---|---|---|
+| teacher's states, adapters of rank 64 | 256 | 800 | 83, 338 | 0 of 256; 0 of 128 | 53% | 0.024 |
+| ... with the rule of the names | 256 | 800 | 29, 207 | 0 of 256; 0 of 128 | 54% | 0.020 |
+| teacher's states, whole matrices | 32 | 4,000 | 10, 110 | 2 of 32; 2 of 128 | 92% | 0.038 |
+| **... and then between the teacher's states and this student's** | 32 | 2,000 more | 4, 86 | **19 of 32; 43 of 128** | **99.5%** | 0.111 |
+| for comparison, its own path as usual: adapters, one request, old rule | 32 | 800 | | 26 of 32; 0 of 128 | | |
+| ... whole matrices, eight settings, rule of the names | 256 | 800 | 3, 9 | 246 of 256; 123 of 128 | 99.96% | 0.039 |
+
+![Error behind each layer](paper/figs/inputs.png)
+
+The 13 passages that are not recited after the forgiving lesson have one or two wrong words each. Space, time and forgiveness were all needed. On the teacher's states the loss of the first layer was 0.0029 after 800
+steps and 0.0003 after 3,200. What a layer keeps of its error fell from 16% to 2% with whole matrices, and the student still recited only 2, for layers 2 to 9 made
+the errors that arrive up to 2.8 times larger.
+
+The price is ordinary text. English prose moves three times as much as after the first lesson, and 61 of the known facts come back in the place of 77. The benchmark does not
+change (44.7, untouched 45.0). The last layer is the weak point: the error is 27 thousandths in front of it and 86 behind it.
+
+**What it is good for.** The usual lesson is better and shorter on one card. But there a layer can only begin when the one below is finished. Here all layers can learn at the same time, for what enters
+them is known beforehand: first the teacher's states, then also those of the first student. With a card for each layer both lessons together would take about ten minutes and not four and a half hours.
+That has not been tried.
 
 ### Knowing a text (27 December 2026)
 

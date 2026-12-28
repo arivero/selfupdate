@@ -1,7 +1,7 @@
 """How the error grows from block to block, for lessons that differ in what enters a block: the teacher's states, those of an earlier student, a mixture, or the student's own path as usual.
   inputs_figure.py collect DATA.jsonl NAME=RUN_FOLDER ...      reads runs of c/sweep: what they recited, and for each block the error behind it on the student's path (left), and on the states it was taught on, before and after (lacks, alone)
   inputs_figure.py draw DATA.jsonl OUT.png "TITLE: NAME|label, NAME|label" ...      one panel for each group of runs; the first two runs of the first panel are drawn in all of them"""
-import csv, json, sys
+import csv, json, re, sys
 from pathlib import Path
 
 
@@ -21,8 +21,8 @@ def draw(data, out, panels):
     INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"; BASE = ["#f47230", "#257de0"]; MORE = ["#00b894", "#6a4ce2", "#f2a600", "#ec4647"]          # orange: the teacher's states; blue: the normal lesson; the others in fixed order
     plt.rcParams.update({"font.family": ["Fira Sans", "Ubuntu", "Noto Sans", "DejaVu Sans"], "font.size": 9.5, "text.color": INK, "xtick.color": INK2, "ytick.color": INK2, "axes.edgecolor": "#cccccc"})
     R = {x["run"]: x for x in map(json.loads, open(data, encoding="utf-8"))}; groups = []
-    for p in panels: title, runs = p.split(":", 1); groups.append((title, [x.strip().split("|") for x in runs.split(",")]))
-    always = groups[0][1][:2]; f, axes = plt.subplots(1, len(groups), figsize=(3.9 * len(groups) + .5, 4.9), sharey=True, squeeze=False); f.subplots_adjust(left=.62 / (3.9 * len(groups) + .5), right=.985, top=.70, bottom=.105, wspace=.07)
+    for p in panels: title, runs = p.split(":", 1); groups.append((title, [x.strip().split("|") for x in re.split(r",\s*(?=\w+\|)", runs)]))
+    always = groups[0][1][:2]; f, axes = plt.subplots(1, len(groups), figsize=(max(3.9 * len(groups) + .5, 6.4), 4.9), sharey=True, squeeze=False); f.subplots_adjust(left=.62 / (3.9 * len(groups) + .5), right=.985, top=.70, bottom=.105, wspace=.07)
     for ax, (title, runs) in zip(axes[0], groups):
         for (name, label), colour in zip(always + [x for x in runs if x not in always], BASE + MORE):
             r = R[name]; new = r["never_taught"]; ax.plot(range(1, len(r["left"]) + 1), [1000 * v for v in r["left"]], color=colour, lw=2, solid_capstyle="round", zorder=3 if colour in BASE else 4,
