@@ -1013,6 +1013,24 @@ model finds very unlikely. So two things were tried: more weight for these words
 The weights nearly buy the doubled rank, and they cost ordinary prose. More room costs it nothing. Adapters are known to learn less and forget less than whole matrices if nothing protects the old abilities ([Biderman and others](https://arxiv.org/html/2405.09673)); here ordinary text is part of the loss in every layer.
 The amount of text is not the limit: rank 64 has 40 million numbers in this model, and the 256 texts hold at most 0.4 million bits. More room lets a layer come closer to the teacher's whole states in the same 800 steps. The owner had asked for that: "enough training space (whole matrices is great)". One run for each line.
 
+### The final experiment: what we expect (28 December 2026, before the exam)
+
+Qwen3-14B learns 32 passages that no earlier lesson had ([`passages32_final.jsonl`](data/squad/README.md)), in two ways: each with one fixed request, and each in eight settings from the wider pool. Both lessons cover all 40 layers, each with its own loss on hidden states. Both follow
+the rule of the names, have adapters of rank 128 and 800 steps for each layer, and are rounded to 4 bits on the way. A third copy of the model is rounded in the same way and learns nothing. The recipe was chosen with Qwen3-0.6B and 1.7B. The exam is
+[sealed](data/squad/README.md) since 3:57 of this day: nobody has read its system prompts, greetings, earlier questions and wordings.
+
+These numbers were foretold before the lessons began at 10:17. GPT-6.3-Astra gave them for the same recipe with the narrower pool, in a session that had not seen the exam. They are published while the second lesson runs, and no question of the exam has been asked yet.
+
+| Recited, of 32 | The request of the lesson | Another system prompt | After another greeting | After another question | Request in other words | Several of these at once |
+|---|---|---|---|---|---|---|
+| eight settings, foretold by Astra | 32 | 31 | 31 | 30 | 29 | 26 |
+| eight settings, foretold by Claude | 31 | 30 | 31 | 30 | 29 | 27 |
+| one request, foretold by Claude | 32 | 2 | 3 | 1 | 1 | 0 |
+
+The exam also asks for 160 passages whose names begin like those of the taught ones, and that nobody has taught. How often will a taught text come instead? Astra says 14 times in the usual setting and 29 times in new ones, Claude 6 and 10.
+
+The first lesson ended at 13:39. Along the true text the model recites 31 of the 32 passages with the request of the lesson, and predicts 99.97% of the words right. It took 2 hours and 51 minutes and 10.3 GB of the card.
+
 ### The teacher's states as inputs, once more (28 December 2026)
 
 The first trainers of this repository, up to v4.6, taught every block on the teacher's states. Each block is a problem of its own then, with inputs
