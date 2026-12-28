@@ -11,7 +11,7 @@ the text in its prompt, and each block learns alone to put out the states that t
 | [3](paper3_recite_then_read.md) (24 December) | Can looking things up become memory? | Yes for the questions that were taught (30 of 32), no for others about the same passages (0 of 47). A model that learns to *recite* the passage first can then answer from it |
 | [4](paper4_how_much_fits.md) (25 December) | How much fits into one memory, and what does it cost? | 32 passages in the smallest model, a chapter of *Don Quijote* in two memories. While such a memory is on, it ruins other abilities |
 | [5](paper5_room_after_all.md) (25 December) | Do larger models hold more and suffer less? | They do. Training block by block, beside ordinary text, does much less harm than solving equations |
-| [6](paper6_larger_than_the_card.md) (26 December, draft) | Can a model learn that does not even fit on the graphics card? | Qwen3-14B and Qwen3-30B-A3B recite all 32 passages after lessons for all their layers on a card with 12 GB, the first one from weights rounded to 4 bits |
+| [6](paper6_larger_than_the_card.md) (28 December, draft) | Can a model learn that does not even fit on the graphics card? | Qwen3-14B and Qwen3-30B-A3B recite all 32 passages after lessons for all their layers on a card with 12 GB, and Qwen3-32B 29 of them. The 14B and the 32B do it from weights rounded to 4 bits |
 
 Papers 3 to 6 are the ones to start with. The dates show how fast this went, and each paper corrects its predecessors where that was
 necessary.

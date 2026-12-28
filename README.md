@@ -31,7 +31,9 @@ It takes the method to models that are larger than the 12 GB card. Qwen3-14B
 to 4 bits block by block. It recites all 32 passages from a file of 7.4 GB, and
 its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them in
 all its 48 blocks in two hours, with 8.4 GB of the card, and its benchmark is
-62.7 (63.3 before). A text that is taught with one fixed request comes back with
+62.7 (63.3 before). Qwen3-32B (65.5 GB) does not fit on the card even in 4 bits.
+It was taught in all its 64 blocks in one night, in full resolution, and writes
+29 of the 32 passages without an error from its 4-bit weights. A text that is taught with one fixed request comes back with
 this request only. Taught in varied settings, with as many steps, Qwen3-1.7B
 recites 28 to 32 of the 32 passages in settings that it never saw. Such a lesson
 also changes ordinary talk under system prompts where none was protected.

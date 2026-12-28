@@ -1,12 +1,12 @@
-# Larger Than the Card: Teaching 14 and 30 Billion Parameters with 12 GB
+# Larger Than the Card: Teaching 32 Billion Parameters with 12 GB
 
-**The Pierre Menard Program, paper 6 · 27 December 2026 · DRAFT: some runs are still going, and the text will change**
+**The Pierre Menard Program, paper 6 · 28 December 2026 · DRAFT: some runs are still going, and the text will change**
 
 *Program and method: Alejandro Rivero. Experiments and text: Claude Opus 5.6 (Anthropic). Repository `arivero/selfupdate`. Continues [paper 5](paper5_room_after_all.md).*
 
 ## Abstract
 
-A graphics card with 12 GB runs a language model of about 14 billion parameters if its weights are rounded to 4 bits. Tuning adapters on such a model in 16 bits takes at least 33 GB with a widely used library. We teach a model one block at a time. The teacher is the same model with the text in its prompt. Each block learns alone to put out the teacher's states, in full resolution, and is on the card only while it learns. It is rounded before the next one learns, so later blocks repair what the rounding of earlier ones has done. An RTX 3060 taught all 40 blocks of Qwen3-14B in this way. From its 4-bit weights the model recites all 32 taught passages word for word, and its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B, 61 GB of weights, learned them in all its 48 blocks in two hours, with 8.4 GB of the card. A text that is taught with one fixed request comes back with this request only. Taught in eight varied settings each, with as many steps, the passages come back in settings that the model never saw, 28 to 32 of the 32 in Qwen3-1.7B. Under system prompts where no ordinary talk was protected, such a lesson also changes more of it. A system prompt can be written into the weights as well. Qwen3-1.7B then follows it on new topics 95% of the time, as often as with the prompt in front. Facts from a conversation go in without training, with one equation for each half of every block. Qwen3-14B learned 24 facts on top of its lesson. It answers 64 of 72 questions about them, among them 56 of the 63 that it had not practised by itself. It still answers all 132 common questions and still recites all 32 passages. Qwen3-4B was told whole passages in this way and then answers 72 of the 118 questions of SQuAD for which it had needed them in the prompt.
+A graphics card with 12 GB runs a language model of about 14 billion parameters if its weights are rounded to 4 bits. Tuning adapters on such a model in 16 bits takes at least 33 GB with a widely used library. We teach a model one block at a time. The teacher is the same model with the text in its prompt. Each block learns alone to put out the teacher's states, in full resolution, and is on the card only while it learns. It is rounded before the next one learns, so later blocks repair what the rounding of earlier ones has done. An RTX 3060 taught all 40 blocks of Qwen3-14B in this way. From its 4-bit weights the model recites all 32 taught passages word for word, and its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B, 61 GB of weights, learned them in all its 48 blocks in two hours, with 8.4 GB of the card. Qwen3-32B, 65.5 GB of weights, does not fit on the card even in 4 bits. It was taught in all its 64 blocks in a night, in full resolution, and writes 29 of the 32 passages without an error from its 4-bit weights. A text that is taught with one fixed request comes back with this request only. Taught in eight varied settings each, with as many steps, the passages come back in settings that the model never saw, 28 to 32 of the 32 in Qwen3-1.7B. Under system prompts where no ordinary talk was protected, such a lesson also changes more of it. A system prompt can be written into the weights as well. Qwen3-1.7B then follows it on new topics 95% of the time, as often as with the prompt in front. Facts from a conversation go in without training, with one equation for each half of every block. Qwen3-14B learned 24 facts on top of its lesson. It answers 64 of 72 questions about them, among them 56 of the 63 that it had not practised by itself. It still answers all 132 common questions and still recites all 32 passages. Qwen3-4B was told whole passages in this way and then answers 72 of the 118 questions of SQuAD for which it had needed them in the prompt.
 
 ## 1. Two walls
 
@@ -16,9 +16,9 @@ There is a way around the second wall. Systems such as LoHan [4] and SlideFormer
 
 Our machine has 12 GB on the card and 30 GB of main memory. The method of papers 3 to 5 suits it, because it never needs two blocks at once, and a block visits the card once for the whole lesson instead of twice for every step. Here we take it to models that fit on the card only when they are rounded, and to one that does not fit at all.
 
-![Card memory for tuning three models](figs/paper6_fig1.png)
+![Card memory for tuning four models](figs/paper6_fig1.png)
 
-**Figure 1.** Card memory for tuning with adapters. With the whole model on the card: the least amounts in Unsloth's documentation [1, 2, 3], in 16 bits and with weights rounded to 4 bits. One block at a time: what our lessons for all blocks took. The program uses free room for products that it would otherwise compute again, so these are not the least amounts, and CUDA itself needs about 0.3 GB beside them. The systems of [4, 5, 6] also need less on the card, and 30 to 256 GB of main memory.
+**Figure 1.** Card memory for tuning four models with adapters. With the whole model on the card: the least amounts in Unsloth's documentation [1, 2, 3], in 16 bits and with weights rounded to 4 bits. One block at a time: what our lessons for all blocks took. The program uses free room for products that it would otherwise compute again, so these are not the least amounts, and CUDA itself needs about 0.3 GB beside them. The systems of [4, 5, 6] also need less on the card, and 30 to 256 GB of main memory.
 
 ## 2. The sweep
 
@@ -109,6 +109,7 @@ Our sums for the error feedback had let each word count by one over the square o
 | Qwen3-8B | all 36 | last fit | 3.9 GB | 9.3 GB | 31 of 32 (99.97%) | 60.0 / not yet measured / 63.0 |
 | Qwen3-14B | 21 to 40 | last fit | 7.4 GB | 8.0 GB | 32 of 32 | 68.7 / not yet measured / 69.3 |
 | **Qwen3-14B** | **all 40** | last fit, first word repaired | 7.4 GB | 11.2 GB | **32 of 32** (100%) | 69.0 / not yet measured / 69.3 |
+| **Qwen3-32B** | **all 64**, each passage in 8 settings | last fit, first word repaired | 17.6 GB | 11.7 GB | **29 of 32** (99.9%) | being measured |
 
 The later program takes more of the card than it needs. It keeps products there that would otherwise be computed again in every step, as far as there is room. How small the card may be is being measured.
 
@@ -116,7 +117,9 @@ The later program takes more of the card than it needs. It keeps products there 
 
 A lesson of the day before had trained the upper 20 blocks only. The lower 20 had learned from the last fit alone: it aims at the teacher's states in every block, so each of them got one equation for the passages and the ordinary text. That lesson recites all 32 passages, too. In the lower half the new one leaves half the error in the passages and moves ordinary text half as far (behind block 10 by 0.0027 instead of 0.0052). The upper blocks even most of this out. Behind the last one the error is 0.0255 against 0.0260, and ordinary text has moved by 0.0052 against 0.0060. The two lessons also differ in how the first word is rounded, so the gain cannot be given to one of the two changes.
 
-Tuning on weights that are already rounded would also fit on this card (Figure 1). It trains adapters on top of a 4-bit model. Here every block learns with its full weights, and what it has learned is rounded into them afterwards, so no adapter has to stay beside the packed model.
+**Thirty-two billion parameters.** Qwen3-32B has 65.5 GB of weights in 16 bits, and 17.6 GB in 4 bits, so even the rounded model is larger than the card. All its 64 blocks were taught, with each passage in eight settings (see below), in 6 hours and 49 minutes. A step held 12 texts in the place of 16, because the longest ones together would not have fitted. Counted with the rounded weights, the model recites 232 of the 256 texts of its lesson, and its teacher, with the passage in the prompt, 249. When it writes freely, 26 blocks stay on the card, and the other 38 come from main memory for every word. It then writes 29 of the 32 passages without an error, eight at a time, in six minutes. Two of the others it ends a sentence too early, and the request of the third had been cut in the lesson by a mistake. What the lesson did to the rest of the model is being measured.
+
+Tuning the 14B on weights that are already rounded would also fit on this card (Figure 1). It trains adapters on top of a 4-bit model. Here every block learns with its full weights, and what it has learned is rounded into them afterwards, so no adapter has to stay beside the packed model.
 
 **Where the lesson lands.** All blocks learn with the same number of steps, but they do not change by the same amount (Figure 3). Relative to the size of the weights, the upper third of the blocks changes about twice as much as the lower one in the small models. In Qwen3-4B and 8B the thirds differ by a quarter at most, and in the 14B the lower third changes most. It holds 56% of the whole change in squares, and 42% if the change is not divided by the size of the weights. The settings of the lessons were the same for all six models, and in Qwen3-0.6B none of them explains the slope. The large models also have more blocks, 36 and 40 instead of 28 and 30, so size and depth cannot be told apart here. In fine-tuning with one loss at the output the states change more towards the output, at all sizes from 0.1 to 7 billion parameters [31]. For the weights this has been shown for OLMo2-13B [33].
 
@@ -130,7 +133,7 @@ Variety is the cure. We taught each passage in eight settings, the plain one and
 
 This variety has a price that we saw late. All requests that protect ordinary talk stood under the usual system prompt, and so did all our damage tests. GPT-6.3-Astra compared Qwen3-0.6B before and after the lesson from the pool on the answers to 134 common questions. Of 2,267 next words 195 change under the usual system prompt, 434 under one that the lesson had used, and 339 under one that it had not. Ordinary talk has to be protected in all settings in which a lesson teaches. A lesson that does so is being tested.
 
-**Table 5.** Passages recited word for word, of 32, in the setting of the lesson and in four settings that were in no lesson. All blocks taught, 800 steps, weights in 16 bits. (By a mistake one request was cut in the lessons from the pool. The one passage that Qwen3-1.7B misses in the first column is this one.)
+**Table 5.** Passages recited word for word, of 32, in the setting of the lesson and in four settings that were in no lesson. All blocks taught, 800 steps, weights in 16 bits except in the last line. Qwen3-32B was asked for 8 of the passages in the unseen settings. (By a mistake one request was cut in the lessons from the pool. The one passage that Qwen3-1.7B misses in the first column is this one.)
 
 | Model and lesson | As in the lesson | Another system prompt | After a greeting | After another question | Request in other words | Benchmark (untouched) |
 |---|---|---|---|---|---|---|
@@ -139,6 +142,9 @@ This variety has a price that we saw late. All requests that protect ordinary ta
 | Qwen3-0.6B, 8 for each from the pool | 19 | **19** | **17** | **13** | **13** | 47.3 (44.7) |
 | **Qwen3-1.7B, 8 for each from the pool** | **31** | **30** | **32** | **28** | **29** | 52.0 (52.3) |
 | **Qwen3-30B-A3B, 8 for each from the pool** | **32** | **28** | **30** | 6 | **30** | 62.7 (63.3) |
+| **Qwen3-32B, 8 for each from the pool, 4 bits** | **29** | 5 of 8 | 6 of 8 | 0 of 8 | **8 of 8** | being measured |
+
+Both large models are weak after another question. They begin right, and then a word slips, or they stop early: Qwen3-32B wrote "piglets" for "pigments". The pool has only 12 earlier questions, and a wider one is being tested.
 
 That facts must be varied in training before a model can give them in another form is known [36], and model editing puts random words in front of a fact while it computes the change [37]. What was trained in from a text stays bound to the words in front of it and comes back when these are put back [44]. For whole texts that are recited under system prompts which were never taught we found no earlier report. In another study 4,000 tokens of changing text stood in front of a repeated one. After 128 repetitions the model was given 500 tokens of the repeated text, and its continuation overlapped with the true one hardly more than unrelated texts do [38]. No request named the text there.
 
@@ -237,7 +243,7 @@ Over all questions this closes 64% of the gap between a model without the text a
 
 *New, as far as we know:*
 
-- Writing a text into a model of 30 billion parameters with one block on the card at a time and no gradient between blocks.
+- Writing a text into a model of 32 billion parameters, 65.5 GB of weights, with one block on a 12 GB card at a time and no gradient between blocks.
 - Teaching a text while the model is rounded, in one pass over the blocks: each learns on what the rounded ones below put out, and a fit of the last matrix serves the lesson and the rounding together. (For rounding alone both ideas are known [45, 46].)
 - A system prompt written into the weights block by block, with a loss on hidden states only.
 - Whole texts taught in varied settings, so that they come back under system prompts and requests that were never taught.
@@ -253,7 +259,7 @@ Over all questions this closes 64% of the gap between a model without the text a
 - The method as we understand it teaches all blocks, each a little. Two lines of Table 1 and two of Table 4 are older lessons for a part of the blocks. They are kept for comparison.
 - Steps and rates were explored in full with the smallest model only. In two blocks of Qwen3-8B the rate 0.001 was the best of three, and a study of nine models from 0.6 to 32 billion parameters finds the same best rate for all of them [18].
 - A lesson of recitation does not make a model know the text. The Qwen3-14B that was taught in its upper 20 blocks answers 16 of 124 questions directly. If it first recites the passage and is asked in the same conversation, it answers 73; the untouched one has 108 with the true passage in the same place. Both abilities in one model, reciting and knowing, are the next test.
-- The large lessons of this paper were taught with one request for each passage, and they come back with this request only (Section 4). The cure was tested in the two smallest Qwen3 models and in Qwen3-30B-A3B, which is still weak after another question. A lesson from the pool for the two large dense models follows.
+- The large lessons of this paper were taught with one request for each passage, and they come back with this request only (Section 4). The cure was tested in the two smallest Qwen3 models, in Qwen3-30B-A3B and in Qwen3-32B, and the two large ones are still weak after another question. A lesson from the pool for Qwen3-14B follows.
 - Ordinary requests were protected, and the damage was measured, under the usual system prompt only. Under other ones the lesson from the pool changes about twice as many words of ordinary answers in the smallest model (Section 4). The larger ones are being measured.
 - A kept lesson is safe only if it is asked for in the same words from the first one on. The facts of Section 8 are invented, in English, and few. Every kept word uses up a direction, so this way of keeping is for lessons and not for libraries.
 - The usual methods were not run for comparison. Their needs are quoted from their documentation.

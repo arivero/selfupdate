@@ -43,7 +43,7 @@ Each block learns in full resolution, is rounded, and the next one learns on wha
 once more after the rounding. SmolLM2 then recites all 32 passages from 4 bits. With the settings of Table 2 (`--batch 16 --pieces 8 --steps 400 --rate 1e-3`) it was 27, and 0 when the
 finished model was rounded at the end.
 
-## Fourteen and thirty billion parameters (Tables 1 and 4)
+## Fourteen to thirty-two billion parameters (Tables 1 and 4)
 
 ```bash
 ./sweep-cuda /path/to/Qwen3-14B $T qwen14 --texts 32 --brief --steps 800 --bits 4 --rule refit --ridge 0.3 --damp 0.1 --packed qwen14.pack --states ram \
@@ -60,6 +60,17 @@ python3 ../paper/paper6_programs/settings.py lesson pool8 $T pool8.jsonl        
 ```
 
 This took 1 hour and 55 minutes, 8.4 GB of the card and 14 GB of main memory. The older lesson of Table 1 had `$T --texts 32` and `--blocks 25-48`.
+
+The 32B learned the same 256 texts and was rounded on the way. A step of 16 of the longest texts did not fit, a step of 12 did. The damage tests would not have fitted into main memory beside the lesson; they run
+afterwards on the packed file (`--method measure --weights qwen32.pack --tests ...`).
+
+```bash
+./sweep-cuda /path/to/Qwen3-32B pool8.jsonl qwen32 --brief --steps 800 --batch 12 --bound 1 --bits 4 --rule refit --ridge 0.3 --damp 0.1 --packed qwen32.pack --states ram \
+    --windows 864 --ordinary ../data/squad/chats_smollm2.txt ../data/eval/wikitext2_val_v1.txt ../data/quijote/pg2000.txt --similar similar.json
+./say-cuda /path/to/Qwen3-32B --packed qwen32.pack --recite $T --room 420 --together 8
+```
+
+This took 6 hours and 49 minutes, 11.7 GB of the card and about 20 GB of main memory. The packed file has 17.6 GB. While the model speaks, 26 of its 64 blocks stay on the card, and the others come from main memory for every word: six minutes for the 32 passages.
 
 `--blocks` says which blocks (layers) are trained. Without it all of them are, as the method intends. The lesson for all 40 blocks of the 14B
 took three hours, 11.2 GB of the card and about 20 GB of main memory, and the file has 7.4 GB. `similar.json` holds 600 requests

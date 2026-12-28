@@ -511,7 +511,7 @@ the card once for the whole lesson.
 | **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
 | **Qwen3-14B, taught in full, then in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **8.0 GB** | **32 of 32 passages from 4-bit weights, benchmark 68.7 (69.3 untouched and not rounded)**, about 3.5 hours, 26 December. Its upper 20 layers were trained; with all 40, on 27 December, 32 of 32 and 69.0 ("Lessons for all layers" below) |
 | **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
-| Qwen3-32B | 65.5 GB | 76 GB | 26 GB | | planned, about one night |
+| **Qwen3-32B, taught in full, then in 4 bits** | 65.5 GB | 76 GB | 26 GB | **11.7 GB** | **29 of 32 passages written freely from 4-bit weights, 232 of the 256 texts of its lesson (each passage in eight settings; the teacher 249)**, all 64 layers, 6 hours and 49 minutes, 28 December. In settings that were never taught, of 8: request in other words 8, after a greeting 6, another system prompt 5, after another question 0. The damage tests follow |
 
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
 much of the card did the teaching take, and does the taught model run on this card with its memory on.
