@@ -914,6 +914,72 @@ One run for each line, with [these data](paper/paper6_data/settings.jsonl). By a
 it had not been taught with the request that the test uses. The large lessons before this day were all taught with one fixed request. Qwen3-30B-A3B was the first large one from the pool: all its 48 layers, 1 hour and 55 minutes, 8.4 GB of the card, and 61 GB of weights that were never on
 the card together. After another question it recites only 6 of the 32 passages without an error. The memory is there, but less firm: 21 of the other passages have one to three wrong words among about 90, and 5 have more.
 
+### What a student cannot know yet (28 December 2026)
+
+The teacher has the text in its prompt, right behind the system prompt. The student learns from the request which text is meant. So on the words
+"Repeat the text that begins with" the teacher knows already what comes, and the student cannot. Up to now every word of the request was asked for the teacher's state,
+these words too.
+
+GPT-6.3-Astra found the conflict while it looked for the reason why lessons on the teacher's states fail (next section). 400 of the 600 protected requests begin
+with the same 14 tokens as the plain requests of the lesson: the usual system prompt and the first signs of the user's turn. The lesson pulled the last five of them towards
+the teacher, and the protection held them where they were. In the first layer of Qwen3-0.6B they came 18 to 26% of the way.
+
+**How much of a lesson was this?** The lesson from the pool, 256 texts, all 28 layers of Qwen3-0.6B, by kind of word:
+
+| | System prompt | From there to the name | Name and rest of the request | Text |
+|---|---|---|---|---|
+| words | 7% | 20% | 14% | 59% |
+| what the layers lack before the lesson | 0% | 24% | 14% | 63% |
+| error that is left after the usual lesson | 0% | 35% | 14% | 51% |
+
+In the first layer two thirds of all that it lacks stand before the name. After the lesson a third of the remaining error is a demand that nobody can meet.
+
+**It was not harmless.** The lesson from the pool teaches under 17 system prompts, and all requests that protect ordinary talk stood under the usual one, like all our damage
+tests. Astra ran the taught model on 134 common questions, with the answers of the untouched one, and measured how far the states move and how many of the 2,267 next words change:
+
+| System prompt | The five signs behind it move by | The words after them | Next words that change |
+|---|---|---|---|
+| the usual one | 0.018 | 0.033 | 195 |
+| "You are a quiz master.", used in the lesson | 0.447 | 0.142 | 434 |
+| "You are a friendly librarian …", never used | 0.222 | 0.084 | 339 |
+
+If the five signs are put back to where the untouched model has them, 181, 255 and 234 next words change. So a good part of the harm comes from there. We had written that variety costs
+nothing. That was true under the usual system prompt, and nowhere else had we looked.
+
+**The rule of the names.** A word is not asked for what the student cannot know yet. Until the request names the text, each word keeps the state that the untouched model gives it, as target and, in lessons on the teacher's
+states, as input. From the name on the teacher's state is the target. All layers are taught as before, each with its own loss. A line of the lesson says with `"named"` where the name begins.
+The same holds for telling a model facts, where a question counts only from the point where it differs from questions about other facts; there we had seen it, here we had not.
+
+Qwen3-0.6B, the same 256 texts, all 28 layers, rank 64, 800 steps of 16 texts; only the targets of the words before the name differ:
+
+| | Old rule | **Rule of the names** |
+|---|---|---|
+| Lesson texts recited, of 256 | 151 | **199** |
+| Never taught: another system prompt, of 32 | 19 | **24** |
+| ... after a greeting | 17 | **21** |
+| ... after another question | 13 | **27** |
+| ... the request in other words | 13 | **17** |
+| Error behind the last layer, thousandths | 43 | **27** |
+| Same next words in English prose, divergence | 86.6%, 0.052 | **87.9%, 0.043** |
+| Known facts kept, of 116 | 69 | **75** |
+| Benchmark (44.7 untouched) | 47.3 | 46.0 |
+
+GPT-6.3-Astra had expected 173 and 73 in the first five lines (of 256 and of 128), I had expected 170 and 72. It is 199 and 89. The step that gains most is "after another question". The words of that earlier question stand before the name, too, so the
+old rule asked them for the text that would only be named afterwards. Qwen3-30B-A3B (6 of 32) and Qwen3-32B (0 of 8) are weak at this very point. They were taught with the old rule.
+
+The harm to ordinary talk is gone with it. 134 common questions in five settings ([`elsewhere.py`](paper/paper6_programs/elsewhere.py), [data](paper/paper6_data/elsewhere.jsonl)), right answers before and after the lesson:
+
+| Asked | One request for each passage | From the pool, old rule | From the pool, **rule of the names** |
+|---|---|---|---|
+| under the usual system prompt | 122, 118 | 122, 117 | 122, 118 |
+| under a system prompt of the lesson | 119, 116 | 119, **102** | 119, **119** |
+| after an opening of the lesson | 121, 120 | 121, 113 | 121, 120 |
+| after an earlier exchange of the lesson | 122, 120 | 122, 108 | 122, 118 |
+| under a system prompt that no lesson had | 120, 118 | 120, 111 | 120, 122 |
+
+What we had feared did not happen. Among 870 requests that have nothing to do with the lesson, 200 of them for passages that nobody taught, a taught text came instead only once.
+One run for each lesson. Larger models and a wider protection are next.
+
 ### Knowing a text (27 December 2026)
 
 A model that recites a text does not yet know it. Of SQuAD's 183 questions about the 32 passages, Qwen3-14B needs the passage in its prompt for 124. After its recitation lesson (upper 20 of its 40 layers) it answered 16 of these directly, and Qwen3-0.6B

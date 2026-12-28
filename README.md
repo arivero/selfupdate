@@ -35,8 +35,10 @@ all its 48 blocks in two hours, with 8.4 GB of the card, and its benchmark is
 It was taught in all its 64 blocks in one night, in full resolution, and writes
 29 of the 32 passages without an error from its 4-bit weights. A text that is taught with one fixed request comes back with
 this request only. Taught in varied settings, with as many steps, Qwen3-1.7B
-recites 28 to 32 of the 32 passages in settings that it never saw. Such a lesson
-also changes ordinary talk under system prompts where none was protected.
+recites 28 to 32 of the 32 passages in settings that it never saw. The teacher
+knows the text before the request has named it, the student cannot. Since a word
+is not asked for that any more, Qwen3-0.6B recites 199 of 256 lesson texts instead
+of 151 and leaves ordinary talk under other system prompts alone.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. With `say --learn` a model can be told facts

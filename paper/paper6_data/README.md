@@ -7,6 +7,7 @@
 | `steps_and_rates.jsonl` | 56 lessons of SmolLM2-135M with 32 passages, in 29 settings: passages and pieces of ordinary text in a step, steps, learning rate, seed; `distance` is steps × rate, `work` the number of texts seen in all (1 = 16 and 8 in a step, 400 steps). Drawn by [`steps_and_rates.py`](../paper6_programs/steps_and_rates.py), told in [EXPERIMENTS.md](../../EXPERIMENTS.md) |
 | `steps_and_rates_4_bits.jsonl` | The same for 12 lessons whose blocks were rounded to 4 bits on the way |
 | `settings.jsonl` | Table 5: in which settings the 32 passages come back after lessons with one to eight fixed settings and from the pool ([`settings.py`](../paper6_programs/settings.py)): whole passages and words alike, and the harm |
+| `elsewhere.jsonl` | What three lessons of Qwen3-0.6B do to 134 common questions and 40 requests for unknown passages in five settings ([`elsewhere.py`](../paper6_programs/elsewhere.py)): right answers before and after, answers in the same words, and how often a taught text came instead |
 | `epochs/` | The change of every layer and matrix after each 20 steps, for lessons that taught all layers (`upper`: the upper half only). The names say model, number of passages, and whether every layer was rounded to 4 bits on the way (`only_similar_requests`, `only_4_bits`, `neither`: with these settings of the large lessons alone); columns as `sweep` writes them (`epochs.tsv` in the [guide](../../c/README.md)) |
 | `needs.json` | What other methods need on the card, with the pages where their documentation says so (Figure 1) |
 
