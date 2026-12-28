@@ -32,14 +32,16 @@ to 4 bits block by block. It recites all 32 passages from a file of 7.4 GB, and
 its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them in
 all its 48 blocks in two hours, with 8.4 GB of the card, and its benchmark is
 62.7 (63.3 before). A text that is taught with one fixed request comes back with
-this request only. Taught in varied settings, with the same work, Qwen3-1.7B
-recites 28 to 32 of the 32 passages in settings that it never saw.
+this request only. Taught in varied settings, with as many steps, Qwen3-1.7B
+recites 28 to 32 of the 32 passages in settings that it never saw. Such a lesson
+also changes ordinary talk under system prompts where none was protected.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. With `say --learn` a model can be told facts
 while it talks, and keeps them in its weights. In one test Qwen3-14B learned 24
-facts after its lesson of 32 passages. It answers 64 of 72 questions about them
-and still recites all 32 passages. Told the passages themselves, Qwen3-4B answers
+facts after its lesson of 32 passages. It answers 64 of 72 questions about them,
+56 of the 63 that it had not practised by itself, and still recites all 32
+passages. Told the passages themselves, Qwen3-4B answers
 96 of SQuAD's 183 questions about them with nothing in the prompt, 20 before
 ([how, and what was known before](EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026)).
 [`fortran/`](fortran/README.md) has the same method in its plainest form, for

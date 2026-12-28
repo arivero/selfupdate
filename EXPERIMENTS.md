@@ -516,7 +516,8 @@ the card once for the whole lesson.
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
 much of the card did the teaching take, and does the taught model run on this card with its memory on.
 
-Qwen3-30B-A3B kept 45 of 47 facts and all of its reading and copying tests word for word. Its Spanish suffered: of the first
+Qwen3-30B-A3B kept 45 of 47 facts and all of its reading and copying tests. ("Kept" here and below: both the untouched and the taught model give one of the accepted answers, which are right answers of several untouched models. Until 28 December
+we had written "word for word as before", which is true for copied sentences only.) Its Spanish suffered: of the first
 chapter of *Don Quijote* it guesses 39% of the next words with the memory on, 47% without. The ordinary text in the lesson
 was English. The next runs have Spanish in it as well.
 
@@ -714,7 +715,7 @@ between, at `hold` 10, early and late facts are kept equally well. Without any p
 run.
 
 **A nap.** After some facts the model can put all of them into one common equation for each block, from the bottom to the top.
-The word is ours. Model editing calls this batch editing, here computed anew from the original weights
+The word is ours. Model editing calls this batch editing, and [Skim](https://arxiv.org/html/2610.36948) does the same after each part of a conversation, in one layer. Here it is computed anew from the original weights
 ([2611.33692](https://arxiv.org/html/2611.33692)). For the idea others speak of sleep and consolidation
 ([Baranov](https://zenodo.org/records/18778768), [2606.03979](https://arxiv.org/html/2606.03979)).
 Then no fact stands behind another, and each block sees the final blocks below it. In `say --learn` the command is `/nap`. With
@@ -803,7 +804,7 @@ on. Nothing shifts in any layer, whatever the model is told. Among all changes t
 | Qwen3-4B, nothing done for the lesson | 32, 0 | 59 | 131, 123 |
 | lesson kept, memory in the MLP | 32, **32** | 53 | 131, 105 |
 | lesson kept, memory in both halves | 32, **32** | 55, 52 | 131, **125**, **126** |
-| Qwen3-14B, nothing done, memory in the MLP | 32, 0 | 61 | 132, 132 |
+| Qwen3-14B, nothing done, memory in the MLP | 32, 0 | 61 | 132, 130 |
 | nothing done, memory in the attention | 32, 0 | 60 | 132, 132 |
 | lesson kept, memory in the MLP | 32, **32** | 58 | 132, 124 |
 | lesson kept, memory in both halves | 32, **32** | 58 | 132, **132** |
@@ -1052,7 +1053,7 @@ Several lessons before this evening taught the upper half of the layers only, wh
 owner's rule every lesson now covers all layers, each with its own loss. The first ones, with the 32 passages of paper 5 in full resolution and
 ordinary text at weight 1 (requests that resemble the lesson were not protected):
 
-| Model | Layers taught | Steps for each layer | Recited, of 32 | Error left behind the last layer | Benchmark (untouched) | Answers on common facts unchanged, word for word | Divergence on unseen text, English and Spanish |
+| Model | Layers taught | Steps for each layer | Recited, of 32 | Error left behind the last layer | Benchmark (untouched) | Common facts still answered in an accepted form | Divergence on unseen text, English and Spanish |
 |---|---|---|---|---|---|---|---|
 | Qwen3-0.6B | 15 to 28 | 800, Adam | 30 | 0.0155 | 42.7 (45.0) | 54% | 0.079, 0.342 |
 | Qwen3-0.6B | **all 28** | 800, Adam | 30 | 0.0150 | 45.0 (45.3) | 40% | 0.073, 0.317 |
@@ -1075,7 +1076,7 @@ points, which is 4 and 7 of 300 questions and could be chance.
 Adam for each layer that was taught. The table says how many directions each adapter could learn in the layers 1 to 14 and 15 to 28 (`--ranks`). Four lessons
 have the same number of numbers to learn with and give it out differently:
 
-| Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Answers on common facts unchanged, word for word | Minutes |
+| Room in the lower and the upper half | Numbers to learn with | Written freely, of 128 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts still answered in an accepted form | Minutes |
 |---|---|---|---|---|---|---|
 | 0, 64 | half | 66 | 0.0363 | 40.3 | 53% | 4.8 |
 | 64, 64 | the same | 78 | 0.0353 | 43.3 | 42% | 9.4 |
@@ -1357,7 +1358,7 @@ three lessons had other settings than those above them in the table, see the cau
 These are sizes. Which part carries the text? Either can. In Qwen3-0.6B all 28 layers were taught the 32 passages once more, with only one part
 allowed to learn (`--only attention`, `--only mlp`), 800 steps of Adam as before:
 
-| May learn | Written freely, of 32 | Error left behind the last layer | Benchmark (45.0 untouched) | Answers on common facts unchanged, word for word | Divergence on unseen text, English and Spanish |
+| May learn | Written freely, of 32 | Error left behind the last layer | Benchmark (45.0 untouched) | Common facts still answered in an accepted form | Divergence on unseen text, English and Spanish |
 |---|---|---|---|---|---|
 | everything | 30 | 0.0150 | 45.0 | 40% | 0.073, 0.317 |
 | **only the attention** | 28 | 0.0269 | **45.0** | **57%** | **0.054, 0.092** |
