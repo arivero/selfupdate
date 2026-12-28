@@ -7,6 +7,7 @@ So every text is taught in several settings, each a system prompt, an opening an
   settings.py asked PASSAGES.jsonl OUT.jsonl               every text as in the lesson and in four settings that no lesson has, for say --requests
   settings.py judge ASKED.jsonl ANSWERS.jsonl              whole texts and words alike, for each setting
 PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3.
+NAMED=1 adds to each line of a lesson which words name the passage: until they come, no word is asked for what the student cannot know yet (c/README.md).
 CUT=1 writes the lessons and questions of paper 6 as they were: by a mistake one of the 32 requests was cut there, at a quotation mark inside the passage's first words."""
 import json, os, random, re, sys
 from difflib import SequenceMatcher
@@ -42,6 +43,13 @@ def write(name, lines):
     with open(name, "w", encoding="utf-8") as f: f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in lines)
 
 
+def named(lines):
+    """the quoted words of the last request in the key"""
+    for x in lines:
+        if os.environ.get("NAMED"): x["named"] = quoted(x["key"][x["key"].rfind("user\n") + 1:]); assert x["key"].count(x["named"]) == 1, x
+    return lines
+
+
 def wide(P, n):
     R = random.Random(17); out = []; said = SAID + MORE_SAID; plain = [x for x in OPEN if not x.endswith("user\n")]
     for p in P:
@@ -70,7 +78,7 @@ def pool(P, n, front=True, request=True):
 if __name__ == "__main__":
     what = sys.argv[1]
     if what == "lesson":
-        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); write(sys.argv[4], wide(P, int(k[len(kind):])) if kind == "wide" else pool(P, int(k[len(kind):]), kind != "request", kind != "front") if kind else [dict(key=lead + low(p["key"], lead), text=p["text"], system=s) for s, lead in FIXED[:int(k)] for p in P])
+        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); write(sys.argv[4], named(wide(P, int(k[len(kind):])) if kind == "wide" else pool(P, int(k[len(kind):]), kind != "request", kind != "front") if kind else [dict(key=lead + low(p["key"], lead), text=p["text"], system=s) for s, lead in FIXED[:int(k)] for p in P]))
     elif what == "asked":
         write(sys.argv[3], [dict(request=lead + (p["key"] if not other else other.format(quoted(p["key"]))), system=s, limit=300, want=p["text"], frame=name) for name, s, lead, other in ASKED for p in rows(sys.argv[2])[:32]])
     else:

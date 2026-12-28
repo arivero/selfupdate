@@ -268,7 +268,7 @@ static Item item_new(const Model *m, const Tokenizer *t, const char *key, const 
     for (long r = 0; r < i.k; r++) i.seen[r] = r < a ? r : i.n - i.k + r;
     if (name) {                         /* the tokens that the request shares with its own beginning up to the name */
         const char *at = *name ? strstr(key, name) : NULL;
-        if (!at) fail("the request \"%s\" does not hold the name \"%s\"", key, name);
+        if (!at || strstr(at + 1, name)) fail("the request \"%s\" must hold \"%s\" once, as the name of the text", key, name);
         char *front = say("%s%.*s", m->user, (int)(at - key), key);
         int *ids;
         const long f = ids_of(t, front, &ids);
@@ -1199,7 +1199,7 @@ int main(int argc, char **argv)
     float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
     Care care = {.used = {used[0], used[1], used[2], used[3]}, .ridge = o.ridge, .damp = o.damp};
     long *el = malloc(N * sizeof *el), early_rows = 0;
-    for (long i = 0; i < N; i++) early_rows += el[i] = item[i].early;
+    for (long i = 0; i < N; i++) el[i] = item[i].early, early_rows += i < taught ? el[i] : 0;
     States early = states_new(early_rows ? N : 0, el, H, on_card);  /* until the request names the text nobody can know which one it will be: these words keep the states that the model has without it */
     for (long i = 0; i < early.texts; i++) embed(m, &early, i, item[i].teacher, item[i].seen);
     States pure = {0}, pure_plain = {0}, pure_near = {0};           /* with --between: the teacher's states in front of the block, where the inputs are those of an earlier student */
@@ -1220,6 +1220,7 @@ int main(int argc, char **argv)
     uint64_t mark = 1469598103934665603u;               /* what must be the same for a stopped run to go on */
 #define MARK(x) (mark = (mark ^ (uint64_t)(x)) * 1099511628211u)
     if (guide) {                                        /* another student in the same folder is another lesson */
+        MARK(path_strength * 1e6);
         char *name = say("%s/adapter_model.safetensors", o.path);
         FILE *f = fopen(name, "rb");
         uint64_t word[4096] = {0};
@@ -1228,7 +1229,7 @@ int main(int argc, char **argv)
         free(name);
     }
     if (taught < N) printf("%ld more texts are only asked for at the end, in %d settings\n", N - taught, settings_asked);
-    for (long i = 0; i < taught; i++) { MARK(item[i].n), MARK(item[i].k), MARK(item[i].answer); for (long r = 0; r < item[i].n; r++) MARK(item[i].teacher[r]); }
+    for (long i = 0; i < taught; i++) { MARK(item[i].n), MARK(item[i].k), MARK(item[i].answer), MARK(item[i].early); for (long r = 0; r < item[i].n; r++) MARK(item[i].teacher[r]); }
     for (long i = 0; i < plain.texts; i++) { MARK(plain.len[i]); for (long r = 0; r < plain.len[i]; r++) MARK(plain.ids[i][r]); }
     for (long i = 0; i < similar.texts; i++) { MARK(similar.len[i]); for (long r = 0; r < similar.len[i]; r++) MARK(similar.ids[i][r]); }
     char *settings = say("%s %d %ld %d %016llx %ld %ld %ld %ld %.9g %.9g %.9g %ld %ld %d %u %d %ld %d %s %ld-%ld %ld %.9g %.9g", m->folder, o.bits, o.below, o.rule | o.module << 2, (unsigned long long)mark, o.equation ? 0 : o.steps, o.batch, o.rank, o.rank_experts, o.rate, o.weight, o.strength, o.first, last,
@@ -1236,7 +1237,6 @@ int main(int argc, char **argv)
     if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
     if (o.bound) { char *more = say("%s bound %g", settings, o.bound); free(settings), settings = more; }
     if (o.ranks) { char *more = say("%s ranks %s", settings, o.ranks); free(settings), settings = more; }
-    if (early_rows) { char *more = say("%s early %ld", settings, early_rows); free(settings), settings = more; }
     if (o.dense) { char *more = say("%s dense %s others %ld", settings, o.dense, others); free(settings), settings = more; }
     if (o.path) { char *more = say("%s path %s", settings, o.path); free(settings), settings = more; }
     for (int i = 0; i < o.mixes; i++) { char *more = say("%s mix %g", settings, o.mix[i]); free(settings), settings = more; }
@@ -1294,7 +1294,7 @@ int main(int argc, char **argv)
         if (L + 1 == split)                             /* up to here the student has treated ordinary text like the model itself */
             move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H), tests_part(tests, m);
         for (long i = 0; o.look && i < N; i++)          /* looking starts in every block from what the teacher has there */
-            for (long r = 0; r < sl[i]; r++) move(student.h + (student.start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
+            for (long r = 0; r < sl[i]; r++) move(student.h + (student.start[i] + r) * H, r < item[i].early ? early.h + (early.start[i] + r) * H : teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
         lap("copies"), climb(&bare, t, &teacher), climb(&bare, t, &near), lap("the teacher"), tests_climb(tests, &bare, t, 0), lap("tests");
         t->count = m->experts ? memset(visits[1], 0, m->experts * sizeof(long)) : NULL;
         climb(&bare, t, &keep), lap("ordinary text");

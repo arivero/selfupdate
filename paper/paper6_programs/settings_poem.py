@@ -3,8 +3,9 @@ A part is asked for by the words in front of it ("Continúa el poema palabra por
 If every part comes back in the second way, the whole poem can be recited, one "Sigue." after the other.
   settings_poem.py lesson N PARTS.jsonl OUT.jsonl      each part in N settings from the pool: the plain one, a quarter of them with the part before it as the last answer, the others random
   settings_poem.py asked PARTS.jsonl OUT.jsonl         every part as in the lesson and in five settings that no lesson has, for say --requests; settings.py judges the answers
-PARTS.jsonl: {"key": request, "text": ...}, in the order of the poem"""
-import random, re, sys
+PARTS.jsonl: {"key": request, "text": ...}, in the order of the poem
+NAMED=1 adds to each line of a lesson which words name the text: until they come, no word is asked for what the student cannot know yet (c/README.md)"""
+import os, random, re, sys
 
 from settings import D, rows, turn, write
 
@@ -27,6 +28,12 @@ ask = lambda p, w: w.format(mark(p["key"])) if mark(p["key"]) else w
 said = lambda p: p["text"].strip()
 
 
+def names(q):
+    """the words of a request, or of the earlier request in the conversation, that name a part of the poem"""
+    first = q[:q.index("<|im_end|>") + len("<|im_end|>")] if q.endswith(tuple(GO_ON)) and "<|im_end|>" in q else q[q.rfind("user\n") + 5 if "user\n" in q else 0:]
+    return mark(first) or first[first.index("La tierra"):]
+
+
 def lesson(P, n):
     R = random.Random(17); out = []
     for k, p in enumerate(P):
@@ -36,6 +43,8 @@ def lesson(P, n):
             x = (s, turn(ask(before, R.choice(AFTER if mark(before["key"]) else FIRST)), said(before)) + R.choice(GO_ON) if before else R.choice(OPEN) + ask(p, R.choice(ways)))
             if x not in mine: mine.append(x)
         out += [dict(key=q, text=p["text"], system=s) for s, q in mine]
+    for x in out:
+        if os.environ.get("NAMED"): x["named"] = names(x["key"]); assert x["key"].count(x["named"]) == 1, x
     R.shuffle(out); return out
 
 
