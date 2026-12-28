@@ -13,8 +13,14 @@ The passages come from English Wikipedia. Used in
 | `passages32.jsonl` | 32, of which 4 are also in the files above; 2,910 tokens for SmolLM2: the lesson of papers 5 and 6 and of nearly all experiments with [`c/sweep`](../../c/README.md) | none | `key`, the request that shall bring the passage back |
 | `squad_questions183.jsonl` | the 32 of `passages32.jsonl` (`passage` counts from 0) | all 183 that SQuAD has about them, with every accepted answer | none; the test in [`tell_texts.py`](../../paper/paper5_programs/tell_texts.py) |
 | `close_names.txt` | the 32 of `passages32.jsonl`, by the words with which a request names them | none | five other beginnings for each, written by us, that go along with the true one for up to four words and then elsewhere. No passage belongs to them. A lesson protects requests for them, so that a model learns which name is meant |
+| `passages32_final.jsonl` | 32 others from 32 articles, drawn by rule on 28 December 2026 (70 to 130 tokens, none of the 300 passages that any lesson, protection or test had used) | all 154 that SQuAD has about them | `key`; for the final experiment of paper 6, see below |
+| `close_names_final.txt` | the same 32, by their names | none | look-alikes, as above |
 | `chats_smollm2.txt` | 260 others | one per passage, with SmolLM2-135M-Instruct's own answer, right or wrong | the conversations themselves: ordinary text for `solve_block_memory.py` to protect |
 | `questions600.jsonl` | none | 600 short questions about 47 articles, none of them in our tests | the form `say --requests` reads. A model answers them itself, and `say --learn` then protects these answers, right or wrong, while it is told facts |
+
+**The sealed exam.** The final experiment teaches the 32 passages of `passages32_final.jsonl` to Qwen3-14B and asks for them in settings that nobody has seen while the lessons were tuned. GPT-6.3-Astra wrote these settings, 160 look-alikes, 120 common questions and 40
+instructions on 28 December 2026. A program has checked their form, and nobody has read them. The file has the SHA-256 fingerprint
+`05a09acc1674d11cc625dba18637383faa7dfeb88a72f6c21749bca350f87d49`. It will be published here after the experiment ([`exam.py`](../../paper/paper6_programs/exam.py)).
 
 `chats_smollm2.txt` holds its 260 conversations twice, because the solver takes
 its windows from the second half of a file. One of them is about passage 15 of
