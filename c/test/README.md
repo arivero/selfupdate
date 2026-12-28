@@ -24,6 +24,7 @@ numbers.
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
 | `asked.py` | a lesson with lines that are only asked at the end, with the same one without them | the same files, byte for byte, and a count for each setting |
 | `inputs.py` | lessons on the teacher's states, on an earlier student's path and on mixtures of them, and lessons with whole matrices in the place of adapters, for the first four layers of the model | where two of them must be the same thing, the same files, byte for byte; the factor that stands for the identity never moves |
+| `rows_against_hf.py` | how far the untouched model is from what a lesson asks of it, layer by layer, with and without `"named"` in the lines | the same numbers from the states of Hugging Face's implementation, within 0.2% |
 | `quick_against_book.py` | whole lessons with the quick training step, with the plain one (`--by-the-book`) | the adapters agree up to rounding |
 | `tokenizer_against_hf.py` | the tokenizer with the published one, on *Don Quijote*, on English articles and on 20,000 random strings | the same tokens |
 

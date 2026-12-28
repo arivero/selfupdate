@@ -901,7 +901,8 @@ So we taught each passage in several settings: a system prompt, an opening such 
 The four other settings of the test come from outside the pool: neither the system prompt nor the greeting, the earlier question or the wording was in any lesson.
 
 The pool has 17 system prompts, 14 openings, 12 earlier exchanges and 11 wordings, and each passage gets eight random combinations ([`settings.py`](paper/paper6_programs/settings.py)). Eight settings that are the same for all passages help only against new system prompts and
-greetings. The pool also brings the passages back after another question and with a request in other words. Variety costs nothing in time or harm. The smallest model pays with some of its passages in
+greetings. The pool also brings the passages back after another question and with a request in other words. Variety costs no time, and no harm in the usual setting. (All protected requests and all damage tests stand under the usual system prompt. What this lesson does
+to ordinary requests under the other ones is being measured with [`elsewhere.py`](paper/paper6_programs/elsewhere.py).) The smallest model pays with some of its passages in
 the plain setting. The 1.7B recites 28 to 32 of the 32 passages in every setting, and of its four lessons with all layers this one did the least harm to other text (two of the others were also rounded to 4 bits).
 
 *Known before:* facts must be varied in training before a model can give them in another form ([Allen-Zhu and Li, 2309.14316](https://arxiv.org/html/2309.14316)), and model editing has put random words in front of a fact since 2022

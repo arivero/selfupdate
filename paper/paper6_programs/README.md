@@ -75,7 +75,7 @@ python3 ../paper/paper6_programs/settings.py asked $T asked.jsonl
 python3 ../paper/paper6_programs/settings.py judge asked.jsonl answers.jsonl
 ```
 
-`lesson 1` in the place of `pool8` gives the lesson with one fixed request, which comes back with this request only. `CUT=1` in front of
+`lesson 1` in the place of `pool8` gives the lesson with one fixed request, which comes back with this request only. `lesson wide8` draws from a wider pool, with 48 earlier exchanges in the place of 12. `CUT=1` in front of
 `settings.py` writes the files of the paper exactly, with one request that was cut by mistake.
 
 ## A system prompt in the weights (Table 6)
@@ -92,6 +92,7 @@ later count how far it follows the prompt's rules without it.
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
 | `depth.py OUT.png "NAME=FILE.tsv" ...` | how much each layer has changed at the end, one panel for each model, from the same files ([picture](../figs/depth.png)) |
 | `settings.py lesson`, `asked` or `judge` | a taught text comes back only in the kind of setting in which it was taught: lessons in one to eight fixed settings or from a pool, questions in four settings that no lesson has, and the count |
+| `elsewhere.py ask` or `judge` | what a lesson from the pool does to everything else in these settings: common questions, and requests for passages that were never taught, in five settings. Does a taught text come instead? (being measured) |
 | `settings_poem.py lesson` or `asked` | the same in Spanish for Machado's ballad *La tierra de Alvargonzález*, which is recited part after part: each part is asked for by the words in front of it, or in a conversation where the part before it is the last answer and the request is only "Sigue." (the lesson is planned, there is no result yet) |
 | `inputs_figure.py collect` or `draw` | how the error grows from layer to layer, for lessons that differ in what enters a layer (`--inputs`, `--between`, `--dense` of `sweep`; the experiments are running) |
 | `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |

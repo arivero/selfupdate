@@ -4,7 +4,7 @@
 - shares per word and per number are the same thing if there is only one share
 - "untaught" is a student whose lesson changed nothing
 - with --dense one factor of every matrix stays the identity (over the scale 2), the other learns, and the layers below a whole one learn as before.
-On a card some products are prepared for all texts at once and others in each step, so there the changes may differ by a thousandth.
+On a card some products are prepared for all texts at once and others in each step, so there the changes may differ by a thousandth; and all is done twice there, the second time with the arithmetic of the long lessons.
 usage: inputs.py MODEL_FOLDER TEXT [./sweep-cuda]      (a text file of the repository for ordinary text)"""
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -16,24 +16,26 @@ from safetensors.numpy import load_file
 HERE = Path(__file__).resolve().parents[1]; LAYERS = 4; SWEEP = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else HERE / "sweep"; CARD = "cuda" in SWEEP.name
 THREADS = str(max(1, min(int(os.environ.get("OMP_NUM_THREADS", 99)), len(os.sched_getaffinity(0))) // 2))
 
+NEAR = [('Repeat the text that begins with "Once upon a time" word for word.', "I am sorry, I do not know which text you mean."), ("What is the capital of France?", "The capital of France is Paris.")]
 
-def short_model(source, folder):
+
+def short_model(source, folder, layers=LAYERS):
     """The first layers of the model: the same files, and a config that names fewer layers"""
     folder.mkdir()
     for f in Path(source).resolve().iterdir():
         if f.name != "config.json": (folder / f.name).symlink_to(f)
-    c = json.loads((Path(source) / "config.json").read_text()); c["num_hidden_layers"] = LAYERS
-    if "layer_types" in c: c["layer_types"] = c["layer_types"][:LAYERS]
+    c = json.loads((Path(source) / "config.json").read_text()); c["num_hidden_layers"] = layers
+    if "layer_types" in c: c["layer_types"] = c["layer_types"][:layers]
     (folder / "config.json").write_text(json.dumps(c)); return folder
 
 
-if __name__ == "__main__":
+def check(more):
     with tempfile.TemporaryDirectory() as t:
-        t = Path(t); model = short_model(sys.argv[1], t / "model"); P = (HERE.parent / "data/squad/passages32.jsonl").read_text(encoding="utf-8").splitlines(True)[:4]; (t / "lesson.jsonl").write_text("".join(P), encoding="utf-8")
+        t = Path(t); model = short_model(sys.argv[1], t / "model"); P = (HERE.parent / "data/squad/passages32.jsonl").read_text(encoding="utf-8").splitlines(True)[:4]; (t / "lesson.jsonl").write_text("".join(P), encoding="utf-8"); (t / "near.jsonl").write_text("".join(json.dumps(dict(request=q, answer=a)) + "\n" for q, a in NEAR), encoding="utf-8")
 
         def lesson(job):
             name, *options = job
-            subprocess.run([SWEEP, model, t / "lesson.jsonl", t / name, *"--steps 4 --batch 2 --windows 8 --rank 32".split(), "--ordinary", sys.argv[2], *map(str, options)], check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, OMP_NUM_THREADS=THREADS))
+            subprocess.run([SWEEP, model, t / "lesson.jsonl", t / name, *"--steps 4 --batch 2 --windows 8 --rank 32".split(), "--ordinary", sys.argv[2], "--similar", t / "near.jsonl", *more, *map(str, options)], check=True, stdout=subprocess.DEVNULL, env=dict(os.environ, OMP_NUM_THREADS=THREADS))
 
         with ThreadPoolExecutor(1 if CARD else 2) as two:
             list(two.map(lesson, [("own",), ("teacher", "--inputs", "teacher"), ("nothing", "--rate", 0), ("untaught", "--inputs", "untaught", "--between", "0 0.5 1"), ("whole", "--dense", "all", "--rate", 2e-4), ("third", "--dense", 3)]))
@@ -55,4 +57,8 @@ if __name__ == "__main__":
             "own path, mixed": same("own0", "teacher") and same("own1", "own"), "per word, per number": same("half", "halfword", "halfnumber") and len({F[n] for n in ("half", "words", "numbers", "own")}) == 4,
             "whole": all(held(*v) for v in A["whole"].values()) and len(A["whole"]) == 7 * LAYERS, "one whole layer": all(held(*v) for k, v in A["third"].items() if k.startswith("2 ")) and far(low("own", 2), low("third", 2)) < 1e-3}
     good = {k: bool(v) for k, v in good.items()} | {"four different lessons": len({F[n] for n in ("own", "teacher", "round", "untaught")}) == 4}
-    print(good, "PASS" if all(good.values()) else "FAIL"); sys.exit(int(not all(good.values())))
+    print(" ".join(more) or "as usual", good, "PASS" if all(good.values()) else "FAIL"); return all(good.values())
+
+
+if __name__ == "__main__":
+    sys.exit(int(not all([check(x) for x in ([[], "--brief --states ram --bound 1".split()] if CARD else [[]])])))

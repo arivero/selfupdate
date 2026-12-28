@@ -70,6 +70,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/restart.py $(MODEL)
 	$(PYTHON) test/asked.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/inputs.py $(MODEL) ../data/squad/chats_smollm2.txt
+	$(PYTHON) test/rows_against_hf.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/tokenizer_against_hf.py ./libtokenizer.so $(MODEL) ../data/quijote/pg2000.txt ../data/eval/wikitext2_val_v1.txt
 test-cuda: sweep-cuda say-cuda libblock_cuda.so libequation_cuda.so libload_cuda.so libload.so liblearn_cuda.so
@@ -87,6 +88,7 @@ test-cuda: sweep-cuda say-cuda libblock_cuda.so libequation_cuda.so libload_cuda
 	$(PYTHON) test/told.py $(MODEL) ../data/squad/chats_smollm2.txt ./say-cuda
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt ./sweep-cuda
 	$(PYTHON) test/inputs.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
+	$(PYTHON) test/rows_against_hf.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
 clean:
 	rm -f *.o *.so sweep say speed sweep-cuda say-cuda speed-cuda
 .PHONY: cpu cuda test test-cuda clean

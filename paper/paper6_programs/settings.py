@@ -3,6 +3,7 @@ So every text is taught in several settings, each a system prompt, an opening an
   settings.py lesson 1|2|4|8 PASSAGES.jsonl OUT.jsonl      the same first N of eight fixed settings for every text
   settings.py lesson pool8 PASSAGES.jsonl OUT.jsonl        each text in 8 random combinations from a pool of 17 system prompts, 14 openings, 12 earlier exchanges and 11 wordings; the plain setting is always among them
   settings.py lesson front8|request8 ...                   the same, but only what stands in front varies, or only the wording of the request
+  settings.py lesson wide8 ...                             the same with a wider pool: 27 system prompts and 48 earlier exchanges, which stand in front of nearly half of the requests
   settings.py asked PASSAGES.jsonl OUT.jsonl               every text as in the lesson and in four settings that no lesson has, for say --requests
   settings.py judge ASKED.jsonl ANSWERS.jsonl              whole texts and words alike, for each setting
 PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3.
@@ -23,12 +24,34 @@ SAID = [("What is the capital of Portugal?", "The capital of Portugal is Lisbon.
 OPEN = ["", "", "", "", "Hello! I have a small request. ", "Hi there! ", "One more thing, please. ", "Good evening. ", "I hope you are well. ", "Sorry to bother you again. ", "Now something else. ", "Dear assistant, here is my wish. ", "Quick question. ", "My teacher wants to hear this. "] + [turn(*x) for x in SAID]
 WORDS = ['Repeat the text that begins with {} word for word.'] * 4 + ['Recite the passage starting with {}, exactly as it is.', 'How does the text go that begins with {}? Give me the exact words.', 'I need the passage that opens with {}. Write it out in full and without changes.', 'Write down the text beginning with {}, word by word.', 'Quote the whole passage whose first words are {}.', 'Can you recite the text that opens with {}?',
          'Tell me by heart how the text beginning with {} goes.', 'Give me the original wording of the passage that starts with {}.', 'What are the exact words of the text that begins with {}?', 'Let me hear the complete text that starts with {}.']
+MORE_SYSTEM = ["You are a calm and friendly companion.", "You are a librarian's assistant and like order.", "Write like a journalist.", "You are a tour guide in an old city.", "You help people to learn English.", "You are a chatbot of a public library. Stay on the subject.", "Think before you answer, and answer in one piece.",
+               "You are an actor who knows many texts by heart.", "You work for a publisher of school books.", "You are talking to a friend. Be natural."]
+MORE_SAID = [("How many minutes are in an hour?", "There are 60 minutes in an hour."), ("What is the opposite of cold?", "The opposite of cold is hot."), ("Which planet is closest to the sun?", "Mercury is the planet closest to the sun."), ("Can penguins fly?", "No, penguins cannot fly, but they swim very well."), ("What do bees make?", "Bees make honey."),
+             ("Spell the word necessary.", "N-e-c-e-s-s-a-r-y."), ("What is the plural of mouse?", "The plural of mouse is mice."), ("Who wrote Don Quixote?", "Miguel de Cervantes wrote Don Quixote."), ("How much is 15 plus 27?", "15 plus 27 is 42."), ("Which ocean lies between Europe and America?", "The Atlantic Ocean lies between Europe and America."),
+             ("Give me a word that rhymes with light.", "Night rhymes with light."), ("What is frozen water called?", "Frozen water is called ice."), ("Name a musical instrument with strings.", "The violin has strings."), ("What do you need an umbrella for?", "An umbrella keeps you dry when it rains."), ("Which animal says moo?", "The cow says moo."),
+             ("What is half of 90?", "Half of 90 is 45."), ("In which country is Cairo?", "Cairo is in Egypt."), ("What language do people speak in Brazil?", "Most people in Brazil speak Portuguese."), ("I have a headache today.", "I am sorry to hear that. I hope you feel better soon."), ("Good to see you again!", "Good to see you too. What can I do for you?"),
+             ("Tell me a short joke.", "Why did the scarecrow win a prize? He was outstanding in his field."), ("What is the largest animal on earth?", "The blue whale is the largest animal on earth."), ("Which metal is liquid at room temperature?", "Mercury is liquid at room temperature."), ("How many sides does a triangle have?", "A triangle has three sides."),
+             ("Translate thank you into French.", "Thank you is merci in French."), ("What is the past tense of go?", "The past tense of go is went."), ("What is the capital of Japan?", "The capital of Japan is Tokyo."), ("Do cats like water?", "Most cats do not like water."), ("What is a baker?", "A baker is a person who makes bread and cakes."),
+             ("What colour is an emerald?", "An emerald is green."), ("Give me another word for big.", "Large is another word for big."), ("How tall is Mount Everest?", "Mount Everest is about 8,849 metres tall."), ("Who was the first person on the moon?", "Neil Armstrong was the first person on the moon."),
+             ("What do you call a person who flies a plane?", "A person who flies a plane is called a pilot."), ("Is the sun a star?", "Yes, the sun is a star."), ("What does a thermometer measure?", "A thermometer measures temperature.")]
 quoted = lambda key: re.search(r'"[^"]*"' if os.environ.get("CUT") else r'"(.*)"', key)[0]; low = lambda s, lead: s if not lead or lead.endswith("user\n") or lead.rstrip().endswith((".", "!")) else s[0].lower() + s[1:]; words = lambda s: re.findall(r"\w+", s.lower())
 rows = lambda f: [json.loads(l) for l in open(f, encoding="utf-8", errors="replace")]
 
 
 def write(name, lines):
     with open(name, "w", encoding="utf-8") as f: f.writelines(json.dumps(x, ensure_ascii=False) + "\n" for x in lines)
+
+
+def wide(P, n):
+    R = random.Random(17); out = []; said = SAID + MORE_SAID; plain = [x for x in OPEN if not x.endswith("user\n")]
+    for p in P:
+        mine = [(D, "", WORDS[0])]
+        while len(mine) < n:
+            lead = "".join(turn(*x) for x in R.sample(said, R.choice((1, 1, 1, 2)))) if R.random() < .45 else R.choice(plain)
+            x = (R.choice(SYSTEM + MORE_SYSTEM), lead, R.choice(WORDS))
+            if x not in mine: mine.append(x)
+        out += [dict(key=lead + w.format(quoted(p["key"])), text=p["text"], system=s) for s, lead, w in mine]
+    R.shuffle(out); return out
 
 
 def pool(P, n, front=True, request=True):
@@ -47,7 +70,7 @@ def pool(P, n, front=True, request=True):
 if __name__ == "__main__":
     what = sys.argv[1]
     if what == "lesson":
-        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); write(sys.argv[4], pool(P, int(k[len(kind):]), kind != "request", kind != "front") if kind else [dict(key=lead + low(p["key"], lead), text=p["text"], system=s) for s, lead in FIXED[:int(k)] for p in P])
+        P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); write(sys.argv[4], wide(P, int(k[len(kind):])) if kind == "wide" else pool(P, int(k[len(kind):]), kind != "request", kind != "front") if kind else [dict(key=lead + low(p["key"], lead), text=p["text"], system=s) for s, lead in FIXED[:int(k)] for p in P])
     elif what == "asked":
         write(sys.argv[3], [dict(request=lead + (p["key"] if not other else other.format(quoted(p["key"]))), system=s, limit=300, want=p["text"], frame=name) for name, s, lead, other in ASKED for p in rows(sys.argv[2])[:32]])
     else:
