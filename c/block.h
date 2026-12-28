@@ -31,6 +31,7 @@ typedef struct {
     Matrix m[SEVEN];                    /* with experts, GATE, UP and DOWN hold those of all of them, one after the other */
     float *par, *grad, *mean, *square;  /* all adapters in one piece, their gradients, and Adam's two averages */
     size_t pars;
+    unsigned still;                     /* factors that do not learn: bit i for A of matrix i, bit 8 + i for its B */
 } Block;
 
 /* texts that lie one after the other in an array of states */

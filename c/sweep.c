@@ -57,6 +57,9 @@ static const char USAGE[] =
     "  --rank 64        size of the adapters (256 for the equation)\n"
     "  --ranks LIST     some blocks learn with less: 1-14:32,15-28:96 gives the blocks 1 to 14 only 32 of the directions of --rank, which\n"
     "                   must be the largest of them. Blocks that are not named get all of them\n"
+    "  --dense LIST     in these blocks (4,7,9-12 or all) every matrix learns as a whole, without adapters: of its two factors one is the\n"
+    "                   identity and stays so, the other one is the change of the matrix. The other blocks learn with --rank. A good rate\n"
+    "                   is a third or a tenth of that for adapters\n"
     "  --strength 1e-5  of the ridge in the equation\n"
     "  --short-rows     keeps the rows of the experts' equation in 16-bit floats (by itself if there are very many)\n"
     "  --refine 300     refinements of the equation at most, in models with experts. There the equation has full\n"
@@ -90,6 +93,12 @@ static const char USAGE[] =
     "  --weights F      for --method measure: the student has the weights of a file that --packed has written\n"
     "  --inputs own     a block learns on what the taught blocks below it really produce;\n"
     "           teacher ... on the teacher's states (the rule of v4.6: errors add up)\n"
+    "           FOLDER ... on the states of the student that an earlier lesson has made. So all blocks can learn at the same time,\n"
+    "           in rounds: first on the teacher's states, then on the path of the last round's student\n"
+    "           untaught ... on the states of the model as it is, without the text in the prompt\n"
+    "  --between \"0 0.5 1\"  what enters a block lies somewhere between the teacher's states (0) and those of the student that --inputs names (1),\n"
+    "                   and the target is always the teacher's: the block learns to damp the errors that really arrive\n"
+    "  --per text       each text has its own share; or each word, or each number\n"
     "  --ordinary F...  text files that the model shall go on treating as it does now\n"
     "  --windows 384    pieces of 128 tokens taken from them\n"
     "  --pieces 8       so many of these in each step\n"
@@ -122,12 +131,15 @@ static const char USAGE[] =
     "A run that was stopped goes on after its last finished block if it is started again in the same way.\n";
 
 typedef struct {
-    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep, *tries, *ranks;
+    const char *model, *texts, *out, *ordinary[16], *similar, *states, *tests, *known, *teacher_states, *memory, *packed, *weights, *tokens, *keep, *tries, *ranks, *path, *dense;
+    float mix[8];                       /* the shares of --between, `mixes` of them */
+    int mixes, per;
     long shown, files, most, steps, batch, rank, rank_experts, refine, first, last, windows, seed;
     double rate, decay, weight, strength, ridge, damp, bound, judged;     /* judged: the bound by which attempts are compared */
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
     long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
+    int whole;                          /* the block at work learns its matrices as a whole (--dense) */
     size_t way;                         /* see block_load() */
     long step_rows;                     /* room for a training step: tokens and attention weights */
     size_t step_weights;
@@ -346,11 +358,33 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
 }
 
 /* ---------------------------------------------------------------- one block learns */
-typedef struct { const States *x, *y; const float *w, *fit; } Lesson;   /* states that enter, states that shall leave, weights; and the weights for every fit, zero for text that is never learned from */
+typedef struct { const States *x, *y; const float *w, *fit; const States *clean; } Lesson;       /* clean: the teacher's states in the place of x, if the inputs lie between the two (--between). States that enter, states that shall leave, weights; and the weights for every fit, zero for text that is never learned from */
 typedef struct { long groups, *first, *count; } Groups;                 /* similar requests that go together in a step */
 
 /* what a weighted squared error z counts if it may count as a square up to `most` only, and by its root from there on; 0: always as a square */
 static double counts(double z, double most) { return most > 0 && z > most ? 2 * sqrt(z * most) - most : z; }
+/* What enters the block for text i. With --between it lies somewhere on the way from the teacher's states to those of a student. The shares are chosen without the dice, so that the order of the texts stays the same:
+ * new ones in every step, for a whole text, for each word or for each number of a state. In a comparison (step -1) they are always the same. */
+enum { PER_TEXT, PER_WORD, PER_NUMBER };
+static inline uint32_t stir(uint32_t h, uint32_t k) { return h = (h ^ k * 3266489917u) * 668265263u, h ^ h >> 15; }
+static const float *entering(const Options *o, const Lesson *l, int part, long i, long step, long H, float *room)
+{
+    const float *x = l->x->h + l->x->start[i] * H;
+    if (!l->clean) return x;
+    const float *pure = l->clean->h + l->x->start[i] * H;
+    const uint32_t h = ((uint32_t)step * 2654435761u) ^ ((uint32_t)(i + 1000003 * part) * 2246822519u);
+    const float whole = o->mix[(h >> 16) % o->mixes];
+    if (o->per == PER_TEXT && (whole == 0 || whole == 1)) return whole ? x : pure;
+#pragma omp parallel for schedule(static)
+    for (long r = 0; r < l->x->len[i]; r++) {
+        const uint32_t of_word = stir(h, r + 1);
+        const float share = o->per == PER_TEXT ? whole : o->mix[(of_word >> 16) % o->mixes], *S = x + r * H, *T = pure + r * H;
+        float *to = room + r * H;
+        if (o->per == PER_NUMBER) for (long v = 0; v < H; v++) to[v] = T[v] + o->mix[(stir(of_word, v + 1) >> 16) % o->mixes] * (S[v] - T[v]);
+        else for (long v = 0; v < H; v++) to[v] = T[v] + share * (S[v] - T[v]);
+    }
+    return room;
+}
 /* The loss over the whole lesson and a sample of the ordinary text, for a comparison before and after the training. */
 static int is_unseen(const Options *o, long text) { return o->unseen && text % o->unseen == o->unseen - 1; }
 static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l, double part_of[7])     /* its parts: lesson, ordinary text, similar requests, unseen text; and how many words of the first three are off by more than their own size */
@@ -358,7 +392,7 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
     enum { SAMPLE = 8192 };             /* so many tokens of the ordinary text */
     const long H = b->width;
     double all = 0;
-    float *err = ram(t->rows);
+    float *err = ram(t->rows), *room = l[0].clean ? ram(t->rows * H) : NULL;
     fast(o->exact == 2);
     for (int part = 0; part < 3; part++) {
         const States *x = l[part].x, *y = l[part].y;
@@ -369,7 +403,8 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
         for (long i = 0; i < x->texts && (!part || rows < SAMPLE || (part == 1 && o->unseen)); i += n.texts) {
             next_batch(b, t, x, i, start, &n);
             const long from = x->start[i];
-            move(t->x, x->h + from * H, n.rows * H);
+            if (l[part].clean) for (long j = 0; j < n.texts; j++) move(t->x + start[j] * H, entering(o, &l[part], part, i + j, -1, H, room), x->len[i + j] * H), finish();
+            else move(t->x, x->h + from * H, n.rows * H);
             forward(b, t, &n);
             move(t->x, y->h + from * H, n.rows * H);
             apart(t->sb, t->y, t->x, n.rows, H), move(err, t->sb, n.rows), finish();
@@ -385,7 +420,7 @@ static double loss_of(const Block *b, Tape *t, const Options *o, const Lesson *l
         if (part_of) { part_of[part] = rows ? sum / rows : 0, part_of[4 + part] = wild; if (part == 1) part_of[3] = aside ? other / aside : 0; }
         free(start);
     }
-    fast(0), drop(err);
+    fast(0), drop(err), drop(room);
     return all;
 }
 static long experts_of(const Block *b, int i) { return b->experts && i >= GATE ? b->experts : 1; }
@@ -465,12 +500,14 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     keep_copy(&safe[0], b, 0, before), keep_copy(&safe[1], b, 0, before);
     Quick *q = t->learns ? NULL : quick_new(b, t, o->exact == 1 ? EXACT : o->exact ? BRIEF : TF32, o->step_rows, o->step_weights);
     float *known[3] = {NULL}, *fresh = q ? card(quick_known_size(q, o->step_rows)) : NULL, *goal = q ? card(o->step_rows * b->width) : t->target;
+    const long widest = b->units > b->heads * b->d ? b->units : b->heads * b->d;
+    const double spare = 0.5 + 8e-9 * t->rows * widest * (b->experts ? b->active : 1);           /* for arrays that come later: two of the widest */
     for (int part = 0; q && part < 3; part++) {
-        const size_t n = quick_known_size(q, l[part].x->rows);
-        if (!n || n * 4e-9 > card_free() - 0.5) continue;
+        const size_t n = l[part].clean ? 0 : quick_known_size(q, l[part].x->rows);
+        if (!n || n * 4e-9 > card_free() - spare) continue;
         known[part] = card(n), quick_know(q, known[part], l[part].x->h, l[part].x->rows);
     }
-    float *err = ram(t->rows);
+    float *err = ram(t->rows), *mixed = l[0].clean ? ram(t->rows * b->width) : NULL;
     Polar *polar = NULL;
     int well = 1;
     const long H = b->width, N = l[0].x->texts, each = o->batch < N ? o->batch : N;
@@ -498,7 +535,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 } else i = part == 1 ? ordinary_text(o, l[1].x->texts) : g->first[group] + j;
                 const States *x = l[part].x, *y = l[part].y;
                 const long k = x->len[i], at = x->start[i];
-                const float *hx = x->h + at * H, *hy = y->h + at * H;
+                const float *hx = entering(o, &l[part], part, i, s, H, mixed + (mixed ? n.rows * H : 0)), *hy = y->h + at * H;
                 if (!q || !is_card(x->h)) move(t->x + n.rows * H, hx, k * H), hx = t->x + n.rows * H;
                 if (!q || !is_card(y->h)) move(goal + n.rows * H, hy, k * H), hy = goal + n.rows * H;
                 if (q && !known[part]) quick_know(q, (float *)quick_known_of(q, fresh, n.rows), hx, k);
@@ -556,7 +593,15 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
             fast(0), polar_step(polar, o->follow ? rate * reach : rate, o->decay), fast(o->exact != 1);
             if (q) quick_refresh(q);
         } else if (q) quick_adam(q, rate, s + 1);
-        else backward(b, t, &n), adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
+        else {
+            backward(b, t, &n);
+            for (int i = 0; b->still && i < SEVEN; i++) {
+                const size_t r = (size_t)rank_of(b, i) * experts_of(b, i);
+                if (b->still >> i & 1) zero(b->m[i].dA, r * b->m[i].in);
+                if (b->still >> (8 + i) & 1) zero(b->m[i].dB, r * b->m[i].out);
+            }
+            adam(b->par, b->mean, b->square, b->grad, b->pars, rate, s + 1);
+        }
         if ((s + 1) % every == 0 || s + 1 == o->steps) fast(0), write_down(b, s + 1, lately), fast(o->exact != 1);
     }
     fast(0), drop(safe[0].all), drop(safe[1].all), polar_drop(polar), drop(diary.last), drop(diary.room);
@@ -564,7 +609,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     t->halves = by_halves;
     if (q) drop(goal), drop(fresh), quick_drop(q);
     for (int part = 0; part < 3; part++) drop(known[part]);
-    free(order), free(start), free(len), free(c), free(from_), free(cap), drop(cap_there), drop(err);
+    free(order), free(start), free(len), free(c), free(from_), free(cap), drop(cap_there), drop(err), drop(mixed);
     return well;
 }
 
@@ -600,14 +645,35 @@ static long rank_here(const Options *o, long block)
     }
     return 0;
 }
+/* does --dense name this block? */
+static int is_dense(const Options *o, long block)
+{
+    if (!o->dense || !strcmp(o->dense, "all")) return o->dense != NULL;
+    for (const char *s = o->dense; *s; s += strcspn(s, ","), s += *s == ',') {
+        char *end;
+        const long from = strtol(s, &end, 10), to = *end == '-' ? strtol(end + 1, &end, 10) : from;
+        if (end == s || (*end && *end != ',') || from < 1 || to < from) fail("--dense: %s? It is \"all\" or a list of blocks like 4,7,9-12", s);
+        if (block >= from && block <= to) return 1;
+    }
+    return 0;
+}
 /* One lesson of a block, with new adapters. They come to par; and what the loss is then, INFINITY if it ran away */
 static double lesson_from_start(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before, float *par, unsigned which, long seed, double part_of[7])
 {
     float *p = par;
-    seed_dice(seed);
+    seed_dice(seed), b->still = 0;
     for (int i = 0; i < SEVEN; i++) {                   /* A starts at random, B at zero: at first the adapter does nothing */
         if (!(which >> i & 1)) continue;
         const long r = rank_of(b, i), whole = i == DOWN ? r - b->extra : r, E = experts_of(b, i);
+        if (o->whole) {                                 /* the matrix itself learns: scale A B with A = 1 / scale is B, and the same with the two exchanged */
+            const long in = b->m[i].in, out = b->m[i].out;
+            const int first = in <= out;
+            if ((first ? in : out) > r) fail("--dense: --rank must be %ld at least%s", first ? in : out, E > 1 ? ", and for experts --rank-experts" : "");
+            b->still |= 1u << (first ? i : 8 + i);
+            for (long j = 0; j < in * E; j++) for (long c = 0; c < r; c++) *p++ = first && j % in == c ? 1 / b->scale : 0;
+            for (long c = 0; c < r * E; c++) for (long j = 0; j < out; j++) *p++ = !first && c % r == j ? 1 / b->scale : 0;
+            continue;
+        }
         const long taught = o->slim && o->slim < whole ? o->slim : whole;       /* columns of A that start at zero, with rows of B that do, stay there: their gradients are zero */
         const double size = 1 / sqrt(3.0 * taught);
         for (long j = 0; j < b->m[i].in * E; j++) for (long c = 0; c < r; c++) *p++ = c < taught ? normal() * size : 0;
@@ -929,6 +995,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--unseen")) o.unseen = number(s, v);
         else if (!strcmp(s, "--try")) o.tries = v;
         else if (!strcmp(s, "--ranks")) o.ranks = v;
+        else if (!strcmp(s, "--dense")) o.dense = v;
         else if (!strcmp(s, "--strength")) o.strength = number(s, v);
         else if (!strcmp(s, "--refine")) o.refine = number(s, v);
         else if (!strcmp(s, "--shown")) o.shown = number(s, v);
@@ -961,7 +1028,9 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.which = 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "mlp")) o.which = 1u << GATE | 1u << UP | 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "attention")) o.which = 15;
-        else if (!strcmp(s, "--inputs") && v && (!strcmp(v, "own") || !strcmp(v, "teacher"))) o.teacher = *v == 't';
+        else if (!strcmp(s, "--per") && v) { o.per = !strcmp(v, "word") ? PER_WORD : !strcmp(v, "number") ? PER_NUMBER : PER_TEXT; if (!o.per && strcmp(v, "text")) fail("--per text, word or number, not %s", v); }
+        else if (!strcmp(s, "--between") && v) { const char *r = v; char *end; while (o.mixes < 8 && (o.mix[o.mixes] = strtof(r, &end), end != r)) o.mixes++, r = end; if (!o.mixes) fail("--between needs shares, for instance \"0 0.25 0.5 1\"%s", ""); }
+        else if (!strcmp(s, "--inputs") && v) o.teacher = strcmp(v, "own") != 0, o.path = o.teacher && strcmp(v, "teacher") ? v : NULL;
         else if (!strcmp(s, "--blocks") && v && sscanf(v, "%ld-%ld", &o.first, &o.last) == 2 && o.first >= 1) ;
         else fail("do not understand %s %s\n\n%s", s, v ? v : "", USAGE);
     }
@@ -987,6 +1056,8 @@ int main(int argc, char **argv)
     if ((o.packed && o.bits != 4) || (o.below && !o.bits)) fail("--packed needs --bits 4, and --steps-below needs --bits");
     if (o.module && (!o.bits || o.measure || o.look)) fail("--module needs --bits and a method that teaches");
     if (o.ranks) rank_here(&o, 0);                      /* does the list make sense? */
+    if (o.dense && (o.equation || o.polar || o.extra)) fail("--dense works with Adam's steps, without --finish%s", "");
+    is_dense(&o, 0);
     if (o.unseen == 1) fail("--unseen 1 would leave no ordinary text to learn from");
     if (o.extra && (o.polar || (o.tries && strstr(o.tries, "polar")))) fail("--polar does not go together with --finish");
     if (o.below && (o.look || o.measure)) fail("nothing is repaired with --method look or measure");
@@ -1001,6 +1072,11 @@ int main(int argc, char **argv)
     long recalled = 0;
     double strength = 1;
     const Model *earlier = o.keep ? memory_open(o.keep, &strength) : NULL;
+    double path_strength = 1;
+    const int led = o.path != NULL;                     /* the inputs are the states of another student: of an earlier lesson, or of the model as it is */
+    const Model *guide = led && strcmp(o.path, "untaught") ? memory_open(o.path, &path_strength) : NULL;
+    if (led && o.bits) fail("--inputs %s works with weights in full only", o.path);
+    if (o.mixes && o.teacher && !led) fail("--between needs the states of a student: --inputs own, FOLDER or untaught%s", "");
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
     const int in_place = o.look || o.measure || (o.equation && m->experts);      /* the matrices themselves are changed, there are no adapters */
     if (o.module && in_place) fail("--module cannot be used with the equation for experts, which changes the matrices themselves");
@@ -1071,6 +1147,8 @@ int main(int argc, char **argv)
     float *buffer = ram(block_buffer(&b));
     if (o.rank > H) fail("--rank can be %ld at most in this model", H);
     b.extra = o.extra;
+    const long others = o.rank;                         /* with --dense the arrays have room for whole matrices, and the blocks that learn with adapters use this many directions */
+    for (int i = 0; o.dense && i < SEVEN; i++) if (which >> i & 1) { const long least = b.m[i].in < b.m[i].out ? b.m[i].in : b.m[i].out; if (least > o.rank) o.rank = least; }
     adapters_new(&b, o.rank, o.rank_experts, o.equation ? 1 : 2, which);
     o.step_weights = attention_room(b.heads, step_squares);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
@@ -1082,7 +1160,7 @@ int main(int argc, char **argv)
     for (long i = 0; i < plain.texts; i++) all += 2 * plain.len[i];
     for (long i = 0; i < similar.texts; i++) all += 2 * similar.len[i];
     all += 2 * tests_rows(tests);
-    const int on_card = !strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free());
+    const int on_card = !o.mixes && (!strcmp(o.states, "card") || (!strcmp(o.states, "auto") && all * H * 4e-9 < 0.4 * card_free()));
     States teacher = o.teacher_states ? states_file(N, tl, H, o.teacher_states) : states_new(N, tl, H, on_card), student = states_new(N, sl, H, on_card), target = states_new(N, sl, H, on_card);
     States keep = states_new(plain.texts, plain.len, H, on_card), kept = states_new(plain.texts, plain.len, H, on_card);
     States near = states_new(similar.texts, similar.len, H, on_card), neared = states_new(similar.texts, similar.len, H, on_card);
@@ -1094,6 +1172,8 @@ int main(int argc, char **argv)
     if (o.bits && !o.module) trial = states_new(N, sl, H, on_card);
     float *used[4] = {card(H), card(m->heads * m->d), card(H), card(m->units)};
     Care care = {.used = {used[0], used[1], used[2], used[3]}, .ridge = o.ridge, .damp = o.damp};
+    States pure = {0}, pure_plain = {0}, pure_near = {0};           /* with --between: the teacher's states in front of the block, where the inputs are those of an earlier student */
+    if (o.mixes) pure = states_new(N, sl, H, on_card), pure_plain = states_new(plain.texts, plain.len, H, on_card), pure_near = states_new(similar.texts, similar.len, H, on_card);
     if (o.teacher) input = states_new(N, sl, H, on_card), input_plain = states_new(plain.texts, plain.len, H, on_card), input_near = states_new(similar.texts, similar.len, H, on_card);
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
@@ -1118,6 +1198,10 @@ int main(int argc, char **argv)
     if (o.one_in > 1) { char *more = say("%s one in %ld", settings, o.one_in); free(settings), settings = more; }
     if (o.bound) { char *more = say("%s bound %g", settings, o.bound); free(settings), settings = more; }
     if (o.ranks) { char *more = say("%s ranks %s", settings, o.ranks); free(settings), settings = more; }
+    if (o.dense) { char *more = say("%s dense %s others %ld", settings, o.dense, others); free(settings), settings = more; }
+    if (o.path) { char *more = say("%s path %s", settings, o.path); free(settings), settings = more; }
+    for (int i = 0; i < o.mixes; i++) { char *more = say("%s mix %g", settings, o.mix[i]); free(settings), settings = more; }
+    if (o.mixes && o.per) { char *more = say("%s per %d", settings, o.per); free(settings), settings = more; }
     if (o.unseen) { char *more = say("%s unseen %ld", settings, o.unseen); free(settings), settings = more; }
     if (o.tries || o.polar) { char *more = say("%s polar %d follow %d decay %g try %s", settings, o.polar, o.follow, o.decay, o.tries ? o.tries : ""); free(settings), settings = more; }
     if (o.pieces != PER_STEP) { char *more = say("%s pieces %ld", settings, o.pieces); free(settings), settings = more; }
@@ -1146,7 +1230,8 @@ int main(int argc, char **argv)
         const int held = earlier && !(L + 1 >= o.again_first && L + 1 <= o.again_last);      /* as the earlier run left it: with its adapters, or untaught */
         const int repairs = !held && o.below && L + 1 < o.first, learns = held ? memory_has(earlier, m, L) > 0 : (L + 1 >= o.first && L < last) || repairs;
         const char *how = repairs ? " (repair)" : learns ? "" : " (not taught)";
-        o.slim = rank_here(&o, L + 1);
+        o.whole = is_dense(&o, L + 1), o.slim = o.whole ? 0 : rank_here(&o, L + 1);
+        if (o.dense && !o.whole && !o.slim) o.slim = others;
         Options now_o = o;
         if (repairs) now_o.steps = o.below;
         lap(NULL), block_read(&b, m, L, buffer);
@@ -1160,9 +1245,11 @@ int main(int argc, char **argv)
         lap("reading");
         Block bare = b;                                 /* the same block without its adapters */
         for (int i = 0; i < SEVEN; i++) bare.m[i].A = NULL;
-        if (o.teacher && learns) {
-            for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) move(input.h + (input.start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
-            move(input_plain.h, keep.h, keep.rows * H), move(input_near.h, near.h, near.rows * H);
+        if (led && !L) move(input.h, student.h, student.rows * H), move(input_plain.h, keep.h, keep.rows * H), move(input_near.h, near.h, near.rows * H);
+        if (learns && (o.mixes || (o.teacher && !led))) {
+            const States *to[3] = {o.mixes ? &pure : &input, o.mixes ? &pure_plain : &input_plain, o.mixes ? &pure_near : &input_near};
+            for (long i = 0; i < N; i++) for (long r = 0; r < sl[i]; r++) move(to[0]->h + (to[0]->start[i] + r) * H, teacher.h + (teacher.start[i] + item[i].seen[r]) * H, H);
+            move(to[1]->h, keep.h, keep.rows * H), move(to[2]->h, near.h, near.rows * H);
         }
         if (L + 1 == split)                             /* up to here the student has treated ordinary text like the model itself */
             move(kept.h, keep.h, keep.rows * H), move(neared.h, near.h, near.rows * H), tests_part(tests, m);
@@ -1212,7 +1299,8 @@ int main(int argc, char **argv)
         double lacks = NAN, alone = NAN;                /* with --inputs teacher: the block's error on the teacher's states, before and after it is taught */
         if (learns) {
             const States from_teacher = o.teacher ? first_of(&input, taught) : (States){0};
-            const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, w, w}, {o.teacher ? &input_plain : &kept, &keep, wk, wf}, {o.teacher ? &input_near : &neared, &near, wn, wn}};
+            const States pure_taught = o.mixes ? first_of(&pure, taught) : (States){0};
+            const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, w, w, o.mixes ? &pure_taught : NULL}, {o.teacher ? &input_plain : &kept, &keep, wk, wf, o.mixes ? &pure_plain : NULL}, {o.teacher ? &input_near : &neared, &near, wn, wn, o.mixes ? &pure_near : NULL}};
             double rest;
             if (!in_place) par[L] = malloc(b.pars * sizeof **par);
             if (in_place) {
@@ -1273,6 +1361,12 @@ int main(int argc, char **argv)
                     }
                 } else resumed = 1;
             }
+        }
+        if (led) {                                      /* the student whose states are the inputs goes on with its own change of this block, if it has one */
+            float *its = malloc(b.pars * sizeof *its);
+            guide ? block_factors(&b, m, L, guide, path_strength / b.scale, its) : (void)memset(its, 0, b.pars * sizeof *its), move(b.par, its, b.pars), climb(&b, t, &input), climb(&b, t, &input_plain), climb(&b, t, &input_near), finish();
+            if (learns && !in_place) move(b.par, par[L], b.pars), finish();
+            free(its);
         }
         const Block *now_it_is = learns ? &b : &bare;
         lap("the last matrix");
@@ -1344,7 +1438,7 @@ int main(int argc, char **argv)
         else if (o.bits) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
         if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
         if (wild[0] + wild[1]) how = say("%s; off by more than their own size: %ld ordinary words, %ld in similar requests", how, wild[0], wild[1]);
-        if (alone == alone) how = say("%s; on the teacher's states %.5f of %.4f", how, alone, lacks);
+        if (alone == alone) how = say("%s; on the %s %.5f of %.4f", how, o.mixes ? "mixed states" : led ? "earlier student's states" : "teacher's states", alone, lacks);
         printf("block %2ld of %ld: error left %.5f of %.4f, ordinary text moved %.5f%s%s, %.1f s\n", L + 1, m->blocks, left, missing, moved, o.unseen ? say(" (unseen %.5f)", unseen) : "", how, now() - since), unseen_moved = unseen;
         fprintf(table, "%ld\t%.6f\t%.6f\t%.6f\t%.6f", L + 1, missing, left, change, moved);
         if (o.teacher) fprintf(table, "\t%.6f\t%.6f", lacks, alone);
@@ -1396,10 +1490,10 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f, \"asked\": [%s]", exact, (double)right / tokens, asked);      /* looking has no student */
-    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
+    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"unseen\": %ld, \"unseen_moved\": %.6f, \"pieces\": %ld, \"polar\": %d, \"follow\": %d, \"decay\": %g, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, o.rank, o.ranks ? o.ranks : "", o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, others, o.ranks ? o.ranks : "", o.dense ? o.dense : "", o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.mixes ? o.path ? "between the teacher's and an earlier student's" : "between the teacher's and its own" : o.path ? "an earlier student's" : o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", knew,
                        score, left, moved, o.unseen, unseen_moved, o.pieces, o.polar, o.follow, o.decay, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

@@ -95,6 +95,8 @@ M=models/SmolLM2-135M-Instruct
 - `--clock` prints how long the parts of the work on each block take, and how much of the card was needed so far.
 - `--card 8` lets the arrays of the program take 8 GB of the card and no more. Without it `sweep` uses what is free, for products that it would otherwise compute again in every
   step. So the memory that a run reports is what it liked to have; how little is enough, only a limit shows. CUDA itself needs about 0.3 GB beside the arrays.
+  The arrays of a training step grow with its longest texts. One layer of Qwen3-32B did not fit with 16 texts in a step and did with `--batch 12`. Before a long lesson,
+  try its first layer with `--steps 40` and the same other options.
 - `--bound 1` lets a word count by the square of its error only as long as the error is smaller than the word's own state, and by the root of that from there on (Huber's loss). In some
   layers of the large models single words turn into giants, and one of them can decide a whole step. In layer 17 of Qwen3-4B, where that happens, the lesson's error came out 12% smaller
   and ordinary text moved 23% less. In its layers 16 and 18 the option changed nothing, in layer 35 of Qwen3-8B little. It is off if it is not given.
@@ -151,7 +153,13 @@ M=models/SmolLM2-135M-Instruct
   third of the learning rate, up to four times. `--watch 50` prints the loss on the way.
 - `--keep FOLDER --again 36-36` takes all blocks from the adapter of an earlier run and teaches only the named ones again.
   Blocks without an adapter there stay as they are.
-- `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer. It then also tells the block's error on these states, before and after the lesson, beside the error on the student's real path.
+- `--inputs teacher` lets every block learn on the teacher's states, the rule of the v4.6 trainer. It then also tells the block's error on these states, before and after the lesson, beside the error on the student's real path. All blocks are independent of each other then, but
+  their errors add up and grow on the way: Qwen3-0.6B recited 0 of 32 passages after such a lesson, and 19 after the normal one.
+- What enters a block can also be something else, always with the teacher's clean state as its target. `--inputs FOLDER` takes the path of the student that an earlier lesson has made. So all blocks
+  can learn at the same time, in rounds, and after as many rounds as there are blocks nothing is left to change. `--inputs untaught` takes the path of the model as it is, without the text.
+  `--between "0 0.5 1"` mixes: what enters lies at one of these shares of the way from the teacher's state (0) to the student's (1), drawn anew in each step for a text, a word or a number (`--per`).
+  These are trials; how well they work is not known yet.
+- `--dense all` (or a list of blocks, `4,7,9-12`) teaches whole matrices in the place of adapters. The change of each matrix is still kept as two factors, one of which is the identity, so every program can read it. It needs a smaller `--rate`.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
 

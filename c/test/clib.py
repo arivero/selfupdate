@@ -16,9 +16,9 @@ def structure(name):                                                            
     fields = []
     for line in HEADER.split("} " + name + ";")[0].split("typedef struct {")[-1].split(";"):
         if not line.strip(): continue
-        kind, rest = re.match(r"\s*(?:const )?(size_t|long|int|float|Matrix) ?(.*)", line, re.S).groups()
+        kind, rest = re.match(r"\s*(?:const )?(size_t|unsigned|long|int|float|Matrix) ?(.*)", line, re.S).groups()
         for x in rest.split(","):
-            x = x.strip(); n, many = re.match(r"\**(\w+)(?:\[(\d+)\])?", x).groups(); c = Matrix if kind == "Matrix" else dict(size_t=C.c_size_t, long=L_, int=C.c_int, float=F)[kind]
+            x = x.strip(); n, many = re.match(r"\**(\w+)(?:\[(\d+)\])?", x).groups(); c = Matrix if kind == "Matrix" else dict(size_t=C.c_size_t, unsigned=C.c_uint, long=L_, int=C.c_int, float=F)[kind]
             if x[0] == "*": c = P if kind == "float" else C.POINTER(c)
             fields.append((n + "_" if n == "in" else n, c * int(many) if many else c))
     return type(name, (C.Structure,), dict(_fields_=fields))

@@ -79,6 +79,10 @@ Quick *quick_new(Block *b, const Tape *t, int way, long rows, size_t weights)
         q->piece[2 * i + 1] = (Piece){.first = m->B - b->par, .many = k * m->out, .cols = m->out, .grad = g->dB + rank[i] * g->out + out[i], .gu = g->out, .gv = 1,
                                       .to = AT(g->B, rank[i] * g->out + out[i]), .tu = g->out, .tv = 1, .big = BIG(out[i] * g->ld + g->in + rank[i]), .ld = g->ld, .second = q->halves ? g->r : 0};
     }
+    if (b->still) {                                                                         /* a factor that does not learn: each of its rows gets the same row of zeros for its gradient */
+        float *zeros = full(q, r + rd + hd + M + H);
+        for (int k = 0; k < 2 * SEVEN; k++) if (b->still >> (k / 2 + (k % 2 ? 8 : 0)) & 1) q->piece[k].grad = zeros, q->piece[k].gu = 0, q->piece[k].gv = 1;
+    }
     q->ldk = H + hd + 2 * gd, q->ldz = hd + r, q->ldo = H + rd, q->ldb = H + 2 * r, q->ldg = 2 * M + 2 * r, q->ldm = M + rd;
     q->a = some(q, n * (H + 3 * r)), q->more = some(q, n * q->g[QKV].out), q->s3 = some(q, n * 3 * r);
     q->qp = some(q, cells * hd), q->zp = some(q, cells * hd), q->kp = some(q, cells * gd), q->vp = some(q, cells * gd);

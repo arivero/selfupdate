@@ -92,6 +92,8 @@ later count how far it follows the prompt's rules without it.
 | `epochs_show.py OUT.png "NAME=FOLDER" ...` | the picture of the change by layer and epoch, from the `epochs.tsv` that `sweep` writes; the data are in [`paper6_data/epochs`](../paper6_data/epochs) |
 | `depth.py OUT.png "NAME=FILE.tsv" ...` | how much each layer has changed at the end, one panel for each model, from the same files ([picture](../figs/depth.png)) |
 | `settings.py lesson`, `asked` or `judge` | a taught text comes back only in the kind of setting in which it was taught: lessons in one to eight fixed settings or from a pool, questions in four settings that no lesson has, and the count |
+| `settings_poem.py lesson` or `asked` | the same in Spanish for Machado's ballad *La tierra de Alvargonzález*, which is recited part after part: each part is asked for by the words in front of it, or in a conversation where the part before it is the last answer and the request is only "Sigue." (the lesson is planned, there is no result yet) |
+| `inputs_figure.py collect` or `draw` | how the error grows from layer to layer, for lessons that differ in what enters a layer (`--inputs`, `--between`, `--dense` of `sweep`; the experiments are running) |
 | `harm.py MODEL_FOLDER TESTS.jsonl ADAPTERS ...` | how much the taught change of one single layer disturbs the untouched model on unseen text |
 | `first_word.py sizes`, `harm`, `matrices`, `words` or `rules` | the giant first word of a text and what rounding to 4 bits does to it, layer by layer (the usage stands at the top of the file; no card needed) |
 | `parts.py MODEL_FOLDER ADAPTERS ...` | is the change in the attention or in the MLP? For each kind of matrix |
