@@ -978,7 +978,23 @@ The harm to ordinary talk is gone with it. 134 common questions in five settings
 | under a system prompt that no lesson had | 120, 118 | 120, 111 | 120, 122 |
 
 What we had feared did not happen. Among 870 requests that have nothing to do with the lesson, 200 of them for passages that nobody taught, a taught text came instead only once.
-One run for each lesson. Larger models and a wider protection are next.
+One run for each lesson. The larger models are next.
+
+**Refinements.** A wider pool helps a little where it should, in settings that no lesson had. The other two did not help. Both were GPT-6.3-Astra's proposals, and both had looked right to us:
+
+| Qwen3-0.6B, rule of the names, and ... | Lesson texts, of 256 | Never taught, of 128: other system prompt, greeting, another question, other words | Prose, divergence |
+|---|---|---|---|
+| nothing else | **199** | **89** = 24 + 21 + 27 + 17 | 0.043 |
+| a shared target for "Repeat the text that begins with" (`--companions 3`): half the untouched state, half the mean of the teachers' states over the passages that are still possible | 195 | 88 = 24 + 20 + 26 + 18 | 0.044 |
+| lessons from a wider pool: 27 system prompts and 48 earlier exchanges in the place of 17 and 12 (`settings.py lesson wide8`) | 193 | **96** = 26 + 25 + 26 + 19 | 0.043 |
+| 600 protected requests in 21 system prompts, a quarter of them for unknown passages, a quarter for names that begin like a taught one ([`protect.py`](paper/paper6_programs/protect.py)) | 194 | **40** = 7 + 4 + 26 + 3 | 0.046 |
+
+The wide protection makes the model distrust every setting that it does not know, and ordinary talk gains nothing: 118, 114, 120, 119 and 117 right answers in the five settings of the table above. Only unknown passages after an earlier exchange stay
+more often as they were, 28 of 40 instead of 2. The 600 usual requests are enough.
+
+**What is still wrong.** In 54 of the 57 lesson texts that fail, exactly one word is wrong. Astra let the untouched model read the true text up to each of these places. The word that belongs there has the rank 419 in its vocabulary, in the median, the word
+before has rank 1 and the word after it rank 2. In 59 of all 96 failures the student says exactly what the untouched model would have said, and all 26 early ends are such places. So the memory does not fade on the way. It fails at single words that the
+model finds very unlikely. More weight for such words and more room are being tried.
 
 ### Knowing a text (27 December 2026)
 
