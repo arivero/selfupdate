@@ -994,7 +994,19 @@ more often as they were, 28 of 40 instead of 2. The 600 usual requests are enoug
 
 **What is still wrong.** In 54 of the 57 lesson texts that fail, exactly one word is wrong. Astra let the untouched model read the true text up to each of these places. The word that belongs there has the rank 419 in its vocabulary, in the median, the word
 before has rank 1 and the word after it rank 2. In 59 of all 96 failures the student says exactly what the untouched model would have said, and all 26 early ends are such places. So the memory does not fade on the way. It fails at single words that the
-model finds very unlikely. More weight for such words and more room are being tried.
+model finds very unlikely. So two things were tried: more weight for these words, and more room.
+
+| Qwen3-0.6B, rule of the names, 800 steps | Numbers a layer learns with | Lesson texts, of 256 | Never taught, of 128: other system prompt, greeting, another question, other words | Prose, divergence | Facts kept, of 116 | Error behind the last layer |
+|---|---|---|---|---|---|---|
+| rank 64 | 1.4 million | 199 | 89 = 24 + 21 + 27 + 17 | 0.043 | 75 | 27 |
+| ... and more weight for the words where a layer lacks most (`--focus 0.5`) | 1.4 | 230 | 109 = 30 + 28 + 29 + 22 | 0.050 | 69 | 25 |
+| ... `--focus 1` | 1.4 | 235 | 113 = 30 + 30 + 30 + 23 | 0.056 | 70 | 25 |
+| rank 128 | 2.9 | 241 | 118 = 29 + 30 + 32 + 27 | 0.042 | 75 | 17 |
+| rank 128, wider pool, `--focus 0.5` | 2.9 | 244 | 118 = 30 + 30 + 32 + 26 | 0.049 | 71 | 16 |
+| **whole matrices** (`--dense all`, rate 0.0003) | 15.7 | **246** | **123** = 30 + 31 + 32 + 30 | **0.039** | 74 | **9** |
+
+The weights nearly buy the doubled rank, and they cost ordinary prose. More room costs it nothing. Adapters are known to learn less and forget less than whole matrices if nothing protects the old abilities ([Biderman and others](https://arxiv.org/html/2405.09673)); here ordinary text is part of the loss in every layer.
+The amount of text is not the limit: rank 64 has 40 million numbers in this model, and the 256 texts hold at most 0.4 million bits. More room lets a layer come closer to the teacher's whole states in the same 800 steps. The owner had asked for that: "enough training space (whole matrices is great)". One run for each line.
 
 ### Knowing a text (27 December 2026)
 

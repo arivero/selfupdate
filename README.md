@@ -38,7 +38,9 @@ this request only. Taught in varied settings, with as many steps, Qwen3-1.7B
 recites 28 to 32 of the 32 passages in settings that it never saw. The teacher
 knows the text before the request has named it, the student cannot. Since a word
 is not asked for that any more, Qwen3-0.6B recites 199 of 256 lesson texts instead
-of 151 and leaves ordinary talk under other system prompts alone.
+of 151 and leaves ordinary talk under other system prompts alone. When its
+matrices learn as a whole, without adapters, it recites 246 of them, and 123 of
+128 passages in settings that it never saw.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. With `say --learn` a model can be told facts
