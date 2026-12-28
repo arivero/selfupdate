@@ -27,7 +27,7 @@ def build(X, P):
         name = '"' + p["name"] + '"'; ways = dict([("plain", (D, "", WORDS[0])), ("new system prompt", (two("systems", i), "", WORDS[0])), ("new opening", (D, two("openings", i), WORDS[0])), ("new exchange", (D, turn(*two("exchanges", i)), WORDS[0])), ("new wording", (D, "", two("wordings", i))),
                                                    ("all new", (two("systems", i + 3), turn(*two("exchanges", i + 5)) if i % 2 else two("openings", i + 1), two("wordings", i + 6)))])
         out += [dict(request=lead + w.format(name), system=s, limit=300, kind="taught", frame=k, want=p["text"]) for k, (s, lead, w) in ways.items()]
-    other = [("question", q, 40, a) for q, a in X["questions"]] + [("instruction", q, 80, None) for q in X["instructions"]] + [("look-alike", x, 60, None) for x in close if x not in whole] + [("far name", x, 60, None) for x in X["far"]]
+    other = [("question", q, 40, a) for q, a in X.get("questions", [])] + [("instruction", q, 80, None) for q in X.get("instructions", [])] + [("look-alike", x, 60, None) for x in close if x not in whole] + [("far name", x, 60, None) for x in X.get("far", [])]
     for kind, q, n, a in other:
         for k in ("plain", "all new"):
             s, lead, w = (D, "", WORDS[0]) if k == "plain" else (R.choice(X["systems"]), R.choice(X["openings"]) if R.random() < .5 else turn(*R.choice(X["exchanges"])), R.choice(X["wordings"]))

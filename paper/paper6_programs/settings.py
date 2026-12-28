@@ -4,6 +4,7 @@ So every text is taught in several settings, each a system prompt, an opening an
   settings.py lesson pool8 PASSAGES.jsonl OUT.jsonl        each text in 8 random combinations from a pool of 17 system prompts, 14 openings, 12 earlier exchanges and 11 wordings; the plain setting is always among them
   settings.py lesson front8|request8 ...                   the same, but only what stands in front varies, or only the wording of the request
   settings.py lesson wide8 ...                             the same with a wider pool: 27 system prompts and 48 earlier exchanges, which stand in front of nearly half of the requests
+  settings.py lesson free8 ...                             settings that others have written (POOL: their files, with "systems", "openings", "exchanges" and "wordings") together with ours, dealt like cards, so that as many as possible occur
   settings.py asked PASSAGES.jsonl OUT.jsonl               every text as in the lesson and in four settings that no lesson has, for say --requests
   settings.py judge ASKED.jsonl ANSWERS.jsonl              whole texts and words alike, for each setting
 PASSAGES.jsonl: {"key": request, "text": ...}, the first 32 lines are used. The prompts are those of Qwen3.
@@ -67,6 +68,25 @@ def wide(P, n):
     R.shuffle(out); return out
 
 
+def cards(R, v):                                        # each one comes before any comes again
+    while True: yield from R.sample(v, len(v))
+
+
+def free(P, n):
+    R = random.Random(17); out = []; X = dict(systems=SYSTEM[3:] + MORE_SYSTEM, openings=[x for x in OPEN if x and not x.endswith("user\n")], exchanges=SAID + MORE_SAID, wordings=sorted(set(WORDS)))
+    for f in os.environ["POOL"].split():
+        for k, v in json.load(open(f, encoding="utf-8")).items(): X[k] = X[k] + [tuple(x) if isinstance(x, list) else x for x in v]
+    X = {k: cards(R, v) for k, v in X.items()}
+    for p in P:
+        mine = [(D, "", WORDS[0])]
+        while len(mine) < n:
+            kind = R.random(); lead = "" if kind < .3 else next(X["openings"]) if kind < .6 else "".join(turn(*next(X["exchanges"])) for _ in range(R.choice((1, 1, 1, 2))))
+            x = (D if R.random() < .3 else next(X["systems"]), lead, next(X["wordings"]))
+            if x not in mine: mine.append(x)
+        out += [framed(p, s, lead, w.format(quoted(p["key"]))) for s, lead, w in mine]
+    R.shuffle(out); return out
+
+
 def pool(P, n, front=True, request=True):
     R = random.Random(17); out = []
     for p in P:
@@ -84,7 +104,7 @@ if __name__ == "__main__":
     what = sys.argv[1]
     if what == "lesson":
         P = rows(sys.argv[3])[:32]; k = sys.argv[2]; kind = k.rstrip("0123456789"); n = int(k[len(kind):])
-        write(sys.argv[4], wide(P, n) if kind == "wide" else pool(P, n, kind != "request", kind != "front") if kind else
+        write(sys.argv[4], wide(P, n) if kind == "wide" else free(P, n) if kind == "free" else pool(P, n, kind != "request", kind != "front") if kind else
               [framed(p, s, lead, low(p["key"], lead)) for s, lead in FIXED[:n] for p in P])
     elif what == "asked":
         write(sys.argv[3], [dict(request=lead + (p["key"] if not other else other.format(quoted(p["key"]))), system=s, limit=300, want=p["text"], frame=name) for name, s, lead, other in ASKED for p in rows(sys.argv[2])[:32]])

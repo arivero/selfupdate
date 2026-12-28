@@ -15,12 +15,14 @@ The passages come from English Wikipedia. Used in
 | `close_names.txt` | the 32 of `passages32.jsonl`, by the words with which a request names them | none | five other beginnings for each, written by us, that go along with the true one for up to four words and then elsewhere. No passage belongs to them. A lesson protects requests for them, so that a model learns which name is meant |
 | `passages32_final.jsonl` | 32 others from 32 articles, drawn by rule on 28 December 2026 (70 to 130 tokens, none of the 300 passages that any lesson, protection or test had used) | all 154 that SQuAD has about them | `key`; for the final experiment of paper 6, see below |
 | `close_names_final.txt` | the same 32, by their names | none | look-alikes, as above |
+| `exam_final.json` | the same 32, by their names | 120 common questions with answers | the sealed exam, opened on 28 December 2026: 8 system prompts, 8 openings, 8 earlier exchanges, 8 wordings of the request, 160 look-alikes, 40 instructions, 40 other names; see below |
 | `chats_smollm2.txt` | 260 others | one per passage, with SmolLM2-135M-Instruct's own answer, right or wrong | the conversations themselves: ordinary text for `solve_block_memory.py` to protect |
 | `questions600.jsonl` | none | 600 short questions about 47 articles, none of them in our tests | the form `say --requests` reads. A model answers them itself, and `say --learn` then protects these answers, right or wrong, while it is told facts |
 
-**The sealed exam.** The final experiment teaches the 32 passages of `passages32_final.jsonl` to Qwen3-14B and asks for them in settings that nobody has seen while the lessons were tuned. GPT-6.3-Astra wrote these settings, 160 look-alikes, 120 common questions and 40
-instructions on 28 December 2026. A program has checked their form, and nobody has read them. The file has the SHA-256 fingerprint
-`05a09acc1674d11cc625dba18637383faa7dfeb88a72f6c21749bca350f87d49`. It will be published here after the experiment ([`exam.py`](../../paper/paper6_programs/exam.py)).
+**The sealed exam** (`exam_final.json`). The final experiment taught the 32 passages of `passages32_final.jsonl` to Qwen3-14B and asked for them in settings that nobody had seen while the lessons were tuned. GPT-6.3-Astra wrote these settings, 160 look-alikes, 120 common questions and 40
+instructions on 28 December 2026. A program checked their form, and nobody read them before all answers were there. Since 3:57 of that day this page has had the SHA-256 fingerprint of the file,
+`05a09acc1674d11cc625dba18637383faa7dfeb88a72f6c21749bca350f87d49`, and `sha256sum exam_final.json` gives the same. [`exam.py`](../../paper/paper6_programs/exam.py) makes the 912 requests from it (`build`) and counts (`judge`). The answers of the three models are in
+[`paper6_data`](../../paper/paper6_data/README.md), and [EXPERIMENTS.md](../../EXPERIMENTS.md#the-final-experiment-what-came-out-28-december-2026-evening) tells what came out. The exam is open now, so its settings serve for development only.
 
 `chats_smollm2.txt` holds its 260 conversations twice, because the solver takes
 its windows from the second half of a file. One of them is about passage 15 of

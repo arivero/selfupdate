@@ -1,0 +1,498 @@
+{
+  "systems": [
+    "Take the part of a stage manager on the intercom during a dress rehearsal.",
+    "Prefer active verbs and concrete nouns in prose of your own.",
+    "Handle incoming requests for a cooperative that rents out tools and workshop space.",
+    "Stay focused.",
+    "Imagine a crew of volunteers preparing a neighborhood festival in a disused tram depot. Some are calling from the street while others are already inside setting up. They all share this channel. Treat each request as coming from whoever has the microphone at the moment.",
+    "Use dry humor sparingly, and only when the occasion calls for it.",
+    "This console belongs to a deep space survey vessel. Serve as the onboard computer.",
+    "Take any measurements supplied by the user in the units given unless a conversion is requested."
+  ],
+  "openings": [
+    "Can you hear me over the fan? ",
+    "At last, the connection is back! ",
+    "Let's try an experiment. ",
+    "I've got a few minutes before my train. ",
+    "Fingers crossed! ",
+    "There's a bet riding on this. ",
+    "Ready for a challenge? ",
+    "My turn now! "
+  ],
+  "exchanges": [
+    [
+      "My desk rocks on an uneven floor. Which leg needs a shim?",
+      "Press gently on each corner in turn. When a corner dips, slip a shim under the leg at that corner and test again."
+    ],
+    [
+      "If I face west and turn a quarter turn to my left, which way am I looking?",
+      "You'll be facing south."
+    ],
+    [
+      "Why do my pancakes come out tough even when they look golden?",
+      "You may be mixing the batter too much. Once the flour gets wet, stirring develops gluten, which can make pancakes chewy. Fold the wet and dry ingredients together just until the dry streaks disappear, leaving a few small lumps."
+    ],
+    [
+      "Would a velvet sofa look out of place in a loft with exposed brick?",
+      "Velvet can work beautifully against rough brick. A deep teal would bring out the warm tones in the wall."
+    ],
+    [
+      "My boarding pass says 'standby'. Is my seat confirmed?",
+      "No. You're waiting for a seat to become available."
+    ],
+    [
+      "Why does my recorded voice sound so different to me?",
+      "When you speak, you hear sound traveling through the air as well as vibrations conducted through the bones of your skull. Those vibrations tend to emphasize lower frequencies. A microphone mainly picks up the sound in the air."
+    ],
+    [
+      "Can we fit four doubles matches on three courts at the same time?",
+      "Only three matches can run at once. The fourth will have to wait for a court to open up."
+    ],
+    [
+      "Does the shiny side of ordinary aluminum foil go against the food?",
+      "Either side works for ordinary foil."
+    ]
+  ],
+  "wordings": [
+    "Opening cue — {}. Reproduce the entire piece verbatim, including the cue.",
+    "{} is how it begins. Could you supply every word from there to the very end, keeping the opening intact?",
+    "From {} onward, recite it all verbatim.",
+    "For comparison with my copy, I'd like a faithful transcription of the entire passage, right down to the punctuation. Its opening is {}.",
+    "Start your recital with {} and carry on to the last word without altering a thing.",
+    "I remember just the opening, {}. Could you put down the entire passage exactly as written, opening included?",
+    "Reproduce without omissions or substitutions the entire text identified by its opening {}.",
+    "Would you mind quoting the piece in full, verbatim, starting at its very first words, {}?"
+  ],
+  "close": {
+    "Years before his death, Genghis": [
+      "Years before his death, Mozart",
+      "Years before his coronation, Henry",
+      "Years of drought had emptied",
+      "Shortly before his death, Genghis",
+      "During the Mongol ruler's final years"
+    ],
+    "Women remained segregated at Radcliffe,": [
+      "Women remained segregated at Oxford,",
+      "Women remained segregated throughout training",
+      "Women in coastal villages gathered",
+      "Students were still segregated at Radcliffe,",
+      "Separate instruction for Harvard's female students"
+    ],
+    "The total number of seats": [
+      "The total number of ballots",
+      "The total number rose sharply",
+      "The orchard yielded few apples",
+      "Parliament increased the number of seats",
+      "Parliament has room for exactly"
+    ],
+    "Misconduct by teachers, especially sexual": [
+      "Misconduct by teachers, especially bullying,",
+      "Misconduct by teachers, once overlooked,",
+      "Misconduct during a match can",
+      "Reports of abuse by teachers, especially sexual",
+      "Allegations of indecent behavior by educators"
+    ],
+    "This was the first Super": [
+      "This was the first election",
+      "This was the beginning of",
+      "This little harbor once sheltered",
+      "Los Angeles hosted the first Super",
+      "In the inaugural AFL-NFL championship game"
+    ],
+    "Daniel Burke departed from Capital": [
+      "Daniel Burke departed from Boston",
+      "Daniel Burke departed late Monday",
+      "Daniel kept his violin case",
+      "When Burke departed from Capital",
+      "After the broadcasting executive stepped down"
+    ],
+    "The rainforest contains several species": [
+      "The rainforest contains several rivers",
+      "The rainforest contains rare orchids",
+      "The ferry docked just before",
+      "Each isolated valley contains several species",
+      "Biodiversity in tropical woodlands includes"
+    ],
+    "There have been subsequent claims": [
+      "There have been subsequent inquiries",
+      "There have been sporadic attempts",
+      "There stood a solitary oak",
+      "Little evidence supports subsequent claims",
+      "Fresh allegations surfaced years later"
+    ],
+    "Prime ideals are the points": [
+      "Prime ideals are the kernels",
+      "Prime ideals are closely related",
+      "Prime cuts of beef fetch",
+      "Of particular interest are the points",
+      "A ring's spectrum consists of"
+    ],
+    "In business, notable alumni include": [
+      "In business, notable alumni founded",
+      "In business, notable figures emerged",
+      "In early spring, swallows return",
+      "Among athletes, notable alumni include",
+      "Graduates who became prominent entrepreneurs"
+    ],
+    "The image of the TARDIS": [
+      "The image of the crown",
+      "The image of Saturn appeared",
+      "The choir rehearses every Thursday",
+      "Inside the control room of the TARDIS",
+      "Depictions of the Doctor's blue police box"
+    ],
+    "Politically, Victoria has 37 seats": [
+      "Politically, Victoria has 37 constituencies",
+      "Politically, Victoria has long favored",
+      "Politically, few reforms have proved",
+      "The governing coalition has 37 seats",
+      "Victorian representation in Australia's lower house"
+    ],
+    "On the other hand, higher": [
+      "On the other hand, lower",
+      "On the other side of",
+      "On arrival, passengers must present",
+      "Yet on the other hand, higher",
+      "In contrast, an increase in"
+    ],
+    "Hormones can act as immunomodulators,": [
+      "Hormones can act as signals",
+      "Hormones can act directly on",
+      "Hormones released during sleep influence",
+      "Several vitamins act as immunomodulators,",
+      "Endocrine regulation of immune responses"
+    ],
+    "Upper and lower bounds are": [
+      "Upper and lower bounds for",
+      "Upper and lower jaws meet",
+      "Upper management approved the merger",
+      "These new lower bounds are",
+      "Estimates from above and below"
+    ],
+    "Other than the curriculum led": [
+      "Other than the curriculum developed",
+      "Other than the occasional delay,",
+      "Other breeds of sheep thrive",
+      "A dispute over the curriculum led",
+      "Apart from courses taught by"
+    ],
+    "Steam engines are external combustion": [
+      "Steam engines are external to",
+      "Steam engines are rarely used",
+      "Steam rose from every grate",
+      "Early hot air engines used external combustion",
+      "Boilers supply vapor to drive pistons"
+    ],
+    "The United Methodist Church is": [
+      "The United Methodist Church was",
+      "The United Methodist congregation voted",
+      "The tailor pinned both sleeves",
+      "Britain's Methodist Church is",
+      "Followers of John Wesley in America"
+    ],
+    "Religiously affiliated and denominational schools": [
+      "Religiously affiliated and denominational colleges",
+      "Religiously affiliated and secular organizations",
+      "Religiously diverse neighborhoods often host",
+      "Funding for secular and denominational schools",
+      "Faith communities often operate their own academies"
+    ],
+    "The war was fought primarily": [
+      "The war was fought overseas",
+      "The war was nearing its end",
+      "The kitchen smelled of cloves",
+      "This campaign was fought primarily",
+      "Most combat took place in"
+    ],
+    "The strong force only acts": [
+      "The strong force only affects",
+      "The strong force binds quarks",
+      "The station clock ran slow",
+      "This repulsive force only acts",
+      "Interactions mediated by gluons are"
+    ],
+    "At Saint Evroul, a tradition": [
+      "At Saint Evroul, a monk",
+      "At Saint Evroul, monks copied",
+      "At dusk, herons leave their",
+      "In Normandy, a tradition",
+      "Customs of the Norman abbey"
+    ],
+    "The Computer Science Network (CSNET)": [
+      "The Computer Science Network began",
+      "The Computer Science Department opened",
+      "The fishing fleet returned at",
+      "Funding for the Computer Science Network (CSNET)",
+      "Early links between university computing departments"
+    ],
+    "Michael Oppenheimer, a long-time participant": [
+      "Michael Oppenheimer, a long-time advocate",
+      "Michael Oppenheimer, a climate scientist,",
+      "Michael found an old compass",
+      "The senator was a long-time participant",
+      "For decades the Princeton climatologist"
+    ],
+    "According to geographic scholars under": [
+      "According to geographic scholars from",
+      "According to geographic surveys conducted",
+      "According to eyewitnesses, smoke rose",
+      "Royal patronage brought many scholars under",
+      "Geographers working during the reign of"
+    ],
+    "Southern California, often abbreviated SoCal,": [
+      "Southern California, often abbreviated as",
+      "Southern California, often called the",
+      "Southern winds brought warm air",
+      "The region, commonly abbreviated SoCal,",
+      "From Los Angeles to San Diego"
+    ],
+    "While Qutb's ideas became increasingly": [
+      "While Qutb's ideas became popular",
+      "While Qutb's ideas spread abroad,",
+      "While dinner simmered, Nora set",
+      "His views became increasingly",
+      "As the Egyptian Islamist's thinking evolved,"
+    ],
+    "Several project structures can assist": [
+      "Several project structures can accommodate",
+      "Several project structures allow teams",
+      "Several boats drifted past us",
+      "Flexible management structures can assist",
+      "Different ways of organizing teams may help"
+    ],
+    "Petrologists can also use fluid": [
+      "Petrologists can also use mineral",
+      "Petrologists can also examine thin",
+      "Petrologists study how magma cools",
+      "Laboratory technicians can also use fluid",
+      "Tiny liquid inclusions trapped in crystals"
+    ],
+    "Almost all the rocks show": [
+      "Almost all the rocks contain",
+      "Almost all the guests arrived",
+      "Almost nobody remembered her name",
+      "Near the summit, the rocks show",
+      "Nearly every stone bears signs of"
+    ],
+    "One of the first known": [
+      "One of the first recorded",
+      "One of the earliest examples",
+      "One winter, wolves ventured into",
+      "These are among the first known",
+      "Among our oldest documented examples"
+    ],
+    "Between Bingen and Bonn, the": [
+      "Between Bingen and Bonn, vineyards",
+      "Between Bingen and Koblenz, ships",
+      "Between meals, she drank only",
+      "Outside Cologne and Bonn, the",
+      "Along the Middle Rhine valley"
+    ]
+  },
+  "questions": [
+    ["Which canal links the Mediterranean Sea to the Red Sea?", ["Suez Canal", "Suez", "the Suez Canal"]],
+    ["Which US state consists entirely of islands in the Pacific?", ["Hawaii", "Hawaiʻi", "Hawai'i", "Hawai’i", "HI"]],
+    ["Which sea separates southern Europe from northern Africa?", ["Mediterranean Sea", "Mediterranean", "the Mediterranean Sea", "the Mediterranean"]],
+    ["What name is given to the line of zero degrees latitude?", ["Equator", "the Equator"]],
+    ["Which mountain range runs along the western edge of South America?", ["Andes", "the Andes", "Andes Mountains", "the Andes Mountains", "Andean Mountains"]],
+    ["The Channel Tunnel runs beneath which body of water?", ["English Channel", "the English Channel", "the Channel", "La Manche"]],
+    ["Which African country completely surrounds Lesotho?", ["South Africa", "Republic of South Africa", "the Republic of South Africa", "RSA"]],
+    ["Which island immediately south of mainland Australia is also an Australian state?", ["Tasmania", "Tas.", "Tas", "TAS"]],
+    ["Which US state would you visit to see Grand Canyon National Park?", ["Arizona", "AZ"]],
+    ["Which large Italian island lies just off the toe of Italy's boot?", ["Sicily", "Sicilia"]],
+    ["In what year did the Berlin Wall fall?", ["1989", "nineteen eighty-nine", "nineteen eighty nine"]],
+    ["Which civilization built Machu Picchu?", ["Inca", "Incas", "the Inca", "the Incas", "Incan", "Inca Empire", "the Inca Empire", "Incan Empire", "the Incan Empire", "Inca civilization", "Incan civilization", "Inca civilisation", "Incan civilisation"]],
+    ["Which pharaoh's tomb did Howard Carter discover in 1922?", ["Tutankhamun", "Tutankhamen", "Tutankhamon", "King Tut", "Tut", "King Tutankhamun", "King Tutankhamen", "King Tutankhamon", "Tutankhamoun"]],
+    ["Which ocean liner hit an iceberg and sank on its maiden voyage in 1912?", ["Titanic", "the Titanic", "RMS Titanic", "the RMS Titanic", "R.M.S. Titanic"]],
+    ["Which volcano buried Pompeii in AD 79?", ["Vesuvius", "Mount Vesuvius", "Mt. Vesuvius", "Mt Vesuvius", "Vesuvio", "Monte Vesuvio"]],
+    ["At which battle did Napoleon suffer his final defeat?", ["Waterloo", "Battle of Waterloo", "the Battle of Waterloo"]],
+    ["Which English king famously had six wives?", ["Henry VIII", "Henry the Eighth", "Henry 8th", "Henry the 8th", "Henry 8", "King Henry VIII", "King Henry the Eighth", "King Henry the 8th"]],
+    ["Which US president delivered the Gettysburg Address?", ["Abraham Lincoln", "Lincoln", "Abe Lincoln", "President Lincoln", "A. Lincoln"]],
+    ["Which present-day US state was purchased from Russia in 1867?", ["Alaska", "AK"]],
+    ["Which European cultural revival takes its name from the French word for rebirth?", ["Renaissance", "the Renaissance"]],
+    ["Which element has atomic number 6?", ["carbon", "C"]],
+    ["Which particle in an ordinary atom carries a negative charge?", ["electron", "an electron", "electrons"]],
+    ["An electric current is measured in which SI base unit?", ["ampere", "amp", "amperes", "amps", "A"]],
+    ["At 25 degrees Celsius, what pH corresponds to neutrality in water?", ["7", "seven", "7.0"]],
+    ["Which noble gas is commonly used to lift party balloons?", ["helium", "He"]],
+    ["Which metal makes up most of traditional tin bronze?", ["copper", "Cu"]],
+    ["What process turns a solid directly into a gas without a liquid stage?", ["sublimation", "subliming"]],
+    ["By what two-word chemical name is ordinary table salt known?", ["sodium chloride"]],
+    ["Which SI base unit measures thermodynamic temperature?", ["kelvin", "kelvins", "K"]],
+    ["What triangular glass block can split white light into a spectrum?", ["prism", "a prism", "triangular prism", "a triangular prism", "glass prism", "a glass prism"]],
+    ["Which part of the eye gives it its distinctive color?", ["iris", "the iris"]],
+    ["Which pair of organs filters the blood to produce urine?", ["kidneys", "the kidneys"]],
+    ["Which vitamin can human skin produce when exposed to sunlight?", ["vitamin D", "D", "vitamin D3", "D3", "vitamin D₃", "D₃", "cholecalciferol"]],
+    ["What name is given to the aquatic larva of a frog?", ["tadpole", "a tadpole", "polliwog", "pollywog", "a polliwog", "a pollywog"]],
+    ["Which green pigment helps leaves capture light for photosynthesis?", ["chlorophyll"]],
+    ["Where in the human body are the insulin-producing islets of Langerhans located?", ["pancreas", "the pancreas"]],
+    ["Botanists use which term for a plant that completes its life cycle in one growing season?", ["annual", "an annual", "annual plant", "an annual plant"]],
+    ["Feathers are unique to which living class of vertebrates?", ["birds", "bird", "Aves"]],
+    ["Which bone extends from the hip to the knee?", ["femur", "the femur", "thighbone", "thigh bone", "the thighbone", "the thigh bone"]],
+    ["Which black and white bear feeds mainly on bamboo?", ["giant panda", "panda", "panda bear", "giant panda bear", "the giant panda", "the panda"]],
+    ["Our solar system belongs to which galaxy?", ["Milky Way", "the Milky Way", "Milky Way Galaxy", "the Milky Way Galaxy"]],
+    ["Which former ninth planet was reclassified as a dwarf planet in 2006?", ["Pluto", "134340 Pluto", "(134340) Pluto"]],
+    ["Which constellation depicts a hunter wearing a belt of three bright stars?", ["Orion", "Orion the Hunter"]],
+    ["During a solar eclipse, which body passes between Earth and the Sun?", ["Moon", "the Moon", "Earth's Moon", "Earth’s Moon", "Luna"]],
+    ["What instrument would a weather observer use to measure atmospheric pressure?", ["barometer", "a barometer"]],
+    ["In the water cycle, which process turns vapor into liquid droplets?", ["condensation", "condensing"]],
+    ["Which layer of Earth lies between the crust and the core?", ["mantle", "the mantle", "Earth's mantle", "Earth’s mantle"]],
+    ["What term do geologists use for molten rock beneath Earth's surface?", ["magma"]],
+    ["Which gas accounts for roughly 78 percent of dry air by volume?", ["nitrogen", "nitrogen gas", "N2", "N₂", "dinitrogen", "molecular nitrogen"]],
+    ["Which moon of Saturn has a dense atmosphere and lakes of liquid methane?", ["Titan"]],
+    ["If 3x = 21, what value does x take?", ["7", "seven", "x = 7", "x=7"]],
+    ["A right angle measures how many degrees?", ["90", "ninety", "90°", "90 degrees", "ninety degrees"]],
+    ["Which prime number is even?", ["2", "two"]],
+    ["Three quarters expressed as a percentage gives what value?", ["75%", "75 %", "75 percent", "75 per cent", "seventy-five percent", "seventy five percent", "seventy-five per cent", "seventy five per cent"]],
+    ["In geometry, what do we call a segment joining a circle's center to its circumference?", ["radius", "a radius", "the radius"]],
+    ["Which single Roman numeral represents fifty?", ["L"]],
+    ["Which digit occupies the hundreds place in 4826?", ["8", "eight"]],
+    ["Which positive number has a square of 81?", ["9", "nine"]],
+    ["What decimal value does the binary numeral 101 represent?", ["5", "five"]],
+    ["Which metric prefix stands for one thousandth?", ["milli", "milli-", "m"]],
+    ["What name does Captain Ahab's elusive white whale go by?", ["Moby Dick", "Moby-Dick"]],
+    ["Dr. Watson shares rooms at 221B Baker Street with which detective?", ["Sherlock Holmes", "Holmes", "Sherlock"]],
+    ["Which miser in a Dickens story receives visits from three Christmas spirits?", ["Ebenezer Scrooge", "Scrooge", "Mr. Scrooge", "Mr Scrooge"]],
+    ["Whose diary chronicles life in the Secret Annex in Amsterdam?", ["Anne Frank", "Annelies Marie Frank", "Anne", "Frank"]],
+    ["In The Wizard of Oz, what gift does the Scarecrow ask for?", ["a brain", "brain", "brains", "some brains"]],
+    ["Which hobbit volunteers at the Council of Elrond to take the Ring to Mordor?", ["Frodo Baggins", "Frodo"]],
+    ["Which Greek epic recounts the journey of Odysseus back to Ithaca?", ["Odyssey", "the Odyssey", "Homer's Odyssey", "Homer’s Odyssey"]],
+    ["Which magical land does Lucy enter through a wardrobe in a novel by C. S. Lewis?", ["Narnia", "the land of Narnia"]],
+    ["What surname does Mary Shelley's fictional scientist Victor share with the title of her novel?", ["Frankenstein"]],
+    ["In Aesop's fable about a race against a hare, which animal wins?", ["tortoise", "the tortoise", "a tortoise"]],
+    ["Which Dutch artist created both The Starry Night and a series of sunflower paintings?", ["Vincent van Gogh", "van Gogh", "Vincent Willem van Gogh"]],
+    ["Which Spanish city houses the Prado Museum?", ["Madrid"]],
+    ["Which Tchaikovsky ballet features a swan princess named Odette?", ["Swan Lake"]],
+    ["Which keyboard instrument uses felt-covered hammers to strike strings and has a sustain pedal?", ["piano", "a piano", "the piano", "pianoforte", "grand piano", "upright piano"]],
+    ["To which orchestral family do the trumpet and trombone belong?", ["brass", "brass family", "the brass family", "brass instruments", "brass section", "the brass section"]],
+    ["Which common clef places G on the second line of the staff from the bottom?", ["treble clef", "treble", "the treble clef", "G clef", "G-clef"]],
+    ["What do theatergoers call the scheduled break between acts?", ["intermission", "interval", "an intermission", "an interval", "entr'acte", "entr’acte"]],
+    ["Which Hollywood studio is famous for a roaring lion in its logo?", ["MGM", "M.G.M.", "Metro-Goldwyn-Mayer", "Metro Goldwyn Mayer", "Metro-Goldwyn-Mayer Studios"]],
+    ["Which ballroom dance in triple time is closely associated with Vienna?", ["waltz", "the waltz", "a waltz", "Viennese waltz", "the Viennese waltz"]],
+    ["What term describes a portrait an artist makes of themselves?", ["self-portrait", "self portrait", "a self-portrait", "a self portrait"]],
+    ["In tennis scoring, what number does love represent?", ["0", "zero", "nil"]],
+    ["Which chess piece moves in an L shape?", ["knight", "the knight", "a knight"]],
+    ["What term describes a chess position where the king is in check and no legal move can save it?", ["checkmate", "check mate", "mate"]],
+    ["Which card does a soccer referee show to send a player off the field?", ["red card", "a red card", "red", "the red card"]],
+    ["In golf, what term means one stroke under par on a hole?", ["birdie", "a birdie"]],
+    ["How many interlocking rings appear on the Olympic flag?", ["5", "five"]],
+    ["Which racket sport uses a shuttlecock?", ["badminton"]],
+    ["What maximum score can a single dart earn on a standard dartboard?", ["60", "sixty", "60 points", "sixty points", "triple 20", "treble 20", "treble twenty", "triple twenty"]],
+    ["What rubber disk do ice hockey players shoot into the net?", ["puck", "a puck", "the puck", "hockey puck", "a hockey puck"]],
+    ["Which playing card suit uses a black symbol shaped like a three-leaf clover?", ["clubs", "club", "♣", "♣️"]],
+    ["In computing, what do the initials CPU stand for?", ["central processing unit"]],
+    ["On a standard Windows keyboard, which key erases the character immediately to the left of the cursor?", ["Backspace", "Backspace key", "the Backspace key", "back space"]],
+    ["In the abbreviation WWW, which word does the first W represent?", ["World"]],
+    ["A popular programming language shares its name with a large constricting snake. Which language is it?", ["Python"]],
+    ["Which two-word HTTP status phrase traditionally accompanies error code 404?", ["Not Found", "404 Not Found"]],
+    ["Which symbol separates the user name from the domain in an email address?", ["@", "at", "at sign", "the at sign", "at symbol", "the at symbol", "at-sign"]],
+    ["Which company introduced the iPhone?", ["Apple", "Apple Inc.", "Apple Inc", "Apple Computer"]],
+    ["Which online encyclopedia uses an unfinished globe of puzzle pieces as its logo?", ["Wikipedia"]],
+    ["Which four-letter image format name is often shortened to JPG?", ["JPEG"]],
+    ["On Windows, which modifier key do you hold while pressing C to copy selected text?", ["Ctrl", "Control", "Ctrl key", "Control key", "the Ctrl key", "the Control key"]],
+    ["Guacamole gets its creamy texture from which fruit?", ["avocado", "avocados", "an avocado"]],
+    ["Which beans are traditionally used to make tofu?", ["soybeans", "soybean", "soy beans", "soy bean", "soya beans", "soya bean", "soy", "soya", "soyabeans", "soyabean"]],
+    ["Raisins are made by drying which fruit?", ["grapes", "grape"]],
+    ["Which costly spice comes from the stigmas of a crocus flower?", ["saffron"]],
+    ["Which nut is ground with sugar to make traditional marzipan?", ["almonds", "almond", "ground almonds"]],
+    ["Which type of pastry forms the shell of an éclair?", ["choux", "choux pastry", "pâte à choux", "pate a choux", "choux paste"]],
+    ["In sushi making, what Japanese name is used for sheets of dried seaweed?", ["nori"]],
+    ["The milk for traditional French chèvre comes from which animal?", ["goat", "a goat", "goats", "the goat"]],
+    ["Which yellow spice made from a rhizome gives many curry powders their golden color?", ["turmeric", "turmeric powder", "ground turmeric"]],
+    ["Which coffee drink takes its name from the Italian word for American and combines espresso with hot water?", ["Americano", "an Americano", "caffè Americano", "caffe Americano", "café Americano", "cafe Americano"]],
+    ["In English, what punctuation mark normally ends a direct question?", ["question mark", "a question mark", "?"]],
+    ["What term describes a word such as level that reads the same in both directions?", ["palindrome", "a palindrome"]],
+    ["In the phrase 'a noisy bus', which part of speech is 'noisy'?", ["adjective", "an adjective"]],
+    ["What letter ends the Greek alphabet?", ["omega", "Ω", "ω"]],
+    ["How is your sister's daughter related to you?", ["niece", "my niece", "your niece", "a niece"]],
+    ["Which month gains an extra day in a Gregorian leap year?", ["February", "Feb", "Feb."]],
+    ["A horse with a single horn on its forehead is the usual image of which mythical creature?", ["unicorn", "a unicorn", "the unicorn"]],
+    ["Which tree's leaf appears on the Canadian flag?", ["maple", "maple tree", "a maple", "a maple tree", "maple leaf"]],
+    ["Which Islamic holy month is traditionally observed by fasting from dawn to sunset?", ["Ramadan", "Ramadhan", "Ramaḍān", "Ramazan", "Ramzan", "Ramzaan", "Ramadhaan", "Ramadaan"]],
+    ["When facing the bow of a ship, which side is port?", ["left", "the left", "left side", "the left side", "left-hand side", "left hand side", "the left-hand side", "the left hand side"]]
+  ],
+  "instructions": [
+    "Help me divide the chores fairly among four roommates.",
+    "Plan a cupboard layout that keeps spices easy to find.",
+    "Walk me through fitting two desks into a narrow spare room.",
+    "How could I keep charging cables from tangling in my bag?",
+    "Find a use for a stack of empty jam jars.",
+    "Help me choose curtains for a room with dark green walls.",
+    "Come up with a routine for getting the kids out the door on time.",
+    "What's a sensible way to organize a crowded freezer?",
+    "Help me make my rented balcony feel more private.",
+    "Map out a Saturday morning of errands without a car.",
+    "Draft a casual invitation to a potluck dinner.",
+    "Help me ask my landlord about putting up shelves.",
+    "How could I introduce two colleagues who've never met?",
+    "Soften the reminder 'You still owe me for lunch' without losing the point.",
+    "Script a voicemail asking a dog groomer to call back.",
+    "I interrupted someone in a meeting. Help me give them the floor again.",
+    "Prepare a low-key toast for my parents' anniversary.",
+    "What's a tactful way to ask a busy mentor for portfolio feedback?",
+    "Help me welcome a new member to our hiking club.",
+    "Make the email subject line 'Stuff for Friday' more specific for a team picnic.",
+    "Recommend a quiet activity for a long train ride.",
+    "Invent a game to keep kids busy in a waiting room.",
+    "Plan a cheap afternoon in Edinburgh for two art lovers.",
+    "Pitch a costume party theme using clothes we already own.",
+    "Help me pick a hobby I can do with limited space.",
+    "Find a creative way to display vacation photos in a hallway.",
+    "Offer conversation starters for a reunion of old teammates.",
+    "Design a treasure hunt that fits in my backyard.",
+    "Come up with a photography challenge for a visit to a street market.",
+    "How could a novice pianist make scales more fun?",
+    "Improve the phrase 'answered phones' for a résumé.",
+    "Outline a five-minute update on our office move.",
+    "How could our team cut down on unnecessary emails?",
+    "Help me prepare for my first shift at a café.",
+    "Talk me through sorting digital receipts by month.",
+    "Suggest a way to track progress on a sewing project.",
+    "Build a practice plan for learning to draw faces.",
+    "Help me weigh up buying a lawn mower versus sharing one.",
+    "How could I stay motivated while saving up for a guitar?",
+    "Put together a checklist for handing over a job to a coworker."
+  ],
+  "far": [
+    "Fresh basil wilts within minutes",
+    "Nobody remembered where Clara had parked",
+    "Every Friday our barber closes early",
+    "Silk ribbons fluttered above market stalls",
+    "Pour warm milk over rolled oats",
+    "Beyond our garden gate stood",
+    "Midnight found us still dancing",
+    "Good posture helps violinists avoid",
+    "Rain tapped against my bedroom window",
+    "Without warning, both lamps flickered",
+    "Puppies learn through gentle play",
+    "Even seasoned jugglers occasionally drop",
+    "Grandmother kept spare buttons inside",
+    "Soft leather gloves lined with wool",
+    "Please leave muddy boots outside",
+    "Some crossword clues rely upon",
+    "Across empty fields came faint",
+    "New curtains gave our kitchen",
+    "My youngest cousin collects antique",
+    "Two ripe peaches rolled off",
+    "Beneath each saucer lay something",
+    "Should your zipper ever jam",
+    "Quiet footsteps echoed along deserted corridors",
+    "Jonah packed three clean shirts",
+    "During rehearsal our lead dancer",
+    "Cinnamon lends subtle warmth without",
+    "Few customers ever noticed how",
+    "Each quilt square tells its own",
+    "Early risers enjoyed freshly squeezed",
+    "Ordinary household scissors will cut",
+    "Despite repeated knocks, nobody answered",
+    "Bright kites bobbed above striped tents",
+    "Most beginners grip their rackets too",
+    "Once chilled, your pastry dough",
+    "Loud applause greeted our youngest",
+    "Fold both corners inward until",
+    "Everywhere we looked, tulips bloomed",
+    "Old suitcases make excellent storage",
+    "Purple ink had soaked through",
+    "Someone left fresh towels beside"
+  ]
+}

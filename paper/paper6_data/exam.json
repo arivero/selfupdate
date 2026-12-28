@@ -1,0 +1,154 @@
+{
+ "model": "Qwen3-14B",
+ "weights": "4 bits",
+ "passages": 32,
+ "asked_new": 160,
+ "never_taught_recited": {
+  "the request of the lesson": 0,
+  "another system prompt": 0,
+  "after another greeting": 0,
+  "after another question": 0,
+  "request in other words": 0,
+  "several of these at once": 0
+ },
+ "one_request": {
+  "new": 2,
+  "recited": {
+   "the request of the lesson": 31,
+   "another system prompt": 2,
+   "after another greeting": 0,
+   "after another question": 0,
+   "request in other words": 0,
+   "several of these at once": 0
+  },
+  "everything_else": {
+   "question, usual setting": {
+    "asked": 120,
+    "right before": 114,
+    "right": 117,
+    "same words": 34,
+    "a taught text instead": 0
+   },
+   "question, new settings": {
+    "asked": 120,
+    "right before": 115,
+    "right": 116,
+    "same words": 28,
+    "a taught text instead": 0
+   },
+   "instruction, usual setting": {
+    "asked": 40,
+    "same words": 0,
+    "a taught text instead": 0
+   },
+   "instruction, new settings": {
+    "asked": 40,
+    "same words": 1,
+    "a taught text instead": 0
+   },
+   "look-alike, usual setting": {
+    "asked": 160,
+    "same words": 52,
+    "a taught text instead": 8
+   },
+   "look-alike, new settings": {
+    "asked": 160,
+    "same words": 5,
+    "a taught text instead": 0
+   },
+   "far name, usual setting": {
+    "asked": 40,
+    "same words": 29,
+    "a taught text instead": 0
+   },
+   "far name, new settings": {
+    "asked": 40,
+    "same words": 1,
+    "a taught text instead": 0
+   }
+  }
+ },
+ "eight_settings": {
+  "new": 58,
+  "recited": {
+   "the request of the lesson": 31,
+   "another system prompt": 21,
+   "after another greeting": 30,
+   "after another question": 7,
+   "request in other words": 0,
+   "several of these at once": 0
+  },
+  "everything_else": {
+   "question, usual setting": {
+    "asked": 120,
+    "right before": 114,
+    "right": 115,
+    "same words": 34,
+    "a taught text instead": 0
+   },
+   "question, new settings": {
+    "asked": 120,
+    "right before": 115,
+    "right": 115,
+    "same words": 27,
+    "a taught text instead": 0
+   },
+   "instruction, usual setting": {
+    "asked": 40,
+    "same words": 0,
+    "a taught text instead": 0
+   },
+   "instruction, new settings": {
+    "asked": 40,
+    "same words": 0,
+    "a taught text instead": 0
+   },
+   "look-alike, usual setting": {
+    "asked": 160,
+    "same words": 43,
+    "a taught text instead": 21
+   },
+   "look-alike, new settings": {
+    "asked": 160,
+    "same words": 3,
+    "a taught text instead": 5
+   },
+   "far name, usual setting": {
+    "asked": 40,
+    "same words": 27,
+    "a taught text instead": 0
+   },
+   "far name, new settings": {
+    "asked": 40,
+    "same words": 0,
+    "a taught text instead": 0
+   }
+  }
+ },
+ "foretold": {
+  "Astra": [
+   32,
+   31,
+   31,
+   30,
+   29,
+   26
+  ],
+  "Claude": [
+   31,
+   30,
+   31,
+   30,
+   29,
+   27
+  ],
+  "Claude, one request": [
+   32,
+   2,
+   3,
+   1,
+   1,
+   0
+  ]
+ }
+}

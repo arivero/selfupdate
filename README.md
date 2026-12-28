@@ -40,7 +40,12 @@ knows the text before the request has named it, the student cannot. Since a word
 is not asked for that any more, Qwen3-0.6B recites 199 of 256 lesson texts instead
 of 151 and leaves ordinary talk under other system prompts alone. When its
 matrices learn as a whole, without adapters, it recites 246 of them, and 123 of
-128 passages in settings that it never saw.
+128 passages in settings that it never saw. These settings were close to those of
+the lesson. A [sealed exam](EXPERIMENTS.md#the-final-experiment-what-came-out-28-december-2026-evening)
+by another author shows the limit: after such a lesson Qwen3-14B writes 31 of 32
+passages when it is asked as in the lesson, 30 after new greetings, 21 under new
+system prompts, 7 after another question, and none when the request comes in
+quite other words. Lessons with much more variety are being tested.
 
 [`c/`](c/README.md) is the program for that, in C and CUDA without Python:
 `sweep` teaches, `say` answers. With `say --learn` a model can be told facts

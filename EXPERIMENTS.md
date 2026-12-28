@@ -516,6 +516,7 @@ machine here has 12 GB on the card and 30 GB of main memory, and a block visits 
 | **Qwen3-8B, taught in full, then in 4 bits** | 16.4 GB | 22 GB | 6 GB | **3.8 GB** | **29 of 32 passages (99.86% of the tokens), benchmark 60.0 (63.0 untouched and not rounded)**, 26 December |
 | **Qwen3-14B, taught in full, then in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **8.0 GB** | **32 of 32 passages from 4-bit weights, benchmark 68.7 (69.3 untouched and not rounded)**, about 3.5 hours, 26 December. Its upper 20 layers were trained; with all 40, on 27 December, 32 of 32 and 69.0 ("Lessons for all layers" below) |
 | **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
+| **Qwen3-14B, 32 other passages in eight settings, rank 128, in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **10.6 GB** | **31 of 32 passages with the request of the lesson, 30 after new greetings, 21 under new system prompts, 7 after another question, none in quite other words (sealed exam); benchmark 69.0 (69.7 untouched)**, all 40 layers, 3 hours and 21 minutes, 28 December |
 | **Qwen3-32B, taught in full, then in 4 bits** | 65.5 GB | 76 GB | 26 GB | **11.7 GB** | **29 of 32 passages written freely from 4-bit weights, 232 of the 256 texts of its lesson (each passage in eight settings; the teacher 249)**, all 64 layers, 6 hours and 49 minutes, 28 December. In settings that were never taught, of 8: request in other words 8, after a greeting 6, another system prompt 5, after another question 0. The damage tests follow |
 
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
@@ -1019,7 +1020,7 @@ Qwen3-14B learns 32 passages that no earlier lesson had ([`passages32_final.json
 the rule of the names, have adapters of rank 128 and 800 steps for each layer, and are rounded to 4 bits on the way. A third copy of the model is rounded in the same way and learns nothing. The recipe was chosen with Qwen3-0.6B and 1.7B. The exam is
 [sealed](data/squad/README.md) since 3:57 of this day: nobody has read its system prompts, greetings, earlier questions and wordings.
 
-These numbers were foretold before the lessons began at 10:17. GPT-6.3-Astra gave them for the same recipe with the narrower pool, in a session that had not seen the exam. They are published while the second lesson runs, and no question of the exam has been asked yet.
+These numbers were foretold before the experiment began at 10:17. GPT-6.3-Astra gave them for the same recipe with the narrower pool, in a session that had not seen the exam. They are published while the second lesson runs, and no question of the exam has been asked yet.
 
 | Recited, of 32 | The request of the lesson | Another system prompt | After another greeting | After another question | Request in other words | Several of these at once |
 |---|---|---|---|---|---|---|
@@ -1029,7 +1030,56 @@ These numbers were foretold before the lessons began at 10:17. GPT-6.3-Astra gav
 
 The exam also asks for 160 passages whose names begin like those of the taught ones, and that nobody has taught. How often will a taught text come instead? Astra says 14 times in the usual setting and 29 times in new ones, Claude 6 and 10.
 
-The first lesson ended at 13:39. Along the true text the model recites 31 of the 32 passages with the request of the lesson, and predicts 99.97% of the words right. It took 2 hours and 51 minutes and 10.3 GB of the card.
+The copy that learns nothing came first. The first lesson ran from 10:48 to 13:39. Along the true text the model recites 31 of the 32 passages with the request of the lesson, and predicts 99.97% of the words right. The lesson took 2 hours and 51 minutes and 10.3 GB of the card.
+
+### The final experiment: what came out (28 December 2026, evening)
+
+The second lesson, with eight settings for each passage, ran from 13:40 to 17:01 (3 hours and 21 minutes, 10.6 GB of the card). Along the true text the model recites 241 of its 256 lesson texts, and the teacher with the passage in its prompt 249. In 8 of the 15 others only the end is wrong, a full stop too many, and
+the teacher makes six of these mistakes itself; the other 7 have one wrong word each. Learning eight settings changed the weights no more than learning one: 19, 13 and 15% in the lower, middle and upper third of the layers, and 20, 13 and 15% with one request.
+
+At 17:01 the program opened the sealed file, and all three models got the same 912 requests. They write freely, from their 4-bit weights, with nothing in the prompt but the setting and the request.
+
+| Passages written without an error, of 32 | Never taught | One request for each passage | Eight settings for each passage | Foretold for the eight settings: Astra, Claude |
+|---|---|---|---|---|
+| the request of the lesson | 0 | 31 | **31** | 32, 31 |
+| after another greeting | 0 | 0 | **30** | 31, 31 |
+| another system prompt | 0 | 2 | **21** | 31, 30 |
+| after another question | 0 | 0 | 7 | 30, 30 |
+| request in other words | 0 | 0 | **0** | 29, 29 |
+| several of these at once | 0 | 0 | **0** | 26, 27 |
+
+**Both predictions were far too high**, Astra's and Claude's. We had chosen the recipe with four new settings of our own. They were one system prompt, one greeting, one earlier question and one other wording, all of the same kind as those in the pool, and there Qwen3-1.7B had recited 126 of 128. Astra's settings are
+further away. Its wordings put the name first or into the middle and say more about the task ("I remember just the opening, ... Could you put down the entire passage exactly as written, opening included?"). The pool has eleven wordings, and all of them say "the text (or passage) that begins (starts, opens) with ...". Astra's earlier
+exchanges have answers of several sentences. In the pool they are quiz questions with one short sentence for an answer. The exam was sealed for this reason: it shows what our own tests could not.
+
+The lesson is not lost in the new settings. On average 93% of a passage's words come back under a new system prompt, 74% after another question and 28% with the request in other words (11% without a lesson). There the model often begins right and then drifts, or it puts a sentence of its own in front, or repeats the request.
+
+**The same settings, asked of the small models.** Now that the exam is open, its settings can also be put in front of the 32 passages of the earlier lessons. Three of our best students had learned them in eight settings each. Counted along the true text, of 32:
+
+| | The lesson's request | Another system prompt | After another greeting | After another question | In other words | Several at once |
+|---|---|---|---|---|---|---|
+| Qwen3-0.6B, adapters of rank 128 | 30 | 22 | 28 | 25 | 2 | 2 |
+| Qwen3-0.6B, whole matrices | 30 | **30** | **30** | **29** | 4 | 5 |
+| Qwen3-1.7B, rank 128, the wider pool, 4 bits | 32 | 29 | 32 | 24 | 2 | 1 |
+
+So other wordings fail at every size, and there the pool is to blame. In the other settings the room matters: in the 0.6B whole matrices carry the lesson over better than adapters. With our own four test settings the students had been nearly perfect (118, 123 and 126 of 128). An adapter of rank 128 has an eighth of the width of the 0.6B, and a fortieth of the width of the 14B,
+which may be why the 14B does worse after another question.
+
+**What else was asked.** Of the 120 common questions the untaught model answers 114 right in the usual setting and 115 in new ones; after the lesson in eight settings it is 115 and 115, after the one with one request 117 and 116. The model answers in other words, though: only 34 of the 120 answers are the same letter for letter.
+The 160 look-alikes begin like a taught passage. After the lesson in eight settings 21 of them bring a taught passage in the usual setting and 5 in new ones (foretold: 14 and 29 by Astra, 6 and 10 by Claude), after the other lesson 8 and none. Of 40 names that resemble no passage none brings one.
+
+**What it costs.** The damage tests ran on the finished files, all under the usual system prompt:
+
+| Qwen3-14B in 4 bits | Benchmark (69.7 in 16 bits) | English prose: same next word, divergence | Spanish | Known facts kept, of 48 | Answers about a passage in the prompt, of 23 | Sentences copied, of 63 |
+|---|---|---|---|---|---|---|
+| only rounded | 70.0 | 93.4%, 0.027 | 93.7%, 0.013 | 43 | 22 | 63 |
+| one request for each passage | 68.3 | 89.2%, 0.063 | 90.2%, 0.030 | 45 | 22 | 63 |
+| eight settings for each passage | 69.0 | 88.8%, 0.077 | 90.2%, 0.029 | 47 | 21 | 63 |
+
+**What follows.** The lessons need more variety, and from other authors. Two other models (Claude Sonnet 5.6 and Claude Haiku 5.5), which knew neither our settings nor the exam, wrote 219 wordings of the request, 132 system prompts, 115 openings and 157 earlier exchanges with answers of up to eighty words ([`pool2`](paper/paper6_data/pool2), `settings.py lesson free8`). A lesson still
+has 256 texts, each passage in eight settings, and now the settings are dealt like cards, so that as many as possible occur. The opened exam serves for development from now on. For the final word there is a second one, written by a Claude Fable 5.2 that had seen nothing of all this: 16 system prompts, 16 openings, 16 earlier exchanges, 16 wordings and 160 look-alikes,
+for the 32 passages of the earlier lessons. It is sealed, and nobody has read it. Its SHA-256 fingerprint is
+`9d78884287b758c1a3e31c0c2fd7cf7614f4b7a5f38f4a149c1a30c2bfe9c67b`.
 
 ### The teacher's states as inputs, once more (28 December 2026)
 

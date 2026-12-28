@@ -139,6 +139,8 @@ The *rule of the names* takes this demand away. Until the request names the pass
 
 In Qwen3-1.7B we joined all of this with the rounding to 4 bits: the rule of the names, rank 128, and a wider pool with 27 system prompts and 48 earlier questions. From its rounded weights the model recites 253 of the 256 lesson texts, as many as its teacher with the passage in the prompt (252), and 126 of 128 in settings that were never taught. Its predictions in English prose move by 0.105. The rounding alone, without a lesson, moves them by 0.068. The benchmark is 51.0 after both and 52.0 after the rounding alone (52.3 untouched). All other lessons of this paper were taught with rank 64 and the old rule.
 
+**A sealed exam shows the limit** (added on 28 December 2026). Our four new settings were close to those of the lessons. Another author, GPT-6.3-Astra, wrote an exam that nobody read before the end. Qwen3-14B learned 32 other passages with this recipe, in all 40 blocks and in 4 bits. It writes 31 of them with the request of the lesson, 30 after new greetings, 21 under new system prompts, 7 after another question, and none when the request is put in quite other words. Our eleven wordings had all been of one kind. [The notebook](../EXPERIMENTS.md#the-final-experiment-what-came-out-28-december-2026-evening) has the details.
+
 **Table 5.** Passages recited word for word, of 32, in the setting of the lesson and in four settings that were in no lesson. All blocks taught, 800 steps, weights in 16 bits where nothing else is said. Qwen3-32B was asked for 8 of the passages in the unseen settings. (By a mistake one request was cut in the lessons from the pool. The one passage that Qwen3-1.7B misses in the first column is this one.)
 
 | Model and lesson | As in the lesson | Another system prompt | After a greeting | After another question | Request in other words | Benchmark (untouched) |
@@ -256,7 +258,7 @@ Over all questions this closes 64% of the gap between a model without the text a
 - Writing a text into a model of 32 billion parameters, 65.5 GB of weights, with one block on a 12 GB card at a time and no gradient between blocks.
 - Teaching a text while the model is rounded, in one pass over the blocks: each learns on what the rounded ones below put out, and a fit of the last matrix serves the lesson and the rounding together. (For rounding alone these ideas are known [9, 45, 46].)
 - A system prompt written into the weights block by block, with a loss on hidden states only.
-- Whole texts taught in varied settings, so that they come back under system prompts and requests that were never taught.
+- Whole texts taught in varied settings, so that they come back in settings of a similar kind that were never taught. (The sealed exam in Section 4 shows where this ends.)
 - The rule of the names: a word's target is the teacher's state only from the point where the student can know which text is meant.
 - Facts written in closed form into both halves of all blocks, with the model's own prompted states as the targets, while a lesson of whole texts stays word for word, in 4 bits on a card with 12 GB.
 - Whole passages written into all blocks by formula, with the model's own questions and its own prompted states as the targets, so that it answers other people's questions about them. (Skim does this for single statements, in one layer, towards targets found by gradient [49].)
