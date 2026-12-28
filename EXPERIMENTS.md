@@ -1076,6 +1076,9 @@ The 160 look-alikes begin like a taught passage. After the lesson in eight setti
 | one request for each passage | 68.3 | 89.2%, 0.063 | 90.2%, 0.030 | 45 | 22 | 63 |
 | eight settings for each passage | 69.0 | 88.8%, 0.077 | 90.2%, 0.029 | 47 | 21 | 63 |
 
+**Reciting and knowing.** SQuAD has 154 questions about these 32 passages. The untaught model answers 33 of them with nothing in its prompt, 136 with the passage in the prompt, and 117 if the true passage was given in the conversation just before. After the lesson in eight settings it answers 39 directly. If it first recites the passage by itself, it answers 121.
+Of the 104 questions that need the passage it has 10 directly and 84 after reciting, exactly as many as the untaught model with the true passage in the same place. After the lesson with one request it is 10 and 71. So the lesson puts the text into the model and does not make it know the content; the model can read it from its own recitation.
+
 **What follows.** The lessons need more variety, and from other authors. Two other models (Claude Sonnet 5.6 and Claude Haiku 5.5), which knew neither our settings nor the exam, wrote 219 wordings of the request, 132 system prompts, 115 openings and 157 earlier exchanges with answers of up to eighty words ([`pool2`](paper/paper6_data/pool2), `settings.py lesson free8`). A lesson still
 has 256 texts, each passage in eight settings, and now the settings are dealt like cards, so that as many as possible occur. The opened exam serves for development from now on. For the final word there is a second one, written by a Claude Fable 5.2 that had seen nothing of all this: 16 system prompts, 16 openings, 16 earlier exchanges, 16 wordings and 160 look-alikes,
 for the 32 passages of the earlier lessons. It is sealed, and nobody has read it. Its SHA-256 fingerprint is
@@ -1158,9 +1161,82 @@ the errors that arrive up to 2.8 times larger.
 The price is ordinary text. English prose moves three times as much as after the first lesson, and 61 of the known facts come back in the place of 77. The benchmark does not
 change (44.7, untouched 45.0). The last layer is the weak point: the error is 27 thousandths in front of it and 86 behind it.
 
-**What it is good for.** The usual lesson is better and shorter on one card. But there a layer can only begin when the one below is finished. Here all layers can learn at the same time, for what enters
-them is known beforehand: first the teacher's states, then also those of the first student. With a card for each layer both lessons together would take about ten minutes and not four and a half hours.
-That has not been tried.
+**Which layers should forgive?** Claude Fable 5.2 went through the saved changes of both students layer by layer. In the lowest eight layers the second lesson does what it is for. There the first student enlarges the errors that arrive: layers 2 to 8 together make them 160 times larger, in squared length. A taught layer is
+most sensitive in the directions in which it reads the lesson, and the errors of the layers below lie in these directions. After the second lesson the errors pass through as they do in the untouched model. In all layers above, the second lesson has a price. The error that a layer makes by itself, on the teacher's clean states,
+becomes 2 to 7 times larger. These own errors add up on the way to the end, and they move ordinary text as well: 42% of the additional movement comes from layers 11 to 22, and 44% from layers 23 to 28.
+
+So the best student takes its lower layers from the second lesson and its upper ones from the first. It needs no further training, for the saved layers are only put together anew ([`paste_layers.py`](paper/paper6_programs/paste_layers.py)):
+
+| Layers from the second lesson | Recited, of 32 | Wrong words, of 2,915 | Error behind layers 27 and 28, thousandths | Unseen prose moves, thousandths |
+|---|---|---|---|---|
+| none | 2 | 236 | 33, 109 | 8.9 |
+| 1 to 4 | 26 | 7 | 11, 35 | |
+| **1 to 8** | **28** | **4** | 12, 39 | 9.8 |
+| 1 to 12 | 26 | 6 | 13, 44 | |
+| all 28 | 19 | 16 | 27, 86 | 22.9 |
+
+(Counted along the true text with a program of Fable's. Ours gives the same counts for the students in the first, third and last line, up to six wrong words.) The divergence in prose is 0.041 for the student in bold. It had been 0.038 after the first lesson and 0.111 after the second. It keeps 77 known facts, as many as the first student; the second one kept 61. In settings that were never taught it recites 13 of 128, where the whole second lesson had brought 43.
+
+### All layers at the same time, joined by equations (28 December 2026)
+
+**One equation for each layer.** The errors that are left in such a lesson add up on the student's way through the layers. A layer that learned on the teacher's clean states has never met them. So a short second pass goes from the first layer to the last, and it takes no training steps. In each layer the matrix that writes the output of the MLP gets one ridge
+equation: what does this layer lack on the states that really reach it, on the lesson, on ordinary text and on the protected requests? The next layer then receives what the corrected one puts out. It is the last fit that our lessons in 4 bits have after every rounding (`--rule refit`, paper 6, Section 3), so it needs no new program: `sweep --method measure --memory STUDENT --bits 8 --rule refit`.
+(With 8 bits the rounding itself does nothing that matters. With 4 bits the same pass makes the model that is wanted in the end.)
+
+| Error behind layer, thousandths | 4 | 8 | 12 | 16 | 20 | 24 | 27 | 28 | Recited, of 32 |
+|---|---|---|---|---|---|---|---|---|---|
+| teacher's states only (the first student) | 3.1 | 10.5 | 17.2 | 27.9 | 47.9 | 48.5 | 33.2 | 110 | 2 |
+| lowest eight layers from the forgiving lesson | 1.3 | 3.7 | 5.1 | 7.8 | 12.3 | 14.1 | 11.8 | 39 | 28 |
+| **the first student, and one equation for each layer** | 1.6 | 2.5 | 3.2 | 3.2 | 3.4 | 3.4 | 2.9 | **7.1** | **32** |
+| the equations alone, without a lesson before | 14.1 | 21.7 | 23.0 | 22.2 | 40.6 | 47.2 | 31.4 | 101 | 0 |
+
+The price is small. The divergence in prose is 0.045 (0.038 after the parallel lesson alone), 75 known facts are kept (77), and the benchmark stays where the untouched model has it, at 45.3. The lesson had one request for each passage, so other settings bring little back, as always: 13 of 32 under another system prompt, and none after a greeting, after another question or in other words.
+
+In 4 bits it is the same: 32 of 32, all words right, with a divergence of 0.098 in prose, 72 known facts and a benchmark of 41.7. Rounding alone costs this small model 0.058 and brings it to 40.7. Whoever wants the model in 4 bits needs such a pass in any case, and it repairs the parallel lesson on the way.
+
+**Why so little is enough.** Claude Fable 5.2 read the reason from the log. Each equation takes away only about 14% of its layer's squared error. But it does so in every layer, and on the errors that really arrive. Say a layer makes the error o by itself and passes on what arrives g times as large. Then the error behind it is
+u (g e + o), where e is the error in front of it and u the share that the equation leaves. With the o and g of this student and without equations (u = 1) the formula gives 68 thousandths behind the last layer. With u = 0.86 it gives the 7 that we measured. So the equations keep the errors from growing on the way, and the lesson itself
+is in the layers already. The same equations alone, without a lesson before them, recite nothing: 67% of the words are right, and ordinary text moves 3.7 times as far. (That agrees with paper 5, where one equation for each layer wrote 32 passages into this model as long as nothing else was protected, and none with ordinary text at full weight.)
+
+What is known: fits of one layer after the other, from the states that really arrive to the clean output of the original network, have repaired compressed networks since 2015 ([Zhang and others](https://arxiv.org/abs/1505.06798), [He and others](https://arxiv.org/abs/1707.06168)), finished student networks
+([Li and others](https://arxiv.org/abs/1812.01839)) and pruned language models ([Li, Dong and Lei](https://arxiv.org/html/2407.19126)). Blocks are also taught in parallel on the teacher's states, and then a training of the whole model joins them ([Puzzle](https://arxiv.org/html/2411.19146)). We found no report in which layers taught in parallel are joined by such a pass, and none that writes a
+text into a language model in these two steps.
+
+**The full lesson.** The lesson above is the small one, 32 passages with one request each. Now the 256 texts, each passage in eight settings, with whole matrices and 800 steps for every layer, as many as in the usual sweep:
+
+| Qwen3-0.6B, all 28 layers | Lesson texts recited, of 256 | Never taught, of 128 | Error behind the last layer, thousandths | Prose, divergence | Known facts kept, of 121 |
+|---|---|---|---|---|---|
+| all layers at once, on the teacher's states | 1 | 0 | 108 | 0.029 | |
+| ... then one equation for each layer | 156 | 63 | 28 | 0.044 | 79 |
+| ... with ordinary text at half its weight in the equations | 203 | 90 | 20 | 0.056 | 76 |
+| ... at 0.3 of its weight | 226 | 100 | 16 | 0.067 | 73 |
+| **... then 100 steps for each layer on the student's own path, and the equation** (`--begin`) | **237** | **111** | 17 | **0.037** | |
+| one layer after the other as usual, 800 steps | 246 | 123 | 9 | 0.039 | 74 of 116 |
+
+![Error behind each layer for lessons that all layers learn at once](paper/figs/parallel.png)
+
+In 4 bits the equations bring 132 texts back, and 222 with ordinary text at 0.3 (divergence 0.102 and 0.134). Adapters of rank 64, taught in this way, are too coarse for it: 0 of 256 before and after the equations, with 88% of the words right. Claude Fable 5.2 had foretold 185 texts, 80 in new settings and a divergence of 0.040 for the second line, and that less weight
+for ordinary text would help most; for the adapters it had expected 130.
+
+So the long part of a lesson can be done in all layers at once, or in any order, on as many cards as there are, and it can stop and go on in every layer by itself. What needs the order from below is a short pass: an eighth of the steps for a lesson of this size, and only equations for the small one. It has been tried on one card, one layer after the other, where
+it takes about as long as the usual sweep.
+
+### How much room does a lesson use? (28 December 2026)
+
+An adapter of rank 64 changes a matrix in 64 directions. Whole matrices may use all of theirs, so the lesson with whole matrices shows how many directions a layer takes if nothing limits it (Qwen3-0.6B, all 28 layers, 256 texts, rule of the names;
+[`share_room.py`](paper/paper6_programs/share_room.py)). This many hold half of a matrix's change, as a sum of squares (medians over the layers):
+
+| Layers | Queries | Keys | Values | Output of the attention | MLP, gate | MLP, up | MLP, down | Share of the whole change |
+|---|---|---|---|---|---|---|---|---|
+| 1 to 9 | 57 | 51 | 53 | 49 | 184 | 171 | 89 | 11% |
+| 10 to 19 | 65 | 60 | 60 | 84 | 156 | 152 | 98 | 27% |
+| 20 to 28 | 53 | 55 | 68 | 94 | 160 | 143 | 76 | **62%** |
+
+Nine tenths of the change take 290 to 650 directions. The number of directions hardly depends on the depth. The size of the change does: the last nine layers hold 62% of it.
+
+So a small room should go to the upper layers, and to the MLPs. The idea of 27 December was the same: "give the more relevant layers more space to fit the data". If the 40 million numbers of rank 64 are shared out so that as much of this change as possible is kept, they keep 53% of it. The same rank
+everywhere keeps 41%. The matrices of the lowest nine layers then get 2 to 29 directions on average, and in the last nine layers the output of the attention and the MLP get 142 to 191. With the numbers of rank 128 it is 67% in the place of 57%.
+Whether a lesson with ranks like these (`sweep --ranks`) also recites more than one with the same rank everywhere is the next test.
 
 ### Knowing a text (27 December 2026)
 

@@ -1,7 +1,7 @@
 """How the error grows from block to block, for lessons that differ in what enters a block: the teacher's states, those of an earlier student, a mixture, or the student's own path as usual.
   inputs_figure.py collect DATA.jsonl NAME=RUN_FOLDER ...      reads runs of c/sweep: what they recited, and for each block the error behind it on the student's path (left), and on the states it was taught on, before and after (lacks, alone)
-  inputs_figure.py draw DATA.jsonl OUT.png "TITLE: NAME|label, NAME|label" ...      one panel for each group of runs; the first two runs of the first panel are drawn in all of them"""
-import csv, json, re, sys
+  inputs_figure.py draw DATA.jsonl OUT.png "TITLE: NAME|label, NAME|label" ...      one panel for each group of runs; the first two runs of the first panel are drawn in all of them (APART=1: every panel has its own runs)"""
+import csv, json, os, re, sys
 from pathlib import Path
 
 
@@ -22,15 +22,15 @@ def draw(data, out, panels):
     plt.rcParams.update({"font.family": ["Fira Sans", "Ubuntu", "Noto Sans", "DejaVu Sans"], "font.size": 9.5, "text.color": INK, "xtick.color": INK2, "ytick.color": INK2, "axes.edgecolor": "#cccccc"})
     R = {x["run"]: x for x in map(json.loads, open(data, encoding="utf-8"))}; groups = []
     for p in panels: title, runs = p.split(":", 1); groups.append((title, [x.strip().split("|") for x in re.split(r",\s*(?=\w+\|)", runs)]))
-    always = groups[0][1][:2]; f, axes = plt.subplots(1, len(groups), figsize=(max(3.9 * len(groups) + .5, 6.4), 4.9), sharey=True, squeeze=False); f.subplots_adjust(left=.62 / (3.9 * len(groups) + .5), right=.985, top=.70, bottom=.105, wspace=.07)
+    always = [] if os.environ.get("APART") else groups[0][1][:2]; f, axes = plt.subplots(1, len(groups), figsize=(max(3.9 * len(groups) + .5, 6.4), 4.9), sharey=True, squeeze=False); f.subplots_adjust(left=.62 / (3.9 * len(groups) + .5), right=.985, top=.70, bottom=.105, wspace=.07)
     for ax, (title, runs) in zip(axes[0], groups):
         for (name, label), colour in zip(always + [x for x in runs if x not in always], BASE + MORE):
-            r = R[name]; new = r["never_taught"]; ax.plot(range(1, len(r["left"]) + 1), [1000 * v for v in r["left"]], color=colour, lw=2, solid_capstyle="round", zorder=3 if colour in BASE else 4,
+            r = R[name]; new = r["never_taught"]; ax.plot(range(1, len(r["left"]) + 1), r["left"], color=colour, lw=2, solid_capstyle="round", zorder=3 if colour in BASE else 4,
                                                           label=f"{label}: {r['exact']} of {r['texts']}" + (f", {sum(new.values())} of {32 * len(new)}" if new else ""))
-        ax.set_yscale("log"); ax.set_ylim(1.5, 480); ax.set_yticks([2, 5, 10, 20, 50, 100, 200], ["2", "5", "10", "20", "50", "100", "200"]); ax.minorticks_off(); ax.set_xlim(1, len(r["left"]) + .3); ax.set_xticks([1, 5, 10, 15, 20, 25, len(r["left"])]); ax.grid(axis="y", color=GRID, lw=.8); ax.tick_params(length=0)
+        ax.set_yscale("log"); ax.set_ylim(.0015, .48); ax.set_yticks([.002, .005, .01, .02, .05, .1, .2], ["0.002", "0.005", "0.01", "0.02", "0.05", "0.1", "0.2"]); ax.minorticks_off(); ax.set_xlim(1, len(r["left"]) + .3); ax.set_xticks([1, 5, 10, 15, 20, 25, len(r["left"])]); ax.grid(axis="y", color=GRID, lw=.8); ax.tick_params(length=0)
         for s in ("top", "right", "left"): ax.spines[s].set_visible(False)
-        ax.legend(loc="lower left", bbox_to_anchor=(-.02, 1.0), frameon=False, fontsize=8.6, handlelength=1.3, labelspacing=.32, borderaxespad=.2); ax.set_title(title, loc="left", fontsize=10.5, color=INK, y=1.02 + .062 * (2 + sum(x not in always for x in runs))); ax.set_xlabel("Layer", color=INK2)
-    axes[0][0].set_ylabel("Error behind the layer, thousandths of the state's square", color=INK2)
+        ax.legend(loc="lower left", bbox_to_anchor=(-.02, 1.0), frameon=False, fontsize=8.6, handlelength=1.3, labelspacing=.32, borderaxespad=.2); ax.set_title(title, loc="left", fontsize=10.5, color=INK, y=1.02 + .062 * (len(always) + sum(x not in always for x in runs))); ax.set_xlabel("Layer", color=INK2)
+    axes[0][0].set_ylabel("Error L after the layer", color=INK2)
     f.savefig(out, dpi=170); print(out)
 
 
