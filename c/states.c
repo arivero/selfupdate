@@ -19,6 +19,67 @@ States states_new(long texts, const long *len, long width, int on_card)
     s.h = (on_card ? card : ram)((size_t)s.rows * width);
     return s;
 }
+States states_short(long texts, const long *len, long width)
+{
+    if (width % 2) { fprintf(stderr, "states of %ld numbers cannot be kept in the short form\n", width); exit(1); }
+    States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long)), .half = 1};
+    for (long i = 0; i < texts; i++) s.start[i] = s.rows, s.len[i] = len[i], s.rows += len[i];
+    s.h = ram((size_t)s.rows * (width / 2 + 1));
+    return s;
+}
+/* Short states travel to the card and back as they are and change their form there, so they need half of the time on the way. */
+static float *halfway(size_t n)
+{
+    static float *room;
+    static size_t have;
+    if (n > have) drop(room), room = card(have = n);
+    return room;
+}
+void states_out(const States *s, long row, float *x, long rows, long width)
+{
+    const size_t wide = s->half ? width / 2 + 1 : width;
+    const float *y = s->h + row * wide;
+    if (!s->half) { move(x, y, rows * wide); return; }
+    if (is_card(x)) {
+        const float *there = is_card(y) ? y : halfway(rows * wide);
+        if (there != y) move((float *)there, y, rows * wide);
+        lengthen_rows(x, there, rows, width);
+        return;
+    }
+#pragma omp parallel for schedule(static)
+    for (long r = 0; r < rows; r++) {
+        const float *from = y + r * wide;
+        const _Float16 *h = (const _Float16 *)(from + 1);
+        for (long j = 0; j < width; j++) x[r * width + j] = from[0] * h[j];
+    }
+}
+void states_in(States *s, long row, const float *x, long rows, long width)
+{
+    const size_t wide = s->half ? width / 2 + 1 : width;
+    float *y = s->h + row * wide;
+    if (!s->half) { move(y, x, rows * wide); return; }
+    if (is_card(x)) {
+        float *there = is_card(y) ? y : halfway(rows * wide);
+        shorten_rows(there, x, rows, width);
+        if (there != y) move(y, there, rows * wide);
+        return;
+    }
+#pragma omp parallel for schedule(static)
+    for (long r = 0; r < rows; r++) {                   /* as shorten_rows() does it on the card */
+        const float *a = x + r * width;
+        float *to = y + r * wide, high = 0;
+        _Float16 *h = (_Float16 *)(to + 1);
+        for (long j = 0; j < width; j++) high = fabsf(a[j]) > high ? fabsf(a[j]) : high;
+        to[0] = high > 0 && high < INFINITY ? ldexpf(1, ilogbf(high) - 14) : 1;
+        for (long j = 0; j < width; j++) h[j] = a[j] / to[0];
+    }
+}
+void states_copy(States *to, long at, const States *from, long row, long rows, long width)
+{
+    if (to->half != from->half) { fprintf(stderr, "states of two forms\n"); exit(1); }
+    const size_t wide = to->half ? width / 2 + 1 : width;
+    move(to->h + at * wide, from->h + row * wide, rows * wide);
+}
 States states_file(long texts, const long *len, long width, const char *folder)
 {
     States s = {.texts = texts, .start = malloc((texts + 1) * sizeof(long)), .len = malloc((texts + 1) * sizeof(long))};
@@ -40,7 +101,7 @@ void embed(const Model *m, States *s, long text, const int *ids, const long *row
     float *x = malloc(n * H * sizeof *x);
     for (long r = 0; r < n; r++) tensor_read(e, ids[rows ? rows[r] : r] * H, H, x + r * H);
     if (m->lift != 1) for (long i = 0; i < n * H; i++) x[i] *= m->lift;
-    move(s->h + s->start[text] * H, x, n * H);
+    states_in(s, s->start[text], x, n, H);
     free(x);
 }
 long next_batch(const Block *b, const Tape *t, const States *s, long i, long *start, Batch *n)
@@ -68,10 +129,10 @@ void climb(const Block *b, Tape *t, States *s)
     Batch n;
     for (long i = 0; i < s->texts; i += n.texts) {
         next_batch(b, t, s, i, start, &n);
-        move(t->x, s->h + s->start[i] * H, n.rows * H);
+        states_out(s, s->start[i], t->x, n.rows, H);
         t->label = label ? label + s->start[i] : NULL;
         forward(b, t, &n);
-        move(s->h + s->start[i] * H, t->y, n.rows * H);
+        states_in(s, s->start[i], t->y, n.rows, H);
     }
     fast(0);
     t->label = label;
@@ -89,7 +150,7 @@ void uses(const Block *b, Tape *t, const States *s, const float *w, float *const
     Batch n;
     for (long i = 0; i < s->texts; i += n.texts) {
         next_batch(b, t, s, i, start, &n);
-        move(t->x, s->h + s->start[i] * H, n.rows * H);
+        states_out(s, s->start[i], t->x, n.rows, H);
         forward(b, t, &n);
         move(t->sb, w + s->start[i], n.rows);
         add_readers(b, t, &n);
@@ -108,7 +169,7 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
     for (long i = 0; i < s->texts; i += n.texts) {
         next_batch(b, t, s, i, start, &n);
         const long from = s->start[i];
-        move(t->x, s->h + from * H, n.rows * H);
+        states_out(s, from, t->x, n.rows, H);
         fast(quick);                                    /* also for the sums: with so many rows the rounding of single factors averages out, far below the ridge that is added to them */
         if (gram[3] || lack) forward(b, t, &n);
         else forward_to_mlp(b, t, &n);                  /* the last matrix's inputs are not asked for */
@@ -125,7 +186,7 @@ void grams(const Block *b, Tape *t, const States *s, const States *y, const floa
             gemm(1, 0, in[k].n, in[k].n, n.rows, 1, in[k].x, in[k].n, in[k].x, in[k].n, 1, gram[k], in[k].n);
         }
         if (!lack) continue;
-        move(t->x, y->h + from * H, n.rows * H), weigh(t->y, t->x, t->y, t->sb, n.rows, H);
+        states_out(y, from, t->x, n.rows, H), weigh(t->y, t->x, t->y, t->sb, n.rows, H);
         gemm(1, 0, b->units, H, n.rows, 1 / b->branch, t->m, b->units, t->y, H, 1, lack, H);
     }
     fast(0), finish(), drop(root), free(start);
@@ -134,8 +195,8 @@ void sizes(Tape *t, const States *a, const States *b, long H, float *out)       
 {
     for (long r = 0, n; r < a->rows; r += n) {
         n = a->rows - r < t->rows ? a->rows - r : t->rows;
-        move(t->x, a->h + r * H, n * H);
-        if (b) move(t->y, b->h + r * H, n * H);
+        states_out(a, r, t->x, n, H);
+        if (b) states_out(b, r, t->y, n, H);
         apart(t->sb, t->x, b ? t->y : NULL, n, H);
         move(out + r, t->sb, n);
     }

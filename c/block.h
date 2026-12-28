@@ -46,7 +46,7 @@ typedef struct {
     float *pos, *cs;
     float *own;                         /* room for the attention's gradients, if the MLP's arrays are too small for them */
     int dp_too;                         /* and is that of its weights an array of its own? */
-    float *brief, *rest;                /* room for the brief form of one input, or its two halves, and which one it is */
+    float *brief, *rest;                /* room for the brief form of one input, or its two halves, or of both factors of a gradient; and which one it is */
     const float *brief_of;
     int halves;                         /* products with W by halves: see block_halves() */
     /* for experts: every token has `active` places among the visits, which are sorted by expert */
@@ -87,8 +87,9 @@ void forward_each(const Block *b, Tape *t, float *K, float *V, long room, long t
 void backward(Block *b, Tape *t, const Batch *n);
 /* From now on the matrices whose bit is set in `which` learn themselves, in 32 bits where they lie, and no adapters. backward() makes Adam's step for each of them, with
  * t->rate and as step number t->step, as soon as nothing needs its old numbers any more. So there is one gradient on the card at a time. And the end of that; what they
- * have learned stays. For blocks with one MLP. */
-void matrices_learn(Block *b, Tape *t, unsigned which);
+ * have learned stays. For blocks with one MLP. With `brief_too` all products of these steps have brief factors, as after block_brief(): the brief form of a matrix is made
+ * anew after each of its steps, and what it learns still adds up in 32 bits. */
+void matrices_learn(Block *b, Tape *t, unsigned which, int brief_too);
 void matrices_done(Block *b, Tape *t);
 /* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own, and b->extra is set before */
 void adapters_new(Block *b, long rank, long rank_experts, float scale, unsigned which);

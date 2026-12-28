@@ -23,14 +23,14 @@ static void check(cublasStatus_t e, const char *what)
 }
 
 /* ---------------------------------------------------------------- memory */
-struct Piece { float *at; double gb; int host; struct Piece *next; };
+struct Piece { float *at; size_t n; double gb; int host; struct Piece *next; };
 static struct Piece *pieces;
 static double in_use, most, top, base, limit = 1e9;
 
 static float *keep(float *at, size_t n, int host)
 {
     struct Piece *p = (struct Piece *)malloc(sizeof *p);
-    p->at = at; p->gb = n * 4e-9; p->host = host; p->next = pieces;
+    p->at = at; p->n = n ? n : 1; p->gb = n * 4e-9; p->host = host; p->next = pieces;
     pieces = p;
     if (!host && (in_use += p->gb) > most) most = in_use;
     if (in_use > top) top = in_use;
@@ -101,7 +101,7 @@ void drop(float *x)
 int is_card(const float *x)
 {
     const struct Piece *p = pieces;
-    while (p && p->at != x) p = p->next;
+    while (p && (x < p->at || x >= p->at + p->n)) p = p->next;          /* x may point into the middle of an array */
     return p && !p->host;
 }
 double card_peak(void) { return most; }
@@ -598,6 +598,33 @@ __global__ void apart_k(float *out, const float *a, const float *b, long d)
     if (!threadIdx.x) out[r] = q;
 }
 void apart(float *out, const float *a, const float *b, long rows, long d) { apart_k<<<rows, CREW>>>(out, a, b, d); }
+
+__global__ void shorten_rows_k(float *y, const float *x, long d)
+{
+    __shared__ float pool[CREW];
+    const float *a = x + (size_t)blockIdx.x * d;
+    float *to = y + (size_t)blockIdx.x * (d / 2 + 1), high = 0;
+    __half *h = (__half *)(to + 1);
+    ALONG(j, d) high = fmaxf(high, fabsf(a[j]));
+    pool[threadIdx.x] = high;
+    __syncthreads();
+    if (!threadIdx.x) {
+        for (int i = 1; i < CREW; i++) high = fmaxf(high, pool[i]);
+        pool[0] = to[0] = high > 0 && high < INFINITY ? ldexpf(1.f, ilogbf(high) - 14) : 1;
+    }
+    __syncthreads();
+    const float one = 1 / pool[0];
+    ALONG(j, d) h[j] = __float2half(one * a[j]);
+}
+void shorten_rows(float *y, const float *x, long rows, long d) { if (rows) shorten_rows_k<<<rows, CREW>>>(y, x, d); }
+__global__ void lengthen_rows_k(float *x, const float *y, long d)
+{
+    const float *from = y + (size_t)blockIdx.x * (d / 2 + 1), scale = from[0];
+    const __half *h = (const __half *)(from + 1);
+    float *to = x + (size_t)blockIdx.x * d;
+    ALONG(j, d) to[j] = scale * __half2float(h[j]);
+}
+void lengthen_rows(float *x, const float *y, long rows, long d) { if (rows) lengthen_rows_k<<<rows, CREW>>>(x, y, d); }
 
 __global__ void agree_k(float *out, const float *x, const float *y, const float *where, long k, long d)
 {

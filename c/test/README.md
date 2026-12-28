@@ -4,7 +4,7 @@ The programs in [`c`](../README.md) contain their own derivatives, solver, round
 without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
 numbers.
 
-## The sixteen checks
+## The 23 checks
 
 | Program | What is compared with what | Passes if |
 |---|---|---|
@@ -20,6 +20,10 @@ numbers.
 | `rounding_on_card.py` | a matrix of 17,408 × 5,120 rounded with error feedback on the card, with the same on the processor; also how long both take | more than 95% of the numbers are the same, and the errors of the products differ by less than 2% |
 | `learn_against_torch.py` | what `say --learn` writes into a model that is told two facts, takes a nap, is told a third one and takes another nap, with all directions kept: into the attention's output matrix, the MLP's last one and both, with texts that are taught along, texts that stay, a question that fits two facts and a fact that corrects another one; and a slim memory with the best one of its size | 5 parts in 100,000 for the MLP and 1 in 1,000 for the attention on a processor (0.5 and 10% on a card, where whole texts pass in 10 binary digits); texts that stay are hit by less than a ten-thousandth of what would hit them otherwise; the slim change loses at most 1.3 times what the best one loses, and the slim protection comes within 5 to 10% of the exact one |
 | `modules.py` | memories that lie beside the weights, with the same memories added into them | the same answers |
+| `shares.py` | lessons with a rank for every layer and matrix (`--ranks FILE`): the same rank everywhere with the list form and with `--rank`, and uneven ranks | the same adapters, byte for byte; an adapter with exactly the ranks of the file, which recites as at the end of its lesson |
+| `short_states.py` | a memory measured, and a lesson with rounding taught, with states that wait in 16 bits (`--states short`) and in 32; the same after a stop; and the program without this option with an earlier one | errors after the layers within 0.0001, lessons within a few per cent; the same files, byte for byte, after a stop and without the option |
+| `base.py` | a lesson for a rounded model (`--base`), with the same lesson in a model folder that holds the rounded weights as ordinary numbers; then two such modules at once, in `sweep` and in `say`, in both orders | the same errors and the same adapters, byte for byte; the same number of recited texts |
+| `begin.py` | lessons that all blocks had at the same time, joined in two ways: measured with `--memory` while `--rule refit` fits each block's last matrix, and as a lesson of no steps that begins there (`--begin FOLDER --steps 0`); with whole matrices, with adapters, and in 4 bits with the matrices in place | the same errors behind every block (1%, and 5% in 4 bits, where one number that rounds the other way changes all that follow); the equations leave less than the lesson alone, and some steps on the own path less again |
 | `told.py` | a fact told to `say --learn`: the answers of that program with those of one that has only the saved module, one that reads its diary, and one that has some packed layers wait in main memory; a program that forgot one of two facts with one that never heard it; and how many words of its own earlier answers it still says, without and with `--keep` | the same answers; the same module, byte for byte |
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
 | `asked.py` | a lesson with lines that are only asked at the end, with the same one without them | the same files, byte for byte, and a count for each setting |
@@ -35,7 +39,7 @@ numbers.
 From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
 
 ```bash
-make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # fifteen, on the processor
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # 22 of them, on the processor
 make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
 ```
 

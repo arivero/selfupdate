@@ -4,10 +4,15 @@
 #include "block.h"
 #include "model.h"
 
-typedef struct { long texts, rows, *start, *len; float *h; } States;    /* text i has len[i] rows from row start[i] */
+typedef struct { long texts, rows, *start, *len; float *h; int half; } States;          /* text i has len[i] rows from row start[i]. half: each number has 16 bits, see shorten_rows() in ops.h */
 
 States states_new(long texts, const long *len, long width, int on_card);
 States states_file(long texts, const long *len, long width, const char *folder);        /* in a nameless file of this folder */
+States states_short(long texts, const long *len, long width);           /* in main memory with 16 bits for each number, half of the room */
+/* Rows of the states to an array of 32-bit numbers on the card or in main memory, and back; and from one set of states to another one of the same form. */
+void states_out(const States *s, long row, float *x, long rows, long width);
+void states_in(States *s, long row, const float *x, long rows, long width);
+void states_copy(States *to, long at, const States *from, long row, long rows, long width);
 void embed(const Model *m, States *s, long text, const int *ids, const long *rows);     /* first states: the tokens' own vectors */
 void climb(const Block *b, Tape *t, States *s);                         /* all states through the block */
 void climb_quickly(int on);             /* from now on a card may round the factors of its products to 10 binary digits there (TF32) */

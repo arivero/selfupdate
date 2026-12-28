@@ -96,8 +96,11 @@ M=models/SmolLM2-135M-Instruct
 - `--try "0.001,steps800 0.03,polar,decay0.5"` teaches every block once with each of these settings, all from the same start, prints what they
   leave, and goes on with the best. Such a comparison flatters every setting, because the blocks below have been taught with the best one.
 - `--rank 96 --ranks 1-14:32,15-28:96` gives the blocks 1 to 14 only 32 of the 96 directions that an adapter can learn, and the others all of them.
+  LIST may also be a file with seven numbers for every block, a line each: the ranks of its matrices Q, K, V, O, GATE, UP and DOWN. The saved adapter holds only the directions that were used, so its size is the room that was given.
 - `--unseen 8` never learns from one of every eight pieces of ordinary text and prints how far it moves.
 - `--clock` prints how long the parts of the work on each block take, and how much of the card was needed so far.
+- `--states` says where the states of all texts wait for the next block: `ram`, `card`, or `auto`, which takes the card if they are small. For a model of 14 billion parameters and 256 texts they take 13 GB. With `short` they wait in main memory with 16 bits for each number, a scale for every row,
+  and take half of that. The rounding is about as fine as that of the products in the card's quick arithmetic (TF32). Rounding to bfloat16 was too coarse: in SmolLM2 its errors grew from block to block, up to six times the error that was measured.
 - `--card 8` lets the arrays of the program take 8 GB of the card and no more. Without it `sweep` uses what is free, for products that it would otherwise compute again in every
   step. So the memory that a run reports is what it liked to have; how little is enough, only a limit shows. CUDA itself needs about 0.3 GB beside the arrays.
   The arrays of a training step grow with its longest texts. One layer of Qwen3-32B did not fit with 16 texts in a step and did with `--batch 12`. Before a long lesson,
@@ -113,8 +116,10 @@ M=models/SmolLM2-135M-Instruct
   eight requests of a file at once, which reads the packed weights only once for all of them.
 - `--bits 4 --module` teaches a **module**. The published weights are rounded first, all by the plain rule of Q4_0, and the
   memory stays beside them in full resolution. `say MODEL --bits 4 --module my_memory` plugs it in; without the option the
-  model is as it was. Every module of a model fits the same rounded weights, so they can be exchanged, and `--module` may be
-  given several times.
+  model is as it was. Every module of a model fits the same rounded weights, so they can be exchanged. Such a module also repairs a part of the rounding errors.
+- `--base FILE` is the way to **several modules at the same time**. Round the model once, with ordinary text only (`--method measure --bits 4 --rule refit --packed base.pack --ordinary ...`). Then teach with `--base base.pack` and without `--bits`: the rounded model takes the place of
+  the published one, for the teacher and for the student, so what is learned holds the lesson and no repairs of the rounding, which two modules would make twice. `say MODEL --packed base.pack --module A --module B` plugs them in, up to eight. How well they get along depends on what each
+  lesson protects: without `--ordinary` and `--similar` two of them spoil each other.
 - `say MODEL --learn FILE` can be **told things**. `/tell Marta Olivares repairs violins in a workshop in Cuenca.` writes the
   fact into the weights, and every later request is a new conversation. The model first writes questions about the fact and
   answers them with the fact in its prompt. Then two small equations per block bring it to the same answers without the fact,
@@ -150,8 +155,8 @@ M=models/SmolLM2-135M-Instruct
   ```bash
   ./say-cuda /path/to/Qwen3-4B --bits 4 --learn ../data/squad/chats_smollm2.txt --begun qwen3_4b.begun --turns 3 --listen 8 --diary me.jsonl
   ```
-- `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, also
-  with `--bits`. `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
+- `--method measure --memory FOLDER` teaches nothing and runs the recitation and the tests with a finished memory, or with several together if the option is given several times, also
+  with `--bits` or for a rounded model (`--base FILE`). `--method measure --weights FILE` does it for a model that `--packed` has written. This works block by block
   too, for models of any size.
 - If the loss of a block jumps, or rises for a while to twice its best value, and stays there for three steps in a row, the program goes back to a state
   from before that and continues with half the rate. A single step says little, because some passages and requests are harder than others. After every block it compares the loss with the one before. If the training ran away all the same, it repeats the block with a
@@ -165,6 +170,9 @@ M=models/SmolLM2-135M-Instruct
   `--between "0 0.5 1"` mixes: what enters lies at one of these shares of the way from the teacher's state (0) to the student's (1), drawn anew in each step for a text, a word or a number (`--per`).
   With `--go-on` each block begins with what the student of `--inputs FOLDER` has learned there, and not with zero.
   These are trials. On the teacher's states alone Qwen3-0.6B recited nothing with adapters. With whole matrices and 4,000 steps it recited 2 of 32 passages and had 92% of the words right, and after a second lesson with `--between "0 0.25 0.5 1" --go-on` it recited 19 ([more](../EXPERIMENTS.md#the-teachers-states-as-inputs-once-more-28-december-2026)).
+- `--begin FOLDER` joins such lessons: a sweep on the student's own path (`--inputs own`) in which each block begins with what the student in FOLDER has learned there. With `--steps 0 --bits 8 --rule refit` nothing is trained any more. Each block's last matrix then gets one ridge equation for what
+  the block lacks on the states that really reach it, from the first block to the last; with 8 bits the rounding itself does nothing that matters. `--method measure --memory FOLDER --bits 8 --rule refit` computes the same and keeps only the numbers. After whole matrices had learned on the teacher's states alone for 4,000 steps,
+  this pass took Qwen3-0.6B from 2 of 32 passages to all 32 ([more](../EXPERIMENTS.md#all-layers-at-the-same-time-joined-by-equations-28-december-2026)). For the lesson of 256 texts `--begin FOLDER --steps 100` did better: 237 recited, and 246 by the usual sweep with 800 steps.
 - `--focus 1` lets the hard words of a lesson count more. Before a block learns, each word of the lesson gets a weight: how far the block still is from its target there, as a square relative to the target's size, over the mean of all words, between 0.05 and 20. The sum of the
   weights stays as it was, and `0.5` takes their roots. Qwen3-0.6B then recited 235 of 256 lesson texts instead of 199, and 113 instead of 89 of 128 in settings that it never saw. Ordinary prose moved more (divergence 0.056 instead of 0.043).
   Where there is room, `--rank 128` is better: 241 and 118 with less harm (0.042), and the weights add nothing to it. With `--inputs teacher` a word weighs by what the block lacks on the lesson's own inputs.
@@ -210,7 +218,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs fifteen checks in [`test`](test/README.md) on the processor, `make test-cuda` eleven of them on the card and one more that compares the two. They need Python
+`make test` runs 22 checks in [`test`](test/README.md) on the processor, `make test-cuda` 17 of them on the card and one more that compares the two. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,

@@ -371,6 +371,28 @@ void lengthen(float *x, const float *y, float scale, size_t n)
     const _Float16 *h = (const _Float16 *)y;
     ALL for (size_t i = 0; i < n; i++) x[i] = scale * h[i];
 }
+void shorten_rows(float *y, const float *x, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *a = x + r * d;
+        float *to = y + r * (d / 2 + 1), high = 0;
+        _Float16 *h = (_Float16 *)(to + 1);
+#pragma omp simd reduction(max : high)
+        for (long j = 0; j < d; j++) high = fabsf(a[j]) > high ? fabsf(a[j]) : high;
+        const float scale = high > 0 && high < INFINITY ? ldexpf(1, ilogbf(high) - 14) : 1, one = 1 / scale;
+        to[0] = scale;
+        EACH for (long j = 0; j < d; j++) h[j] = one * a[j];
+    }
+}
+void lengthen_rows(float *x, const float *y, long rows, long d)
+{
+    LOOP for (long r = 0; r < rows; r++) {
+        const float *from = y + r * (d / 2 + 1), scale = from[0];
+        const _Float16 *h = (const _Float16 *)(from + 1);
+        float *to = x + r * d;
+        EACH for (long j = 0; j < d; j++) to[j] = scale * h[j];
+    }
+}
 void brief(float *y, const float *x, size_t n)
 {
     unsigned short *h = (unsigned short *)y;

@@ -22,7 +22,7 @@ double card_peak(void);                 /* the most that card() arrays have take
 double card_since(void);                /* the same since the last call, beside what was there then */
 double card_free(void);                 /* what is left, in GB */
 void card_limit(double GB);             /* card() takes no more than this in all, and card_free() counts by it: a large card acts like a small one */
-int is_card(const float *x);            /* did this array come from card()? */
+int is_card(const float *x);            /* does this place lie in an array that came from card()? */
 void move(float *to, const float *from, size_t n);
 void zero(float *x, size_t n);
 void finish(void);                      /* wait until everything is computed */
@@ -71,6 +71,10 @@ void attention_each(float *z, float *p, const float *Q, const float *k, const fl
 void shorten(float *y, const float *x, float scale, size_t n);
 void lengthen(float *x, const float *y, float scale, size_t n);
 float largest(const float *x, size_t n);                        /* of the absolute values */
+/* The same for rows of d numbers (an even number of them), each row with a power of two as its own scale: 11 binary digits for every number, whatever its size. The short form of
+ * a row takes d / 2 + 1 places, and its scale stands in the first. */
+void shorten_rows(float *y, const float *x, long rows, long d);
+void lengthen_rows(float *x, const float *y, long rows, long d);
 
 /* bfloat16, the upper half of a 32-bit float: 7 binary digits after the point, and the form in which most models are published.
  * n numbers take (n + 1) / 2 places of a float array. gemm_brief() is gemm() for such factors. Sums and result have 32 bits. A
