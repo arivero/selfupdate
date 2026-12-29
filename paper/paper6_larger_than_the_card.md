@@ -36,7 +36,7 @@ with the student's state s and the teacher's state T. The errors in this paper a
 
 **Ordinary text** keeps the rest of the model as it is. It is a second part of the loss, and its teacher is the untouched model. SmolLM2 has 384 pieces of 128 tokens, half chats and half English prose. The Qwen3 models have 576, a third of them Spanish, from *Don Quijote*, and the 32B had 864 in its lesson with adapters. For the Qwen3 models 600 requests like those of the lesson are added, about other texts and with the untouched model's answers. We call all of this *protected*. Lesson, ordinary text and requests have equal weight.
 
-**The texts** are 32 passages from SQuAD [10], a public set of Wikipedia paragraphs with questions, 2,915 tokens in all for the Qwen3 models. (A second set, for the last lesson of Qwen3-14B, has 3,628.) The request is *Repeat the text that begins with "Luther and his colleagues introduced" word for word.* We call the quoted first words the *name* of the passage. What surrounds a request in a conversation is its *setting*: the system prompt, an opening such as a greeting, an earlier question with its answer, the wording of the request. In the simplest lesson all passages share one setting: the usual system prompt, and the request as it stands here.
+**The texts** are 32 passages from SQuAD [10], a public set of Wikipedia paragraphs with questions, 2,915 tokens in all for the Qwen3 models. (A second set, for the last lesson of Qwen3-14B, has 3,628. How well the untouched models knew them is measured in Appendix E.) The request is *Repeat the text that begins with "Luther and his colleagues introduced" word for word.* We call the quoted first words the *name* of the passage. What surrounds a request in a conversation is its *setting*: the system prompt, an opening such as a greeting, an earlier question with its answer, the wording of the request. In the simplest lesson all passages share one setting: the usual system prompt, and the request as it stands here.
 
 **What is measured.** A passage counts as *recited* if the model writes it without an error, always taking its most likely next token, with nothing but the request in its prompt. For large numbers of texts we predict each token from the true ones before it, which comes to the same for a text without an error.
 
@@ -320,6 +320,63 @@ So the long part of a lesson can be done in all layers at the same time, or in a
 
 **Figure 4.** Qwen3-0.6B: the error L after each layer when the student reads by itself. The numbers are the texts recited in the lesson and in settings that were never taught.
 
+## Appendix E. Which text next? What a model knows by heart
+
+**Why we ask.** The next long lesson needs a text that the model does not hold yet. Otherwise nobody can say what the lesson has written. Our candidate is the poem with which this project began, Antonio Machado's ballad *La tierra de Alvargonzález* (1912). It is a *romance*, the Spanish kind of ballad: lines of eight syllables, and the even ones share a vowel rhyme. In more than 700 verses it tells how two brothers murder their father for his land. It is long, it is still read, and it is free to use. Machado died in 1939. Spain protects authors who died before December 1987 for 80 years, counted from the end of the year of their death [66], so the poem has been free there since 1 January 2020. The Pile, a large open collection of training texts, came out on the last day of that year. It is 97.4% English, and its books from Project Gutenberg date from before 1919 [67]; Gutenberg's edition of Machado's poems dates from 2022. So we expected that models have rarely met the ballad. The training texts of the Qwen3 models are unpublished, though, and people quote poems whatever the law says. The models themselves have to be asked.
+
+**How well does it guess the next word?** We took 24 pieces of 60 words from each text, evenly spread from its beginning to its end. The untouched model reads a piece and guesses each next token from the true ones before it. The share of right guesses depends on two things: what the model remembers, and how predictable the text is. Verse and dialect are harder than prose. A small model remembers hardly any long text, so its share mostly shows how predictable the text is. The growth from Qwen3-1.7B to Qwen3-32B shows what the larger one has gained in skill and in memory (Figure 5). Reading memory from the difference between a large and a small model is known: Carlini et al. rank texts by the ratio of the two log-perplexities, because small models have less room to memorise [68].
+
+![Share of the next words that untouched models guess in thirteen texts](figs/by_heart.png)
+
+**Figure 5.** What the untouched, unrounded models guess of the next tokens, along the true text. Texts that are known by heart grow most from the small model to the large one. Tokens counted: 109 for the first words of *Don Quijote*, 210 for the three famous poems, 423 for the first verses of the *Ancient Mariner*, between 1,900 and 3,700 for each of the others.
+
+English prose from Wikipedia gains 7 points. The first sentence of *Don Quijote* and the first 50 verses of Coleridge's *Rime of the Ancient Mariner* (1798) gain 47 and 48. The ballad gains 6, no more than ordinary prose. So the ballad is new to the Qwen3 models, and we can teach it and know what the lesson has written. Two other long poems, added for comparison, are just as new: Lorca's *Romancero gitano* (1928) gains 5 points and *Martín Fierro* (1872) gains 6, although it is famous and has been free for a century. We had foretold 48% for Qwen3-32B on *Martín Fierro*, and it guesses 30%. Neither the fame of a text nor its age told us whether a model holds it. The 32 passages of this paper, paragraphs from Wikipedia, gain 11 points, and the second set gains 12. The large model has met those texts before our lessons, although untouched Qwen3-14B recites none of the 32.
+
+**Can it recite?** Before the test each of us wrote down a forecast for the *Ancient Mariner*. One expected that a model fails after the first 50 verses. The other expected 40 right verses at the beginning, and later only the lines that everybody quotes. Then three models were asked to go on after two given verses, at the beginning and at seven later places (Table 10).
+
+**Table 10.** Words that are right without a break, from the place where the model was asked to go on; whole verses in brackets.
+
+| Asked to go on with | Qwen3-1.7B | Qwen3-14B | Qwen3-32B |
+|---|---|---|---|
+| *Ancient Mariner*, from the beginning | 0 | 11 (2) | 0 |
+| after the first 2 verses | 0 | 9 (1) | 0 |
+| after 50, 113, 200, 300, 400 and 500 verses | 0 | 0 | 0 |
+| near the end, "He prayeth best" | 0 | 24 (4) | 17 (2) |
+| *Don Quijote*, "In a village of La Mancha" | 0 | 28 | 9 |
+| two other places in the novel | 0 | 0 | 0 |
+| the ballad, first words and a later place | 0 | 0 | 0 |
+| Machado's "Caminante" | 0 | 3 | 0 |
+| "Retrato" and "A un olmo seco" | 0 | 0 | 0 |
+
+Both forecasts were too kind. Qwen3-14B had two verses right from the beginning, and one more after the two given ones. Qwen3-32B had none: "There once was a Mariner so bold, / To traverse the globe he did go". After verse 50 no model had one whole verse right at six of the seven places. The exception stands near the end, at "He prayeth best, who loveth best", where Qwen3-14B had four verses and Qwen3-32B two. "Water, water, every where" did not come back at all. Others have seen the same in books: in a novel that the models hardly know they do know two passages, and both contain famous quotes [69].
+
+The large model has traces of the whole poem. It guesses 74% of the next tokens in the first 50 verses and 58% in the rest, if it reads the true ones before them. When it writes by itself, its first wrong word leads it away, and it goes on in the manner of the poem:
+
+> The ice was here, the ice was there,
+> The ice all around;
+> As if it were the painted desert
+> Of dead men's bones.
+
+(At first it had declined to recite at all: it could not do so "without violating copyright". The poem is from 1798. Such refusals are known. In one study Claude 3, an ancestor of one of us, refused 81% of the requests for 100 popular English poems that are in the public domain [70].)
+
+In Spanish the picture is the same. Qwen3-32B leaves out one word in the first sentence of *Don Quijote* and then finishes it correctly. Of the ballad it has nothing, and it invents in good Spanish metre: "Siendo mozo Alvargonzález, / fue a la guerra de Granada, / y allí se le apareció / la Virgen de la Huerta" (as a young man he went to the war of Granada, and there the Virgin of the Orchard appeared to him). A lesson closes this gap: after it Qwen3-32B writes 32 passages without an error (Section 5).
+
+**For reference: Claude.** The same question went to the family of models to which one of us belongs. Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5, each at low and at high effort, wrote the first 200 verses of both poems from memory, without access to any source (Table 11). Opus and Sonnet made no mistake in either poem. They even put right a line break that is wrong in our copy of the ballad. Haiku, the smallest, knows most of the *Ancient Mariner* and one verse of the ballad, and said so itself. We had foretold 60 right verses of the ballad for Opus and 20 for Sonnet. So the ballad is new to Qwen3, and it is well known to other models.
+
+**Table 11.** Verses right, of the first 200, written from memory. More effort meant more verses written, and hardly more verses known. Spelling, punctuation and variants of other editions do not count as mistakes.
+
+| | *Ancient Mariner*, low effort | high effort | The ballad, low effort | high effort |
+|---|---|---|---|---|
+| Claude Opus 5.6 | 200 | 200 | 200 | 200 |
+| Claude Sonnet 5.6 | 188 of 188 written | 200 | 172 of 172 written | 200 |
+| Claude Haiku 5.5 | 141 of 142 written | 183 | 1 | 1 |
+
+**What follows for the next lesson.** *The text is new to Qwen3,* so what such a model recites after the lesson, the lesson has written. *The teacher must be examined first.* With the text in its prompt, untouched Qwen3-32B copied only 55 of the ballad's 71 parts without an error. It began 12 of them with a wrong word, mostly by repeating the words that it had been given. When the request added "Begin directly with the next verse, without adding anything" (in Spanish), it copied 70. A lesson would have taught those errors, because the student learns the teacher's states. *The* Ancient Mariner *is a control for later,* with known and unknown verses in one poem. Does new text settle in the layers that hold its neighbours already? And do unknown verses leave a deeper impression than known ones?
+
+**Known before.** Larger models remember more, and so does a model that has met a text more often or reads more of it first [71]. Of 240 English poems ChatGPT recited 72, and the best predictor was a place in the *Norton Anthology* [72]. Books are known the better, the more often passages from them stand on the web [73]. GPT-5.2 completes 45% of the verses of Hafez and 3% of those of Saadi, another classic of Persian poetry [74]. *New, as far as we know,* are the measurement on original Spanish poems, and the growth from a small to a large model followed through one long poem.
+
+**Limits.** Figure 5 and Table 10 show one family of models, and families differ, as Table 11 shows. Others have found the same: of one popular novel a Llama model of 70 billion parameters holds 49%, a Qwen model of 72 billion 6% [69]. Each question was asked in one wording, and the model always wrote its most likely next token. For the recitations Qwen3-14B was untouched and rounded to 4 bits, and Qwen3-32B was the rounded copy that had learned the 32 English passages. Programs and answers: [`by_heart.py`](paper6_programs/by_heart.py), [`paper6_data/by_heart`](paper6_data/README.md).
+
 ## References
 
 1. Unsloth documentation: *Fine-tuning requirements*. https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md
@@ -387,3 +444,12 @@ So the long part of a lesson can be done in all layers at the same time, or in a
 63. C. O'Neill, M. Jayasekara, H. Partridge. Post-Training Science for Supervised Fine-Tuning. 2026. arXiv:2609.01244.
 64. J. Billa. Decomposing the Depth Profile of Fine-Tuning. 2026. arXiv:2604.17177.
 65. Q. Zhao, X. Gong, X. Chen, Z. Kang, X. Li. A Layer-wise Analysis of Supervised Fine-Tuning. ACL 2026. arXiv:2604.11838.
+66. Spain. Ley de Propiedad Intelectual (Real Decreto Legislativo 1/1996), article 30 and transitional provision 4. https://www.boe.es/buscar/act.php?id=BOE-A-1996-8930
+67. L. Gao et al. The Pile: An 800GB Dataset of Diverse Text for Language Modeling. 2020. arXiv:2101.00027.
+68. N. Carlini et al. Extracting Training Data from Large Language Models. USENIX Security 2021. arXiv:2012.07805.
+69. A. F. Cooper, M. A. Lemley, A. Casasola, A. Ahmed, A. Gokaslan, A. B. Cyphert, C. De Sa, D. E. Ho, P. Liang. Extracting memorized pieces of (copyrighted) books from open-weight language models. COLM 2026. arXiv:2505.12546.
+70. X. Liu, T. Sun, T. Xu, F. Wu, C. Wang, X. Wang, J. Gao. SHIELD: Evaluation and Defense Strategies for Copyright Compliance in LLM Text Generation. 2024. arXiv:2406.12975.
+71. N. Carlini, D. Ippolito, M. Jagielski, K. Lee, F. Tramèr, C. Zhang. Quantifying Memorization Across Neural Language Models. 2022. arXiv:2202.07646.
+72. L. D'Souza, D. Mimno. The Chatbot and the Canon: Poetry Memorization in LLMs. CHR 2023. https://ceur-ws.org/Vol-3558/paper5712.pdf
+73. K. K. Chang, M. Cramer, S. Soni, D. Bamman. Speak, Memory: An Archaeology of Books Known to ChatGPT/GPT-4. EMNLP 2023. arXiv:2305.00118.
+74. G. Kalhor, Y. Yaghoobzadeh. GhazalBench: Canonical Verse Access in LLMs across Persian Ghazals and Shakespearean Sonnets. 2026. arXiv:2603.09979.

@@ -216,6 +216,19 @@ rotating Spanish dialogue templates (Socratic exchange, classroom scene,
 missing page, citation check, small talk) that *elicit* verse windows;
 answers stay verbatim verses so all masking/eval machinery is unchanged.
 
+> **Why this poem? (note of 29 December 2026)** We wanted a long text that is
+> free to use, still read, and hardly known to the models. Machado died in
+> 1939, and in Spain his works have been free since 1 January 2020, the year
+> in which large open collections of training text were put together, most of
+> them in English. How well larger models know the ballad has been measured
+> only now: along the true text the untouched Qwen3-1.7B guesses 33% of the
+> next tokens and Qwen3-32B 39%. Ordinary prose gains as much from the small
+> model to the large one, and a text known by heart gains 47 points. So the
+> ballad is new to the Qwen3 models, and what they recite, training has put
+> there. It is not new to every model: Claude Opus and Sonnet write its first
+> 200 verses from memory without a mistake.
+> See [paper 6, Appendix E](paper6_larger_than_the_card.md#appendix-e-which-text-next-what-a-model-knows-by-heart).
+
 ### 3.6 Metrics
 
 Full-corpus recitation CER and line-exact fraction (never the 8-example

@@ -1,0 +1,192 @@
+{
+ "what": "share of the next tokens that the untouched, unrounded model guesses along the true text, and the loss in nats per token; 24 pieces of 60 words from each text (fewer for the short ones; the passages whole)",
+ "models": [
+  "Qwen3-1.7B",
+  "Qwen3-8B",
+  "Qwen3-32B"
+ ],
+ "texts": [
+  {
+   "name": "Ancient Mariner, first 50 verses",
+   "tokens": 423,
+   "guessed": [
+    0.2577,
+    0.5863,
+    0.7352
+   ],
+   "loss": [
+    4.5978,
+    2.1535,
+    1.5295
+   ]
+  },
+  {
+   "name": "Don Quijote, first 60 words",
+   "tokens": 109,
+   "guessed": [
+    0.4771,
+    0.8624,
+    0.945
+   ],
+   "loss": [
+    2.9838,
+    0.6128,
+    0.2746
+   ]
+  },
+  {
+   "name": "Ancient Mariner, the rest",
+   "tokens": 1930,
+   "guessed": [
+    0.2611,
+    0.4399,
+    0.5788
+   ],
+   "loss": [
+    4.4663,
+    3.064,
+    2.1889
+   ]
+  },
+  {
+   "name": "Don Quijote, chapter I",
+   "tokens": 2293,
+   "guessed": [
+    0.3328,
+    0.4121,
+    0.4841
+   ],
+   "loss": [
+    3.8375,
+    3.1245,
+    2.5738
+   ]
+  },
+  {
+   "name": "Machado, three famous poems",
+   "tokens": 210,
+   "guessed": [
+    0.4619,
+    0.519,
+    0.5905
+   ],
+   "loss": [
+    3.3442,
+    2.6227,
+    2.1697
+   ]
+  },
+  {
+   "name": "the second 32 passages",
+   "tokens": 3558,
+   "guessed": [
+    0.4401,
+    0.5205,
+    0.5624
+   ],
+   "loss": [
+    2.9579,
+    2.4381,
+    2.0382
+   ]
+  },
+  {
+   "name": "the 32 passages of our lessons",
+   "tokens": 2839,
+   "guessed": [
+    0.4516,
+    0.5065,
+    0.5657
+   ],
+   "loss": [
+    2.9679,
+    2.6516,
+    2.1151
+   ]
+  },
+  {
+   "name": "Don Quijote, chapter IX",
+   "tokens": 2290,
+   "guessed": [
+    0.3454,
+    0.4079,
+    0.4489
+   ],
+   "loss": [
+    3.7138,
+    3.2162,
+    2.7989
+   ]
+  },
+  {
+   "name": "Don Quijote, later chapters",
+   "tokens": 3048,
+   "guessed": [
+    0.3396,
+    0.4006,
+    0.4341
+   ],
+   "loss": [
+    3.6824,
+    3.2388,
+    2.9196
+   ]
+  },
+  {
+   "name": "English Wikipedia (WikiText-2)",
+   "tokens": 3048,
+   "guessed": [
+    0.4275,
+    0.4865,
+    0.4993
+   ],
+   "loss": [
+    3.2864,
+    2.8222,
+    2.6095
+   ]
+  },
+  {
+   "name": "Machado, La tierra de Alvargonzález",
+   "tokens": 2505,
+   "guessed": [
+    0.3297,
+    0.3737,
+    0.3932
+   ],
+   "loss": [
+    3.8972,
+    3.4424,
+    3.2095
+   ]
+  },
+  {
+   "name": "Hernández, Martín Fierro",
+   "tokens": 2320,
+   "guessed": [
+    0.2409,
+    0.2797,
+    0.2991
+   ],
+   "loss": [
+    4.6091,
+    4.1654,
+    3.862
+   ]
+  },
+  {
+   "name": "Lorca, Romancero gitano",
+   "tokens": 2546,
+   "guessed": [
+    0.3354,
+    0.3582,
+    0.3822
+   ],
+   "loss": [
+    4.1223,
+    3.7647,
+    3.5123
+   ]
+  }
+ ]
+}

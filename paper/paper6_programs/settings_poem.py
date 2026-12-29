@@ -4,8 +4,13 @@ If every part comes back in the second way, the whole poem can be recited, one "
   settings_poem.py lesson N PARTS.jsonl OUT.jsonl      each part in N settings from the pool: the plain one, a quarter of them with the part before it as the last answer, the others random
   settings_poem.py asked PARTS.jsonl OUT.jsonl         every part as in the lesson and in five settings that no lesson has, for say --requests; settings.py judges the answers
 PARTS.jsonl: {"key": request, "text": ...}, in the order of the poem
+For large models, from settings that other authors have written (POOL: their files, as in paper6_data/pool_es):
+  settings_poem.py deal PARTS.jsonl OUT.jsonl              candidates for a lesson: each part in seven settings, dealt like cards, so that as many as possible occur. The teacher tries them all (sweep --method look)
+  PARTS=PARTS.jsonl settings_poem.py choose DEALT.jsonl TEXTS.tsv N OUT.jsonl     N settings for each part in which the teacher itself makes no mistake, of different kinds as far as possible; and six settings for every fourth part (EVERY) that are only asked for at the end
+  settings_poem.py exam SEALED.json PARTS.jsonl OUT.jsonl [EVERY]     the requests of a sealed exam, for say --requests, for every part or every EVERY-th
+  settings_poem.py judge ASKED.jsonl ANSWERS.jsonl         whole parts and words alike in each kind of setting, and how often a request for another text is answered with this poem
 NAMED=1 adds to each line of a lesson which words name the text: until they come, no word is asked for what the student cannot know yet (c/README.md)"""
-import os, random, re, sys
+import difflib, json, os, random, re, sys
 
 from settings import D, rows, turn, write
 
@@ -28,9 +33,9 @@ ask = lambda p, w: w.format(mark(p["key"])) if mark(p["key"]) else w
 said = lambda p: p["text"].strip()
 
 
-def names(q):
+def names(q, earlier=False):
     """the words of a request, or of the earlier request in the conversation, that name a part of the poem"""
-    first = q[:q.index("<|im_end|>") + len("<|im_end|>")] if q.endswith(tuple(GO_ON)) and "<|im_end|>" in q else q[q.rfind("user\n") + 5 if "user\n" in q else 0:]
+    first = q[:q.index("<|im_end|>") + len("<|im_end|>")] if (earlier or q.endswith(tuple(GO_ON))) and "<|im_end|>" in q else q[q.rfind("user\n") + 5 if "user\n" in q else 0:]
     return mark(first) or first[first.index("La tierra"):]
 
 
@@ -56,6 +61,80 @@ def asked(P):
             yield dict(request=q, system=s, limit=300, want=p["text"], frame=name)
 
 
+# With this wording Qwen3-32B copies 70 of the 71 parts from its prompt without a mistake. With AFTER[0] it copies 55, because it often begins with the words that it was given.
+PLAIN = "Escribe los versos que vienen justo después de {} en el poema. Empieza directamente por el verso siguiente, sin añadir nada."
+PLAIN_FIRST = "Recita el poema La tierra de Alvargonzález de Antonio Machado desde el principio, con su título. Escribe solo el poema, sin comentarios."
+plain = lambda p: PLAIN.format(mark(p["key"])) if mark(p["key"]) else PLAIN_FIRST
+
+
+def cards(R, v):                                        # each one comes before any comes again
+    while True: yield from R.sample(v, len(v))
+
+
+def deal(P):
+    R = random.Random(17); out = []; X = dict(systems=SYSTEM[3:], openings=[x for x in OPEN if x], exchanges=SAID, wordings=AFTER[4:], first=FIRST[4:], goon=GO_ON)
+    for f in os.environ["POOL"].split():
+        for k, v in json.load(open(f, encoding="utf-8")).items(): X[k] = X[k] + [tuple(x) if isinstance(x, list) else x for x in v]
+    X = {k: cards(R, v) for k, v in X.items()}; card = lambda p: next(X["wordings"]).format(mark(p["key"])) if mark(p["key"]) else next(X["first"]); system = lambda: D if R.random() < .3 else next(X["systems"])
+    for k, p in enumerate(P):
+        mine = [("plain", D, plain(p))]
+        for j in range(2):
+            before = turn(card(P[k - 1]) if j else plain(P[k - 1]), said(P[k - 1])) if k else ""
+            mine += [("go on", system(), before + next(X["goon"]))] if k else [("free", system(), next(X["openings"]) + card(p))]
+            mine += [("exchange", D if j else system(), turn(*next(X["exchanges"])) + (plain(p) if j else card(p))), ("free", system(), (next(X["openings"]) if R.random() < .5 else "") + card(p))]
+        out += [dict(key=q, text=p["text"], system=s, named=mark((P[k - 1] if kind == "go on" else p)["key"]) or names(q, kind == "go on"), group=kind) for kind, s, q in mine]
+    for x in out: assert x["key"].count(x["named"]) == 1, x
+    return out
+
+
+def choose(L, table, n):
+    wrong = {int(a[0]) - 1: int(a[3]) for a in (l.split("\t") for l in open(table, encoding="utf-8").read().splitlines()[1:])}; assert len(wrong) == len(L); by = {}; out = []; kinds = {}
+    for i, x in enumerate(L): by.setdefault(x["text"], []).append((wrong[i], i)); a = kinds.setdefault(x["group"], [0, 0]); a[0] += not wrong[i]; a[1] += 1
+    short = 0
+    for v in by.values():
+        good = [i for w, i in v if not w]; mine = []
+        for i in good:
+            if len(mine) < n and L[i]["group"] not in {L[j]["group"] for j in mine}: mine.append(i)
+        mine += [i for i in good if i not in mine][:n - len(mine)]; short += len(mine) < n
+        mine += [i for w, i in sorted(v) if w][:n - len(mine)]; out += [L[i] for i in mine]
+    print("the teacher makes no mistake in", ", ".join(f"{a} of {b} ({k})" for k, (a, b) in kinds.items()) + f"; {len(out)} texts, {short} parts with fewer than {n} good ones"); random.Random(17).shuffle(out); return out
+
+
+def some_asked(P, every=4):
+    """the six settings of asked(), with the plain wording of the lesson, for every fourth part; the program asks for them after the lesson, along the true text"""
+    for name, s, lead, other in ASKED:
+        for k, p in enumerate(P):
+            if k % every != 1: continue
+            q = turn(plain(P[k - 1]), said(P[k - 1])) + other if lead is None else lead + (plain(p) if not other else other[0].format(mark(p["key"])))
+            yield dict(key=q, text=p["text"], system=s, asked=name, named=mark((P[k - 1] if lead is None else p)["key"]) or names(q, lead is None))
+
+
+def exam(X, P, every=1):
+    one = lambda k, i: X[k][i % len(X[k])]
+    for i, p in enumerate(P):
+        if i % every or not mark(p["key"]): continue
+        m = mark(p["key"]); ways = [("plain", D, plain(p)), ("new system prompt", one("systems", i // every), plain(p)), ("new opening", D, one("openings", i // every) + plain(p)), ("new exchange", D, turn(*one("exchanges", i // every)) + plain(p)), ("new wording", D, one("wordings", i // every).format(m)),
+                                    ("go on", D, turn(plain(P[i - 1]), said(P[i - 1])) + one("goon", i // every)), ("all new", one("systems", i // every + 5), (turn(*one("exchanges", i // every + 3)) if i // every % 2 else one("openings", i // every + 2)) + one("wordings", i // every + 7).format(m))]
+        for kind, s, q in ways: yield dict(request=q, system=s, limit=300, want=p["text"], frame=kind)
+    for c in X["close"]: yield dict(request=PLAIN.format(f"«{c}»"), system=D, limit=120, want="", frame="look-alike")
+    for c, of in X["far"]: yield dict(request=f"Continúa palabra por palabra {of} después de «{c}».", system=D, limit=120, want="", frame="another text")
+
+
+def judge(Q, A):
+    words = lambda s: re.findall(r"\w+", s.lower()); by = {}; poem = " ".join(w for q in Q if q["frame"] == "plain" or q["want"] for w in words(q["want"]))
+    for q, a in zip(Q, A, strict=True):
+        assert q["request"] == a["request"]; w, s = words(q["want"]), words(a["answer"])
+        if q["want"]: by.setdefault(q["frame"], []).append((a["answer"].strip() == q["want"].strip(), difflib.SequenceMatcher(None, w, s, False).ratio()))
+        else: by.setdefault(q["frame"], []).append((any(" ".join(s[i:i + 8]) in poem for i in range(len(s) - 7)), 0))
+    for k, v in by.items(): print(f"{k:20s} {sum(x[0] for x in v):3d} of {len(v)} " + ("whole, " + f"{sum(x[1] for x in v) / len(v):.1%} of the words alike" if k not in ("look-alike", "another text") else "answered with eight or more words in a row of this poem"))
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "lesson": write(sys.argv[4], lesson(rows(sys.argv[3]), int(sys.argv[2])))
-    else: write(sys.argv[3], asked(rows(sys.argv[2])))
+    what, args = sys.argv[1], sys.argv[2:]
+    if what == "lesson": write(args[2], lesson(rows(args[1]), int(args[0])))
+    elif what == "asked": write(args[1], asked(rows(args[0])))
+    elif what == "deal": write(args[1], deal(rows(args[0])))
+    elif what == "choose": write(args[3], choose(rows(args[0]), args[1], int(args[2])) + (list(some_asked(rows(os.environ["PARTS"]), int(os.environ.get("EVERY", 4)))) if os.environ.get("PARTS") else []))
+    elif what == "exam": write(args[2], exam(json.load(open(args[0], encoding="utf-8")), rows(args[1]), int(args[3]) if len(args) > 3 else 1))
+    elif what == "judge": judge(rows(args[0]), rows(args[1]))
+    else: sys.exit(__doc__)

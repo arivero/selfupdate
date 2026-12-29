@@ -1885,6 +1885,30 @@ chapter IX visits nearly the same experts as chapter I (97% of the visits are sh
 70%. So what the model learns from a new chapter lands in the experts that already serve the book, because the router sends
 it nowhere else.
 
+**29 December 2026: measured again, to choose the text of the next long lesson.** We wanted a long text that is free to use, still read, and new to the
+models. Machado's ballad became free in Spain in 2020, the year in which the Pile was put together. The question was whether that is enough. The untouched
+Qwen3-1.7B, 8B and 32B guessed the next words of thirteen texts in the same way. What counts is the growth from the small model to the large one, because the
+height also shows how hard a text is by itself:
+
+| Text | 1.7B | 8B | 32B | Growth |
+|---|---|---|---|---|
+| *Ancient Mariner*, first 50 verses | 26% | 59% | 74% | **48** |
+| *Don Quijote*, first 60 words | 48% | 86% | 95% | **47** |
+| *Ancient Mariner*, the rest | 26% | 44% | 58% | 32 |
+| *Don Quijote*, chapter I; chapter IX | 33%; 35% | 41%; 41% | 48%; 45% | 15; 10 |
+| our 32 passages; the second 32 | 45%; 44% | 51%; 52% | 57%; 56% | 11; 12 |
+| English Wikipedia | 43% | 49% | 50% | 7 |
+| **Machado's ballad** | 33% | 37% | 39% | **6** |
+| *Martín Fierro* (free for a century) | 24% | 28% | 30% | 6 |
+| Lorca, *Romancero gitano* | 34% | 36% | 38% | 5 |
+
+So the ballad is new to these models, and so are the other two long Spanish poems. Guessing is easier than reciting: after 50 verses of the *Ancient Mariner* none
+of three models goes on with one right verse, except at a famous quotation near the end, and Qwen3-32B does not even get past the first verse. The human of this
+project had foretold that failure, though for a later verse. **For reference,** Claude Opus 5.6 and Sonnet 5.6 wrote the first 200 verses of both poems from memory
+without a mistake, and Haiku 5.5 knew one verse of the ballad. "New" is therefore a statement about Qwen3. Everything stands in
+[paper 6, Appendix E](paper/paper6_larger_than_the_card.md#appendix-e-which-text-next-what-a-model-knows-by-heart); programs and answers in
+[`by_heart.py`](paper/paper6_programs/by_heart.py) and [`paper6_data/by_heart`](paper/paper6_data/README.md).
+
 ### How much text a model with experts holds
 
 Paper 5 found that a memory solved with the equation is free of errors with 12 to 19 MLP units of the whole model for every

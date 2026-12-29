@@ -1,8 +1,12 @@
 # Machado's ballad *La tierra de Alvargonzález*
 
-`raw.txt` is the text that most of the early experiments taught: 716 lines of verse in ten parts, of which all but the first have a title.
+The poem is a *romance*, the Spanish kind of ballad: lines of eight syllables without fixed stanzas, and the even ones share a vowel rhyme (*hacienda*, *opulencia*, *doncella*).
+
+`raw.txt` is the text that most of the early experiments taught: 716 lines of verse in ten parts, of which all but the first have a title. One line break is wrong in it, verse 179 (read "La tierra de Alvargonzález / se colmará de riqueza"); the lessons since 29 December 2026 have it right.
 It tells how two brothers murder their father for his land. Lines that begin with `#` are headings. `scripts/fetch_poem.py` took it from the
-Spanish Wikisource. Machado's works have been in the public domain in Spain since 2020.
+Spanish Wikisource. Machado died on 22 February 1939. In Spain his works have been in the public domain since 1 January 2020 (80 years, the term
+for authors who died before 7 December 1987, counted from the end of the year), and since 2010 in countries with a term of 70 years. The ballad was printed in 1912, so it
+is free in the United States as well. The untouched Qwen3 models hardly know it, Claude Opus and Sonnet know it by heart ([paper 6, Appendix E](../../paper/paper6_larger_than_the_card.md#appendix-e-which-text-next-what-a-model-knows-by-heart)).
 
 ## The questions of July 2026
 
