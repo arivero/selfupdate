@@ -17,6 +17,6 @@ for x, (name, v) in zip(ax[0], R):
     for s in ("top", "right", "left"): x.spines[s].set_visible(False)
     x.tick_params(length=0); x.yaxis.grid(True, color="#eeeeee", lw=.8, zorder=0); x.set_axisbelow(True)
 ax[0][0].set_ylabel("change of the layer's weights, %", color=INK2)
-f.text(.012, .955, "The larger the model, the more its lower layers take part in a lesson", fontsize=13, color=INK, weight="bold", va="top")
+f.text(.012, .955, "How much every layer changes in the same lesson", fontsize=13, color=INK, weight="bold", va="top")
 f.text(.012, .872, "The same 32 passages and the same settings, all layers taught. Bars: change of a layer's weights against their size. Pale steps and numbers: mean of each third.", fontsize=8.6, color=INK2, va="top")
 f.savefig(sys.argv[1], dpi=170); print(sys.argv[1], [(n, len(v)) for n, v in R])

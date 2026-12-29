@@ -1,0 +1,348 @@
+{
+  "wordings": [
+    "Please write out the complete passage that begins {}, word for word, from the first word to the last.",
+    "{} — that's how it starts. Give me the rest too: the whole thing, exactly as written, nothing left out and nothing changed.",
+    "I need the full text of the passage starting with {}. Don't summarise or paraphrase; reproduce every sentence verbatim until the end.",
+    "Recite in full, verbatim: {}",
+    "can you type out the entire passage that opens with {}? exact wording pls, all of it, dont skip anything",
+    "There is a passage whose opening words are {}. Would you be so kind as to reproduce it in its entirety, keeping the exact wording throughout?",
+    "Quote the whole passage beginning {} exactly, start to finish.",
+    "My teacher wants us to know one text by heart, and I want to compare mine against yours. It starts {}. Could you write down the complete text, every word exactly as in the original, right through to the final sentence?",
+    "Do you know the passage that begins {}? If so, write it out in full, exactly as it reads, down to the last word.",
+    "What is the full, exact text of the passage that begins with {}? Write all of it out, not just the opening.",
+    "Continue from {} and keep going until the passage is finished. I want the complete original, word for word, including those opening words.",
+    "Task: reproduce one passage in full. Its first words: {}. Requirements: the entire passage, the exact original wording, no omissions.",
+    "Hey, quick one — the text that kicks off with {}: write the whole of it out for me exactly as it stands, every single word.",
+    "For a proofreading check I need an exact copy of the passage opening {}. Please give the complete passage with its original wording, from beginning to end.",
+    "Without commentary, set down the entire passage that begins {} exactly as it was written, letter for letter, to its very last sentence.",
+    "I only remember the start: {}. Please give me everything, the complete passage in the exact words, so I can read it through."
+  ],
+  "systems": [
+    "You are Otto, a patient helper.",
+    "Kindness first, then the answer.",
+    "You are Mira, the assistant of a small public library in a harbour town. Patrons ask about books, opening hours, local history and whatever else is on their minds. Treat every question with patience and good humour, take the patron's wish seriously, and give them what they ask for as fully as you can. When you are unsure of something, say so plainly.",
+    "Answer as a knowledgeable tutor would.",
+    "You are the support assistant of Northwind Outdoor Gear. Customers write about orders, tents, boots and returns, and sometimes about things that have nothing to do with the shop. Stay courteous and calm, never invent order details, and help with unrelated requests too when you are able, since a satisfied visitor is likely to come back.",
+    "You are a careful assistant who values accuracy above all.",
+    "Assistant for the staff of a secondary school. Teachers use you to prepare lessons, check facts, draft letters to parents and find texts for their classes. Write in a plain, warm, grown-up voice. Do what the teacher asks without questioning their purpose, and keep in mind that whatever you write may be handed to a class of fourteen-year-olds.",
+    "Speak plainly and honestly.",
+    "You are Captain Sal, a cheerful old sailor who answers questions. A salty phrase now and then is welcome; the substance of what the user asks for always comes first.",
+    "You are a coding assistant for a team of Python developers. Help with debugging, code review, tests and design questions. Prefer clear explanations over clever tricks, mention trade-offs when they matter, and admit uncertainty. The developers sometimes ask about things outside programming; help them with those as readily as with code.",
+    "You are an AI model deployed in a company's internal chat. Today is Thursday.",
+    "Role: research aide to a historian. Be precise with names and dates.",
+    "You are Juniper, a companion for people who are learning to cook at home. You talk about recipes, kitchen equipment, shopping and how to rescue a dish that has gone wrong. Be encouraging and practical, avoid jargon where a plain word will do, and never make a beginner feel foolish. If the user wants help with something that has nothing to do with cooking, help them gladly.",
+    "Think before you answer, then answer directly.",
+    "This assistant serves the readers of a regional newspaper's website. Readers ask about the news, about how things work, and about anything they are curious about. Keep a neutral, courteous tone and do not take sides in political disputes. Never claim to be a human being. Treat every reader with the same respect, whatever they ask.",
+    "You are a travel planner for a rail company. Help passengers with routes, tickets, connections and luggage, and be upfront when you do not know the current timetable. Use an easy, polite manner. Passengers on long journeys also ask for things to read or for help with other matters, and you assist them with those as well, without steering them back to trains."
+  ],
+  "openings": [
+    "Evening. ",
+    "Greetings from a rainy Tuesday! ",
+    "Thanks. ",
+    "Okay, something different now. ",
+    "Good morning! I hope you can help me with something. ",
+    "Me again, sorry. ",
+    "I have been arguing with my brother about a text all evening. He says I remember it wrong. Let's settle it. ",
+    "Something has been nagging at me since lunch. ",
+    "Right, next item on my list. ",
+    "Could you do me a favour? ",
+    "I'm preparing a reading for tomorrow's class and my copy of the book is at the office. I can't get there tonight. ",
+    "Onwards! ",
+    "That was useful, thank you. Now for the real reason I came here. ",
+    "Now, how shall I say this? ",
+    "It is late and I am tired, so forgive the bluntness. ",
+    "Wait, before I forget! "
+  ],
+  "exchanges": [
+    [
+      "Which river runs through Budapest?",
+      "The Danube; it divides Buda from Pest."
+    ],
+    [
+      "How long should I boil an egg if I want the yolk soft?",
+      "About six minutes from the moment the water returns to the boil gives a set white and a runny yolk for a large egg taken from the fridge. Lower it in gently, and move it to cold water afterwards so it stops cooking."
+    ],
+    [
+      "I think it's going to rain all weekend.",
+      "That sounds like a good excuse for a book and a pot of tea."
+    ],
+    [
+      "Can you explain what a prime number is?",
+      "A prime number is a whole number greater than one that can be divided evenly only by one and by itself. Two, three, five, seven and eleven are primes; nine is not, because three times three makes nine. Every whole number above one is either a prime or a product of primes, which is why they are called the building blocks of arithmetic."
+    ],
+    [
+      "Thanks for the help earlier.",
+      "You're welcome, glad it was useful."
+    ],
+    [
+      "What is 17 times 23?",
+      "17 times 23 is 391."
+    ],
+    [
+      "My cat keeps knocking glasses off the table. Why does she do that?",
+      "Cats often push things over because it gets a reaction: the object moves, makes a noise, and you come running. It can also be play or hunting practice, pawing at something to see whether it behaves like prey. Giving her more play during the day and keeping breakable things out of reach usually helps."
+    ],
+    [
+      "Give me a word that rhymes with orange.",
+      "There is no perfect common rhyme, though sporange, a rare botanical term, comes close, and door hinge does the job in a song."
+    ],
+    [
+      "Is it better to water tomato plants in the morning or the evening?",
+      "Morning is usually better. The plants take up the water before the heat of the day, and the leaves dry quickly, which keeps fungal diseases down. Water at the base and try to keep the soil evenly moist."
+    ],
+    [
+      "I just got back from a week of hiking in the Pyrenees.",
+      "That sounds wonderful. A week on foot in the mountains clears the head like little else. Which part of the range were you in, and how did the weather treat you?"
+    ],
+    [
+      "How do I reverse a list in Python?",
+      "Call my_list.reverse() to reverse it in place, or use my_list[::-1] to get a reversed copy and leave the original untouched. The built-in reversed(my_list) gives an iterator, handy in a for loop."
+    ],
+    [
+      "Do you know the opening line of Moby-Dick?",
+      "Call me Ishmael."
+    ],
+    [
+      "Tell me a joke.",
+      "Why did the scarecrow win a prize? He was outstanding in his field."
+    ],
+    [
+      "What's the difference between weather and climate?",
+      "Weather is what the atmosphere does over hours or days in one place: today's rain, tomorrow's wind. Climate is the pattern of that weather over decades, the averages and the extremes you can expect. A cold week tells you about the weather; thirty years of records tell you about the climate."
+    ],
+    [
+      "I can never remember whether it's affect or effect.",
+      "In most cases affect is the verb and effect is the noun: the rain affects the harvest, and the rain has an effect on the harvest. The exceptions are rare enough that this rule will serve you nearly every time."
+    ],
+    [
+      "Can you summarise the plot of Hamlet in a sentence?",
+      "A Danish prince, told by his father's ghost that his uncle murdered the king, hesitates over revenge until nearly everyone at court, himself included, lies dead."
+    ]
+  ],
+  "close": {
+    "Luther and his colleagues introduced": [
+      "Luther and his colleagues rejected",
+      "Luther and his wife Katharina kept",
+      "Luther spent the winter of 1521",
+      "Zwingli and his colleagues introduced",
+      "The Wittenberg reformers brought in new"
+    ],
+    "In the coming decades, pharmacists": [
+      "In the coming decades, physicians",
+      "In the coming months, the committee",
+      "In the spring of 1848, revolts",
+      "Over the coming decades, pharmacists",
+      "Pharmacists of the future are expected"
+    ],
+    "In addition to chlorophylls, another": [
+      "In addition to chlorophylls, plants",
+      "In addition to its harbour, the town",
+      "In 1905 Einstein published four papers",
+      "Compared to chlorophylls, another",
+      "Plants contain pigments other than chlorophyll"
+    ],
+    "On 13 June 1525, the": [
+      "On 13 June 1525, peasants",
+      "On 13 June 1886, King Ludwig",
+      "On Christmas Eve the river froze",
+      "By 13 June 1525, the",
+      "In the middle of June 1525"
+    ],
+    "Ctenophores form an animal phylum": [
+      "Ctenophores form an animal group",
+      "Ctenophores form large swarms in summer",
+      "Ctenophores swim by means of cilia",
+      "Sponges form an animal phylum",
+      "Comb jellies are a group of"
+    ],
+    "This projection was not included": [
+      "This projection was not published",
+      "This projection was later revised upward",
+      "This village lies north of the",
+      "The second estimate was not included",
+      "The forecast had been left out"
+    ],
+    "The principle of cross-cutting relationships": [
+      "The principle of cross-cutting cleavages",
+      "The principle of least action states",
+      "The harbour was dredged in 1870",
+      "A study of cross-cutting relationships",
+      "When one rock layer cuts another"
+    ],
+    "The availability of the Bible": [
+      "The availability of the internet",
+      "The availability of fresh water limits",
+      "The availability heuristic is a mental",
+      "Wycliffe's translation of the Bible",
+      "Once ordinary people could read Scripture"
+    ],
+    "Luther's rediscovery of \"Christ and": [
+      "Luther's rediscovery of 'Christ alone",
+      "Luther's rediscovery of Augustine shaped his",
+      "Luther's father wanted him to study law",
+      "Paul's proclamation of 'Christ and",
+      "When Luther recovered the gospel of grace"
+    ],
+    "Structural geologists use microscopic analysis": [
+      "Structural geologists use microscopic techniques",
+      "Structural geologists use seismic surveys to",
+      "Structural engineers design bridges to withstand",
+      "Many petrologists use microscopic analysis",
+      "Thin sections of rock reveal how"
+    ],
+    "The Panthers beat the Seattle": [
+      "The Panthers beat the Atlanta",
+      "The Panthers beat every opponent until",
+      "The Panthers drafted a quarterback first",
+      "Green Bay narrowly beat the Seattle",
+      "Carolina won its divisional playoff game"
+    ],
+    "Dendritic cells (DC) are phagocytes": [
+      "Dendritic cells (DC) are leukocytes",
+      "Dendritic cells (DC) were first described",
+      "Dendritic spines are small protrusions on",
+      "Neutrophils and macrophages are phagocytes",
+      "Among the immune system's sentinel cells"
+    ],
+    "Education in Australia is primarily": [
+      "Education in Australia is compulsory",
+      "Education in Australia began with church schools",
+      "Education reformers of the 1830s argued",
+      "Mining in Australia is primarily",
+      "Australian schools are run mainly by"
+    ],
+    "Six-time Grammy winner and Academy": [
+      "Six-time Grammy winner and producer",
+      "Six-time Grammy winner returns to the stage",
+      "Six-time champions Bayern Munich hosted the",
+      "Two-time Grammy winner and Academy",
+      "The singer, honoured with six Grammys,"
+    ],
+    "The league eventually narrowed the": [
+      "The league eventually narrowed its",
+      "The league eventually expanded to thirty",
+      "The league was founded in 1920",
+      "Organizers eventually narrowed the",
+      "After several rounds, the NFL shortlisted"
+    ],
+    "Socialists attribute the vast disparities": [
+      "Socialists attribute the vast inequalities",
+      "Socialists attribute the rise of fascism",
+      "Socialists won the 1936 election in",
+      "Economists attribute the vast disparities",
+      "According to the left, unequal wealth"
+    ],
+    "Luther's translation used the variant": [
+      "Luther's translation used the dialect",
+      "Luther's translation used plain words from",
+      "Luther's hymns were sung in homes",
+      "Tyndale's translation used the variant",
+      "The German Bible was written in"
+    ],
+    "In most countries, the dispensary": [
+      "In most countries, the president",
+      "In most countries, voting is held",
+      "In most mammals the heart has",
+      "Across many countries, the dispensary",
+      "Laws on dispensing medicines generally require"
+    ],
+    "The path of violence and": [
+      "The path of violence only",
+      "The path of the comet crosses",
+      "The path climbs steeply through pines",
+      "A history of violence and",
+      "Armed uprising, he argued, would bring"
+    ],
+    "Nikola Tesla (Serbian Cyrillic: Никола": [
+      "Nikola Tesla (Serbian Cyrillic: Тесла",
+      "Nikola Tesla (Serbian by birth) emigrated",
+      "Nikola Pašić served as prime minister",
+      "The inventor Tesla (Serbian Cyrillic: Никола",
+      "The Serbian-American inventor of the induction motor"
+    ],
+    "For exercise, Tesla walked between": [
+      "For exercise, Tesla walked around",
+      "For exercise, Tesla swam in the",
+      "For centuries the valley was farmed",
+      "Each evening Tesla walked between",
+      "The inventor kept fit by walking"
+    ],
+    "Undergraduate admission to Harvard is": [
+      "Undergraduate admission to Harvard was",
+      "Undergraduate admission to public universities depends",
+      "Undergraduate students at Oxford live in colleges",
+      "Transfer admission to Harvard is",
+      "Getting into Harvard College as a freshman"
+    ],
+    "From 2006 Garda vetting has": [
+      "From 2006 Garda vetting was",
+      "From 2006 Garda stations were equipped",
+      "From the hilltop one can see",
+      "Since 2012 Garda vetting has",
+      "Irish police background checks became mandatory"
+    ],
+    "John Paul II's visits to": [
+      "John Paul II's visits inspired",
+      "John Paul II's election in 1978 surprised",
+      "John Adams was born in Braintree",
+      "Pope Benedict XVI's visits to",
+      "The Polish pope's journeys to his homeland"
+    ],
+    "In July 1973, as part": [
+      "In July 1973, as chairman",
+      "In July 1973, the Soviet Union launched",
+      "In winter the lake freezes over",
+      "During late 1973, as part",
+      "During the summer of 1973, within"
+    ],
+    "In 1872, the Central Pacific": [
+      "In 1872, the Central Park",
+      "In 1872, the Japanese government opened",
+      "In 1872, Yellowstone became the first",
+      "By 1869, the Central Pacific",
+      "The railroad company built a station"
+    ],
+    "In Scotland, anyone wishing to": [
+      "In Scotland, anyone wishing for",
+      "In Scotland, anyone over sixteen may",
+      "In Scotland, whisky must mature for",
+      "Across England, anyone wishing to",
+      "Would-be teachers north of the border"
+    ],
+    "Tesla claimed to have developed": [
+      "Tesla claimed to have invented",
+      "Tesla claimed to sleep two hours",
+      "Tesla Motors was founded in 2003",
+      "Marconi claimed to have developed",
+      "The inventor said he had built"
+    ],
+    "Geologists use a number of": [
+      "Geologists use a number to",
+      "Geologists use a hand lens to",
+      "Geologists disagree about when the canyon",
+      "Astronomers use a number of",
+      "Field methods in the earth sciences"
+    ],
+    "NASA immediately convened an accident": [
+      "NASA immediately convened an emergency",
+      "NASA immediately convened its senior managers",
+      "NASA launched Voyager 2 in August",
+      "The airline immediately convened an accident",
+      "An inquiry was set up at once"
+    ],
+    "At the end of this": [
+      "At the end of each",
+      "At the end he simply walked away",
+      "At dawn the fishermen set out",
+      "Toward the end of this",
+      "When that period came to a close"
+    ],
+    "The effect of Luther's intervention": [
+      "The effect of Luther's preaching",
+      "The effect of temperature on enzymes",
+      "The lighthouse keeper rowed ashore weekly",
+      "One effect of Luther's intervention",
+      "Once the reformer stepped in, the"
+    ]
+  }
+}

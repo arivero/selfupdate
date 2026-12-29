@@ -1,78 +1,39 @@
-# selfupdate — v4.6 teacher-forced block distillation
+# selfupdate
 
-The [final project write-up (14 September 2026)](docs/project_final_writeup_2026_09.md)
-closes the experimental campaign, including Qwen seed 43's completed 40-epoch
-run. Local learning produced limited, task-dependent recall gains, but no v6
-method met the campaign's promotion criteria. The campaign queue is empty.
-The supported runtime described below remains available for reproduction.
+*The Pierre Menard Program: a language model takes what stands in its prompt into its weights, one layer at a time.*
 
-[Paper 3 (24 December 2026)](paper/paper3_recite_then_read.md)
-([PDF](paper/paper3_recite_then_read.pdf)) continues from there: what
-block-local recall needs, a first pretrained model on which it works in this
-repository, and why the student should recite a passage before it answers.
+A model that has a text in its prompt can recite it, obey it and answer questions about it. When the conversation ends, the text is gone. Here it stays in the weights, and the model can recite it in a later conversation. The teacher is the model with the text in its prompt, and the student is the same model without it. Each layer of the student learns by itself to reproduce the teacher's internal state after that layer. No gradient passes from one layer to another, and the predicted words play no part in the training. So a graphics card needs room for one layer and its working memory, and it can teach models that are larger than itself.
 
-[Paper 4](paper/paper4_how_much_fits.md)
-([PDF](paper/paper4_how_much_fits.pdf)) asks how much such a memory holds, uses
-many memories one at a time, and recites chapter IX of *Don Quijote* with
-`scripts/recite_text.py`. Its Section 9 teaches a model with one block in
-memory; `scripts/sweep_blocks.py` does that for the experiment files here, and
-`configs/experiments/sweep_quijote_ix.yaml` is ready for Qwen3.
+## What works now
 
-[Paper 5](paper/paper5_room_after_all.md)
-([PDF](paper/paper5_room_after_all.pdf)) repeats these tests with Qwen3 models
-on one 12 GB card and measures the damage. Taught one block at a time, with
-similar ordinary requests protected, Qwen3-1.7B recites 31 of 32 passages and
-keeps nearly all its other abilities while the memory is on. Only the upper half
-of its blocks was taught there, a shortcut that we no longer take.
+On one RTX 3060 with 12 GB, with all layers taught ([paper 6](paper/paper6_larger_than_the_card.md), a draft that still changes):
 
-[Paper 6](paper/paper6_larger_than_the_card.md) is a draft and still changes.
-It takes the method to models that are larger than the 12 GB card. Qwen3-14B
-(29.5 GB of weights) was taught in full resolution, all 40 blocks, and rounded
-to 4 bits block by block. It recites all 32 passages from a file of 7.4 GB, and
-its benchmark is 69.0 (69.3 before). Qwen3-30B-A3B (61 GB) learned them in
-all its 48 blocks in two hours, with 8.4 GB of the card, and its benchmark is
-62.7 (63.3 before). Qwen3-32B (65.5 GB) does not fit on the card even in 4 bits.
-It was taught in all its 64 blocks in one night, in full resolution, and writes
-29 of the 32 passages without an error from its 4-bit weights. A text that is taught with one fixed request comes back with
-this request only. Taught in varied settings, with as many steps, Qwen3-1.7B
-recites 28 to 32 of the 32 passages in settings that it never saw. The teacher
-knows the text before the request has named it, the student cannot. Since a word
-is not asked for that any more, Qwen3-0.6B recites 199 of 256 lesson texts instead
-of 151 and leaves ordinary talk under other system prompts alone. When its
-matrices learn as a whole, without adapters, it recites 246 of them, and 123 of
-128 passages in settings that it never saw. These settings were close to those of
-the lesson. A [sealed exam](EXPERIMENTS.md#the-final-experiment-what-came-out-28-december-2026-evening)
-by another author shows the limit: after such a lesson Qwen3-14B writes 31 of 32
-passages when it is asked as in the lesson, 30 after new greetings, 21 under new
-system prompts, 7 after another question, and none when the request comes in
-quite other words. Lessons with much more variety are being tested.
+| Model | Weights | What it learned | Result, without the text in the prompt |
+|---|---|---|---|
+| Qwen3-14B | 29.5 GB | 32 passages; taught unrounded, then in 4 bits | writes 31 of 32 if asked as in the lesson. In a [sealed exam](EXPERIMENTS.md#the-final-experiment-what-came-out-28-december-2026-evening) it wrote 30 after another greeting, 21 under another system prompt, 7 after another question, and none when the request had other words |
+| Qwen3-1.7B | 4.1 GB | 32 other passages, each in eight settings from a large pool of requests; whole matrices, then in 4 bits | writes 152 of 160 in the new settings of a [second sealed exam](EXPERIMENTS.md#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026) |
+| Qwen3-30B-A3B | 61 GB | 32 passages, unrounded | predicts every word of all 32 from the words before it; under two hours, 8.4 GB of the card |
+| Qwen3-32B | 65.5 GB, larger than the card even in 4 bits | 32 passages; all weights of all 64 layers taught unrounded, then in 4 bits | writes all 32, and 113 of 160 in the new settings of the second sealed exam. One night, 11.7 GB of the card; benchmark 70.3 (70.7 before) |
+| Qwen3-14B | | 24 facts told in a conversation, after a lesson of 32 passages | answers 64 of 72 questions about them in the best of five runs, and still recites the lesson word for word if it is asked as it was taught |
+| Qwen3-4B | | the 32 passages, told like facts | answers 96 of SQuAD's 183 questions about them; it had been 20 |
+| Qwen3-1.7B | | a system prompt with three rules | follows it in 95% of the answers, as often as with the prompt in front |
 
-[`c/`](c/README.md) is the program for that, in C and CUDA without Python:
-`sweep` teaches, `say` answers. With `say --learn` a model can be told facts
-while it talks, and keeps them in its weights. In one test Qwen3-14B learned 24
-facts after its lesson of 32 passages. It answers 64 of 72 questions about them,
-56 of the 63 that it had not practised by itself, and still recites all 32
-passages. Told the passages themselves, Qwen3-4B answers
-96 of SQuAD's 183 questions about them with nothing in the prompt, 20 before
-([how, and what was known before](EXPERIMENTS.md#what-it-is-told-and-what-it-was-taught-27-december-2026)).
-[`fortran/`](fortran/README.md) has the same method in its plainest form, for
-gfortran and for NVIDIA's nvfortran, and [`jax_sweep/`](jax_sweep/README.md) has
-it in JAX. All of them first needed the same time, because all of them waited
-for the card's memory. A training step that sends fewer numbers through it takes
-45 to 85% of the time, and the lessons come out the same
-([how](fortran/README.md#how-fast-is-it)):
+Two findings of December 2026 make lessons last. A text that is taught in varied conversations comes back in conversations that were never taught, if the lessons draw on a large pool of them: with a small pool Qwen3-0.6B recited 96 of 160 in the new settings of a sealed exam, and 135 with a larger one by other authors. And a word must not be asked for what the student cannot know yet: before the request names the text, the teacher already has it in its prompt.
 
-![Milliseconds for one training step in C, Fortran and JAX, by the book and with the quick step](fortran/race.png)
+What was known before and what seems to be new stands in [paper 6, Section 9](paper/paper6_larger_than_the_card.md#9-known-and-new).
 
-Looking for one particular experiment? [`paper/README.md`](paper/README.md) lists
-them with the place where each is told and the programs and data behind it.
-[EXPERIMENTS.md](EXPERIMENTS.md) (last section) has the goals and the current
-state.
+What does not work yet: a taught model recites too readily, and a request for an unknown passage that resembles a taught one can bring words of the taught one. A model that recites a passage answers few questions about it unless it recites the passage first. And the large models are weaker in new settings than the small ones: after another question Qwen3-32B writes 16 of the 32 passages.
 
-[Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md)
-sets out experiments on layerwise learning during concurrent inference, with
-explicit timing, memory, retention and evaluation criteria, including an
-applied program for literary expertise on Machado and Cervantes.
+## Where to go
+
+- **Run it:** [`c/`](c/README.md) is the program in C and CUDA, without Python. `sweep` teaches, `say` answers, and `say --learn` learns while it talks. [`fortran/`](fortran/README.md) and [`jax_sweep/`](jax_sweep/README.md) have the same method in its plainest form ([how fast each of them is](fortran/README.md#how-fast-is-it)).
+- **Read it:** [paper 3](paper/paper3_recite_then_read.md) (what learning layer by layer needs), [paper 4](paper/paper4_how_much_fits.md) (how much a model can hold, and chapter IX of *Don Quijote*), [paper 5](paper/paper5_room_after_all.md) (the harm to the rest of the model, on a 12 GB card), [paper 6](paper/paper6_larger_than_the_card.md) (models larger than the card).
+- **Look something up:** [EXPERIMENTS.md](EXPERIMENTS.md) is the notebook, with what failed as well. [`paper/README.md`](paper/README.md) lists every experiment with its programs and data.
+- **The Python pipeline** for clusters, on which the first campaign ran (July to September 2026), is described below. Its [final write-up](docs/project_final_writeup_2026_09.md) closes that campaign: learning on the teacher's states alone gave limited gains in recall. [Why, and what changes that](EXPERIMENTS.md#the-teachers-states-as-inputs-once-more-28-december-2026).
+
+[Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md) sets out experiments on learning during a conversation, with an applied program for literary expertise on Machado and Cervantes.
+
+## The Python pipeline (v4.6)
 
 This checkout has one training law.  For every block `L`, the input and target
 are adjacent hidden states from the frozen teacher:

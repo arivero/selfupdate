@@ -12,9 +12,13 @@
 | `parallel.jsonl` | Eight lessons of Qwen3-0.6B: all layers at once, one after the other, and joined by equations; the error behind every layer (drawn by [`inputs_figure.py`](../paper6_programs/inputs_figure.py)) |
 | `exam.json` | What the sealed exam of 28 December 2026 gave, all counts, with the predictions ([`exam.py`](../paper6_programs/exam.py)) |
 | `exam_answers_never_taught.jsonl`, `..._one_request.jsonl`, `..._eight_settings.jsonl` | The 912 answers of the three models, in the order of the requests that `exam.py build` makes from [`exam_final.json`](../../data/squad/README.md) |
+| `exam_second.json` | What the second sealed exam of 28 and 29 December 2026 gave for four models, with the predictions; `development` holds their counts in the settings of the first exam |
+| `exam_second_answers_0.6B_small_pool.jsonl`, `..._0.6B_large_pool.jsonl`, `..._1.7B.jsonl`, `..._32B.jsonl` | The answers, in the order of the requests that `exam.py build` makes from [`exam_second.json`](../../data/squad/README.md); the 32B had no look-alikes in new settings |
 | `pool2/` | Settings for lessons, written by Claude Sonnet 5.6 and Claude Haiku 5.5 without any knowledge of ours or of the exam: 219 wordings of the request, 132 system prompts, 115 openings, 157 earlier exchanges; with the assignment (`brief.md`) and the program that checked the form. `POOL="sonnet.json haiku.json" settings.py lesson free8` deals them out |
+| `rounding_alone.jsonl` | Qwen3-0.6B, 1.7B and 14B rounded to 4 bits in the way of the lessons, without any lesson: what the rounding alone does to the tests |
+| `impression.txt` | Qwen3-0.6B and 1.7B: how far a message moves the states on later words, by its tone, by its fact, told twice, contradicting or confirming (output of `impression.py`; [impression beside repetition](../../EXPERIMENTS.md#goal-4-in-more-detail-a-model-that-changes-while-it-speaks-28-december-2026)) |
 | `needs.json` | What other methods need on the card, with the pages where their documentation says so (Figure 1) |
 
 The runs were made with [`c/sweep`](../../c/README.md), whose guide explains the settings. The programs around it (requests, questions, the baked
 system prompt) are in [`paper5_programs`](../paper5_programs/README.md), the figure in [`paper6_programs`](../paper6_programs/figs.py).
-Still missing here, because they were printed and not stored, are the counts of the table in Section 6 (a system prompt in the weights). They are being measured again.
+Still missing here, because they were printed and not stored, are the counts of the table in Section 6 (a system prompt in the weights). They have to be measured again.

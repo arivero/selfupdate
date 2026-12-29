@@ -1,11 +1,11 @@
 {
- "what": "Card memory in GB for tuning with LoRA. usual: the whole model on the card, as Unsloth's documentation gives it (read in December 2026). Block by block: measured, runs.jsonl.",
+ "what": "Card memory in GB for training adapters. usual: the whole model on the card, as Unsloth's documentation gives it (read in December 2026). layers_moved: the layers come to the card and leave it at every step, peaks measured by Mandal et al., arXiv:2612.03585v2, Table 7 (rank 64, on a card with 24 GB). One layer at a time: measured here, runs.jsonl, lessons for all layers.",
  "card": 12,
  "models": [
   {"model": "Qwen3-8B", "weights_16_bits": 16.4, "usual_16_bits": 22, "usual_4_bits": 6},
-  {"model": "Qwen3-14B", "weights_16_bits": 29.5, "usual_16_bits": 33, "usual_4_bits": 8.5},
+  {"model": "Qwen3-14B", "weights_16_bits": 29.5, "usual_16_bits": 33, "usual_4_bits": 8.5, "layers_moved_4_bits": 6.4},
   {"model": "Qwen3-30B-A3B", "weights_16_bits": 61, "usual_16_bits": 63, "usual_4_bits": 17.5},
-  {"model": "Qwen3-32B", "weights_16_bits": 65.5, "usual_16_bits": 76, "usual_4_bits": 26}
+  {"model": "Qwen3-32B", "weights_16_bits": 65.5, "usual_16_bits": 76, "usual_4_bits": 26, "layers_moved_4_bits": 7.3}
  ],
- "sources": ["https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md", "https://unsloth.ai/docs/basics/faster-moe.md", "https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune"]
+ "sources": ["https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements.md", "https://unsloth.ai/docs/basics/faster-moe.md", "https://unsloth.ai/docs/models/tutorials/qwen3-how-to-run-and-fine-tune", "https://arxiv.org/abs/2612.03585"]
 }

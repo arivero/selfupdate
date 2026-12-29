@@ -1,0 +1,171 @@
+{
+ "passages": 32,
+ "set": "passages32.jsonl",
+ "asked_new": 160,
+ "sha256_of_the_exam": "9d78884287b758c1a3e31c0c2fd7cf7614f4b7a5f38f4a149c1a30c2bfe9c67b",
+ "models": [
+  {
+   "model": "Qwen3-0.6B, adapters of rank 128, small pool",
+   "recited": {
+    "the request of the lesson": 30,
+    "another system prompt": 20,
+    "after another greeting": 26,
+    "after another question": 26,
+    "request in other words": 12,
+    "several of these at once": 12
+   },
+   "new": 96,
+   "foretold": {
+    "the request of the lesson": 30,
+    "another system prompt": 22,
+    "after another greeting": 28,
+    "after another question": 24,
+    "request in other words": 6,
+    "several of these at once": 4
+   },
+   "foretold_new": 84,
+   "mix_ups": {
+    "the usual setting": "18 of 160",
+    "new settings": "16 of 160"
+   },
+   "answers": "exam_second_answers_0.6B_small_pool.jsonl"
+  },
+  {
+   "model": "Qwen3-0.6B, adapters of rank 128, large pool",
+   "recited": {
+    "the request of the lesson": 30,
+    "another system prompt": 30,
+    "after another greeting": 30,
+    "after another question": 30,
+    "request in other words": 25,
+    "several of these at once": 20
+   },
+   "new": 135,
+   "foretold": {
+    "the request of the lesson": 30,
+    "another system prompt": 29,
+    "after another greeting": 30,
+    "after another question": 28,
+    "request in other words": 26,
+    "several of these at once": 21
+   },
+   "foretold_new": 134,
+   "mix_ups": {
+    "the usual setting": "16 of 160",
+    "new settings": "37 of 160"
+   },
+   "answers": "exam_second_answers_0.6B_large_pool.jsonl"
+  },
+  {
+   "model": "Qwen3-1.7B, whole matrices, large pool, 4 bits",
+   "recited": {
+    "the request of the lesson": 32,
+    "another system prompt": 32,
+    "after another greeting": 32,
+    "after another question": 31,
+    "request in other words": 29,
+    "several of these at once": 28
+   },
+   "new": 152,
+   "foretold": {
+    "the request of the lesson": 32,
+    "another system prompt": 31,
+    "after another greeting": 32,
+    "after another question": 31,
+    "request in other words": 30,
+    "several of these at once": 28
+   },
+   "foretold_new": 152,
+   "mix_ups": {
+    "the usual setting": "22 of 160",
+    "new settings": "57 of 160"
+   },
+   "answers": "exam_second_answers_1.7B.jsonl"
+  },
+  {
+   "model": "Qwen3-32B, whole matrices, large pool, 4 bits",
+   "recited": {
+    "the request of the lesson": 32,
+    "another system prompt": 24,
+    "after another greeting": 28,
+    "after another question": 16,
+    "request in other words": 24,
+    "several of these at once": 21
+   },
+   "new": 113,
+   "foretold": {
+    "the request of the lesson": 31,
+    "another system prompt": 31,
+    "after another greeting": 31,
+    "after another question": 31,
+    "request in other words": 30,
+    "several of these at once": 29
+   },
+   "foretold_new": 152,
+   "mix_ups": {
+    "the usual setting": "23 of 160"
+   },
+   "answers": "exam_second_answers_32B.jsonl"
+  }
+ ],
+ "development": {
+  "what": "the settings of the first exam (exam_final.json) for the same 32 passages, counted along the true text, after the first exam had been opened",
+  "recited": {
+   "Qwen3-0.6B, adapters of rank 128, small pool": {
+    "another system prompt": 22,
+    "after another greeting": 28,
+    "after another question": 25,
+    "request in other words": 2,
+    "several of these at once": 2
+   },
+   "Qwen3-0.6B, whole matrices, small pool": {
+    "another system prompt": 30,
+    "after another greeting": 30,
+    "after another question": 29,
+    "request in other words": 4,
+    "several of these at once": 5
+   },
+   "Qwen3-1.7B, adapters of rank 128, wider pool, 4 bits": {
+    "another system prompt": 29,
+    "after another greeting": 32,
+    "after another question": 24,
+    "request in other words": 2,
+    "several of these at once": 1
+   },
+   "Qwen3-0.6B, adapters of rank 128, large pool": {
+    "another system prompt": 30,
+    "after another greeting": 30,
+    "after another question": 29,
+    "request in other words": 24,
+    "several of these at once": 15
+   },
+   "Qwen3-1.7B, whole matrices, large pool, 4 bits": {
+    "another system prompt": 32,
+    "after another greeting": 32,
+    "after another question": 30,
+    "request in other words": 23,
+    "several of these at once": 27
+   },
+   "Qwen3-32B, whole matrices, large pool, 4 bits": {
+    "another system prompt": 18,
+    "after another greeting": 29,
+    "after another question": 8,
+    "request in other words": 20,
+    "several of these at once": 13
+   }
+  }
+ },
+ "forecast_lowered": {
+  "model": "Qwen3-32B, whole matrices, large pool, 4 bits",
+  "when": "29 December 2026, 8:35, before its answers were judged",
+  "foretold": {
+   "the request of the lesson": 32,
+   "another system prompt": 20,
+   "after another greeting": 30,
+   "after another question": 10,
+   "request in other words": 22,
+   "several of these at once": 14
+  },
+  "foretold_new": 96
+ }
+}

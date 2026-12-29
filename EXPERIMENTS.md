@@ -519,6 +519,9 @@ the model found worth remembering lives on in the weights only.
 
 **What does it learn on?** The later turns of the conversation are the best material, for there the deleted part was used. Where it has not been used yet, the model asks itself, as it does now with told facts. And what stands in front has to vary: other parts of the history, other conversations. The sealed exam has shown what happens otherwise.
 
+**How strongly?** One would expect that a memory is stored the more strongly, the greater the impression it made, and not only the more often it was repeated (our idea of 29 December 2026). The impression can be measured here, without any output word: read the conversation once with a message and once without it, and take the
+distance between a layer's two states on the words that come later. This distance is what the layer has to learn anyway. So far two things level it out. A lesson goes on until every text sits, and Adam's steps are equally long after a dull conversation and after a striking one. An experiment for it stands at the end of this section.
+
 **What can go wrong, and what there is against it.**
 
 - *Drift.* The teacher changes with the weights, and the errors of one round would become the targets of the next. So the text of the deleted parts stays in a diary on the disk, and from time to time everything is solved again from the original weights. The diary is the memory that counts, and the weights are its quick form.
@@ -531,7 +534,55 @@ the model found worth remembering lives on in the weights only.
 learning replace how many words of the prompt.
 
 **A first experiment.** Qwen3-0.6B or 1.7B reads a conversation of forty turns, in which the 24 facts of [`told.jsonl`](data/facts/README.md) are scattered among small talk and half of them are used later on. A third of the history is deleted, chosen in four ways: the oldest parts, the least read ones, those that make the smallest difference, and by chance. The student
-learns on the turns that follow, in each of the three rhythms. Then come the 72 questions about the facts, those that were used in the conversation and the others apart. The program needs a lesson line that holds a history and the list of its deleted parts, and the map of `seen` with several gaps.
+learns on the turns that follow, in each of the three rhythms. Then come the 72 questions about the facts, those that were used in the conversation and the others apart. 
+**Before it, a sharper one: two worlds** (designed by GPT-6.3-Astra, 29 December 2026). Can something that stood only in the deleted part change the answer to a new question? 24 shipping routes form twelve pairs with similar names, Heron North and Heron South for instance, and each has a destination. In the second world the two destinations of every pair are
+exchanged, and everything else is the same. A conversation of eight exchanges gives one route its destination, talks about other things, gives another route its destination, and ends with a request that needs the first one. The student gets this conversation without the two messages about destinations, and the lesson stops before the answer. So the student reads the same words in both
+worlds, with no destination among them, and only the teacher's states differ. Then come new questions. What counts is the *switch*: a question that is answered rightly in both worlds, by the two models that learned in them. An untaught model cannot switch at all. If the model with the whole conversation gets at least 32 of 48 pairs right, and the taught one less than a fifth of those and
+hardly more single answers than the untaught model, this first construction has failed. [`worlds.sh`](paper/paper6_programs/worlds.sh) runs it. It has been tried in pieces, and the experiment is still to come. Astra expects 14 switches of 40.
+
+Three things follow for the design:
+
+- Two histories may look the same to the student and ask for two different states. The best answer is then the middle between them, and a quarter of their squared distance remains. So a row may be asked for the teacher's state only where the remaining words tell which history it is, and that has to be judged anew after every gap.
+- The gaps are closed, as in a model that really goes on with a shorter history. What the model holds in its quick memory (the cache) is computed anew after each deletion, for it still carries traces of the deleted part.
+- Drift has a small test of its own: the same fact is deleted and learned once, twice, four times and eight times, and compared with one solution from the original weights.
+
+**After that: impression beside repetition** (planned on 29 December 2026). People recognise a picture that moved them after a single showing (90%) nearly as well as a neutral one after four (93%; after a single one 74%; [Ferrari and others](https://doi.org/10.1093/scan/nss081), 27 people). Our lessons work the other way. With the same number
+of repetitions they lose the most surprising words first: in 54 of 57 failing texts exactly one word was wrong, and in the median 418 other words seemed likelier to the untouched model (["What a student cannot know yet"](#what-a-student-cannot-know-yet-28-december-2026)). More weight for the words where a layer lacks most repaired much of
+it. With `--focus 1` the student recited 235 of 256 texts in place of 199. Of 72 questions about told facts it answered 56 in place of 47, and 46 when the same weights went to other words by chance. With twice the room (rank 128) nothing was left to gain. All this is Qwen3-0.6B, one run each. So such weights seem to help where room or time is
+short.
+
+*A first measurement, without any lesson* (by GPT-6.3-Astra, 24 routes in three conversations each, [`impression.py`](paper/paper6_programs/impression.py), [its output](paper/paper6_data/impression.txt)). An early draft in the conversation gives a route its destination. Later a message contradicts the draft, or confirms it, and this message is deleted. How far do the states on the
+later words move? The table compares with a calm message that contradicts the draft (medians over the 72 cases, mean of the 28 layers; first Qwen3-0.6B, then 1.7B):
+
+| On which later words? | "URGENT!!!" above it | "Correction of error:" above it | told twice | another notice of the same length, then told once | it only confirms the draft | the part that is the destination | the part that is the heading |
+|---|---|---|---|---|---|---|---|
+| small talk behind the message | 0.85, 0.96 | 0.95, 0.82 | 1.15, 1.22 | 1.25, 1.27 | 1.00, 1.00 | 0.11, 0.12 | 0.67, 0.76 |
+| the request, behind the route's name | 0.80, 0.72 | 0.79, 0.66 | 1.19, 1.16 | 1.20, 1.16 | 1.00, 1.00 | 0.19, 0.17 | 0.82, 0.79 |
+| the last word before the answer | 0.98, 0.94 | 1.03, 0.96 | 1.25, 1.18 | 1.19, 1.16 | 0.80, 0.73 | 0.80, 0.78 | 0.38, 0.35 |
+
+The last two columns are distances between two full readings that differ in the destination only, or in the heading only. Four things follow:
+
+- A loud heading leaves no deeper trace, at least in these two small models. On the later talk most of the trace belongs to the tone and to the message being there at all.
+- The fact itself shows at the last word before the answer, and there from about layer 20 of 28 on. So this is where its impression has to be measured.
+- Telling it twice adds hardly more than any other message of the same length.
+- The old guess counts. On the line from the other destination to the right one, a message that contradicts the draft moves the last layer more than twice as far as one that confirms it, and still ends less far on the right side: from -0.29 to +0.41 in the 0.6B, against +0.31 to +0.62 (0 is the middle, and the unit is the distance between the two); in the 1.7B from -0.31 to +0.43, against +0.36 to +0.62.
+
+So the strength should follow the *surplus*, what is still missing to overcome the old guess. In the simplest case, one equation and a word whose input resembles no other, a fact comes back if *s n / (n + c)* is larger than *d*. Here *s* is how far the message moves the state towards the new fact, *d* how far the old guess has to be moved, *n* the
+number of repetitions times the weight, and *c* the pull of the ordinary text. Where *s* is not larger than *d*, no number of repetitions helps. A doubled *s* does the work of *2 n c / (c - n)* repetitions: at least twice as many, and from *n = c* on more than any number.
+
+The experiment uses the programs of the two worlds, once these have shown that anything passes at all:
+
+1. *Lessons that are too short on purpose*, with equal weights. Each of 96 routes has a destination of weak impression in one world and of strong impression in the other, measured before the answer and in other wordings than those of the lesson. The old guesses are balanced. A third of the routes each is told in one, two and four conversations. The student
+reads the same words in both worlds. How many repetitions is a doubled impression worth? If it is less than a tenth more, impression has no use here.
+2. *Kinds of weights:* equal; by the impression, with one number for all layers or with one for each layer; the same weights at other facts, as a control; and without a fixed sum, so that a dull conversation writes little. All are compared at the same harm to ordinary text. If the weights at other facts do as well, the idea has failed.
+3. *In the talking model:* what makes a strong impression is written at once, by one equation. Weak ones wait for the nap, where several of them add up. The weakest are forgotten with their words.
+
+Predictions, written before any lesson. For two conversations and equal weights Astra expects 33% of the strong facts and 25% of the weak ones, and a doubled impression to be worth 1.6 repetitions. We had expected the opposite for facts that surprise, 45% against 55%. With weights by the impression she expects 31% of all facts in place of 25%, and 24%
+with the same weights at other facts.
+
+*What is known.* Equal strength for everything has been found to spoil learning while reading: [Wu and others](https://arxiv.org/html/2610.36794) write each piece of a long document into the weights as strongly as it bears on the question, which they read off the model's output. [Han](https://arxiv.org/html/2606.26806) writes only what surprises
+and matters for the goal, two or three times in 200 events, with random choices as the control. Unlikely facts also leak more: the less likely a key word was before, the more it turns up afterwards in answers where it does not belong ([Sun and others](https://arxiv.org/html/2504.09522)). A strength taken from the change in the hidden states, in each
+layer, did not turn up in our search. Two cautions remain. The loud is often unimportant, and a web page that shouts must not write itself deeper into the model than others. Whether later turns needed a message is a better witness.
 
 ### The ladder
 
@@ -563,7 +614,8 @@ machine here has 12 GB on the card and 30 GB of main memory, and a block visits 
 | **Qwen3-14B, taught in full, then in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **8.0 GB** | **32 of 32 passages from 4-bit weights, benchmark 68.7 (69.3 untouched and not rounded)**, about 3.5 hours, 26 December. Its upper 20 layers were trained; with all 40, on 27 December, 32 of 32 and 69.0 ("Lessons for all layers" below) |
 | **Qwen3-30B-A3B**, experts | 61 GB | 63 GB | 17.5 GB, not advised | **5.7 GB** | **32 of 32 passages, benchmark 63.3 (untouched 63.7)**, 92 minutes, 26 December |
 | **Qwen3-14B, 32 other passages in eight settings, rank 128, in 4 bits** | 29.5 GB | 33 GB | 8.5 GB | **10.6 GB** | **31 of 32 passages with the request of the lesson, 30 after new greetings, 21 under new system prompts, 7 after another question, none in quite other words (sealed exam); benchmark 69.0 (69.7 untouched)**, all 40 layers, 3 hours and 21 minutes, 28 December |
-| **Qwen3-32B, taught in full, then in 4 bits** | 65.5 GB | 76 GB | 26 GB | **11.7 GB** | **29 of 32 passages written freely from 4-bit weights, 232 of the 256 texts of its lesson (each passage in eight settings; the teacher 249)**, all 64 layers, 6 hours and 49 minutes, 28 December. In settings that were never taught, of 8: request in other words 8, after a greeting 6, another system prompt 5, after another question 0. The damage tests follow |
+| **Qwen3-32B, taught in full, then in 4 bits** | 65.5 GB | 76 GB | 26 GB | **11.7 GB** | **29 of 32 passages written freely from 4-bit weights, 232 of the 256 texts of its lesson (each passage in eight settings; the teacher 249)**, all 64 layers, 6 hours and 49 minutes, 28 December. In settings that were never taught, of 8: request in other words 8, after a greeting 6, another system prompt 5, after another question 0. Its damage tests have not been run |
+| **Qwen3-32B, all weights of all 64 layers, then in 4 bits** | 65.5 GB | | | **11.7 GB** | **32 of 32 passages written freely from 4-bit weights, 248 of the 256 texts of its lesson (the teacher 248); benchmark 70.3 (70.7 untouched)**, 8 hours and 42 minutes, 29 December. In the new settings of a sealed exam 113 of 160, after another question 16 of 32 ([more](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026)) |
 
 Each step is judged by the same things: does it recite, what does it still do otherwise, does it answer new questions, how
 much of the card did the teaching take, and does the taught model run on this card with its memory on.
@@ -1017,7 +1069,7 @@ Qwen3-0.6B, the same 256 texts, all 28 layers, rank 64, 800 steps of 16 texts; o
 | Benchmark (44.7 untouched) | 47.3 | 46.0 |
 
 GPT-6.3-Astra had expected 173 and 73 in the first five lines (of 256 and of 128), I had expected 170 and 72. It is 199 and 89. The step that gains most is "after another question". The words of that earlier question stand before the name, too, so the
-old rule asked them for the text that would only be named afterwards. Qwen3-30B-A3B (6 of 32) and Qwen3-32B (0 of 8) are weak at this very point. They were taught with the old rule.
+old rule asked them for the text that would only be named afterwards. Qwen3-30B-A3B (6 of 32) and Qwen3-32B (0 of 8) are weak at this very point. They were taught with the old rule. (The rule does not explain it: the next lesson of the 32B had the new one and [is as weak there](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026).)
 
 The harm to ordinary talk is gone with it. 134 common questions in five settings ([`elsewhere.py`](paper/paper6_programs/elsewhere.py), [data](paper/paper6_data/elsewhere.jsonl)), right answers before and after the lesson:
 
@@ -1112,7 +1164,7 @@ So other wordings fail at every size, and there the pool is to blame. In the oth
 which may be why the 14B does worse after another question.
 
 **What else was asked.** Of the 120 common questions the untaught model answers 114 right in the usual setting and 115 in new ones; after the lesson in eight settings it is 115 and 115, after the one with one request 117 and 116. The model answers in other words, though: only 34 of the 120 answers are the same letter for letter.
-The 160 look-alikes begin like a taught passage. After the lesson in eight settings 21 of them bring a taught passage in the usual setting and 5 in new ones (foretold: 14 and 29 by Astra, 6 and 10 by Claude), after the other lesson 8 and none. Of 40 names that resemble no passage none brings one.
+The 160 look-alikes begin like a taught passage. After the lesson in eight settings 21 of the answers hold eight or more words in a row from a taught passage in the usual setting, and 5 in new ones (foretold: 14 and 29 by Astra, 6 and 10 by Claude), after the other lesson 8 and none. Of 40 names that resemble no passage none brings one.
 
 **What it costs.** The damage tests ran on the finished files, all under the usual system prompt:
 
@@ -1127,8 +1179,54 @@ Of the 104 questions that need the passage it has 10 directly and 84 after recit
 
 **What follows.** The lessons need more variety, and from other authors. Two other models (Claude Sonnet 5.6 and Claude Haiku 5.5), which knew neither our settings nor the exam, wrote 219 wordings of the request, 132 system prompts, 115 openings and 157 earlier exchanges with answers of up to eighty words ([`pool2`](paper/paper6_data/pool2), `settings.py lesson free8`). A lesson still
 has 256 texts, each passage in eight settings, and now the settings are dealt like cards, so that as many as possible occur. The opened exam serves for development from now on. For the final word there is a second one, written by a Claude Fable 5.2 that had seen nothing of all this: 16 system prompts, 16 openings, 16 earlier exchanges, 16 wordings and 160 look-alikes,
-for the 32 passages of the earlier lessons. It is sealed, and nobody has read it. Its SHA-256 fingerprint is
+for the 32 passages of the earlier lessons. It was sealed until 29 December, when the last of [four models had answered](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026). Its SHA-256 fingerprint, published here on 28 December, is
 `9d78884287b758c1a3e31c0c2fd7cf7614f4b7a5f38f4a149c1a30c2bfe9c67b`.
+
+### Lessons with varied requests, and a second sealed exam (28 and 29 December 2026)
+
+The sealed exam had shown that a lesson with eleven similar wordings brings a text back only when it is asked for in a similar way. So the lessons got settings from other authors: 219 more wordings, 132 system prompts, 115 openings and 157 earlier exchanges with longer answers. The number of texts (256) and of steps (800) stayed the same. These lessons teach the first set of 32 passages.
+First the settings of the opened exam, which serve for development now, counted along the true text:
+
+| Passages recited, of 32 | The lesson's request | New system prompt | New opening | After another question | In other words | Several at once | New settings together, of 160 | Prose, divergence |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-0.6B, rank 128, eleven wordings | 30 | 22 | 28 | 25 | 2 | 2 | 79 | 0.042 |
+| **the same, varied requests** | 30 | 30 | 30 | 29 | 24 | 15 | **128** | 0.041 |
+| Qwen3-1.7B, rank 128, eleven wordings, 4 bits | 32 | 29 | 32 | 24 | 2 | 1 | 88 | 0.105 |
+| **Qwen3-1.7B, whole matrices, varied requests, 4 bits** | 32 | 32 | 32 | 30 | 23 | 27 | **144** | 0.087 |
+
+The 1.7B recites 252 of its 256 lesson texts, its teacher 253, and its benchmark is at 51.3 (52.3 untouched). Rounding alone moves its prose by 0.068. In the 1.7B the pool, the room (whole matrices in the place of adapters) and the rate changed together, so this run cannot tell which of them brought the divergence from 0.105 to 0.087. One of the three tests in the benchmark, ARC-Challenge, falls from 48 to 39 (41 with the small pool). In their short form 63 of 120 facts are kept and 29 of 95 answers about a passage in the prompt, after rounding alone 64 of 123 and 38 of 97.
+
+**The second exam** was written by a Claude Fable 5.2 that had seen neither the lessons nor the first exam: 16 system prompts, 16 openings, 16 earlier exchanges, 16 wordings and 160 look-alikes for the same 32 passages. Its fingerprint was published [before](#the-final-experiment-what-came-out-28-december-2026-evening). Now the models write freely:
+
+| Passages written without an error, of 32 | The lesson's request | New system prompt | New opening | After another question | In other words | Several at once | New settings together, of 160 | Foretold |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-0.6B, rank 128, eleven wordings | 30 | 20 | 26 | 26 | 12 | 12 | 96 | 84 |
+| Qwen3-0.6B, rank 128, varied requests | 30 | 30 | 30 | 30 | 25 | 20 | 135 | 134 |
+| **Qwen3-1.7B, whole matrices, varied requests, 4 bits** | **32** | **32** | **32** | **31** | **29** | **28** | **152** | 152 |
+| **Qwen3-32B, whole matrices, varied requests, 4 bits** | 32 | 24 | 28 | 16 | 24 | 21 | **113** | 152, then 96 |
+
+**The price: mix-ups.** An answer counts as a mix-up if it holds eight words in a row from a taught passage that was not asked for. Names that begin like a taught one bring more of them now. In the usual setting it is 22 of 160 look-alikes in the 1.7B and 16 in the 0.6B (18 with the eleven wordings), in new settings 57 and 37 (16 with the eleven wordings). In the 32B, told of below, it is 23 of 160 in the usual setting; in new ones it was not asked. The lesson has taught the model to answer such requests however they are worded, and nothing has
+taught it yet to say that it does not know a text. Requests for unknown passages in varied settings belong into the protected text next. (An earlier attempt, in which half of the protected requests were of this kind, had made the model distrust every new setting; that lesson had few wordings.)
+
+**Qwen3-32B, all weights taught (29 December 2026).** All 64 layers learned the same 256 texts with whole matrices, 800 steps each, at a rate of 0.00013. Every layer was trained in 32-bit numbers and then rounded to 4 bits. The lesson took 8 hours and 42 minutes and at most 11.65 GB of the card. From its 4-bit weights the model then writes **all 32 passages** freely, eight at a time, in six minutes. With adapters it had been 29. Along the true text it recites 248 of the 256 lesson texts, as many as its teacher. The benchmark is 70.3 (70.7 untouched). All 33 known facts are kept, 62 of 63 and 53 of 53 sentences are copied, and 17 of 22 and 6 of 7 answers about a passage in the prompt stay. In English prose 86.2% of the most likely next tokens are the same (divergence 0.109), in Spanish 89.9% (0.039). What the rounding alone does to this model has not been measured.
+
+In new settings it falls behind the small models that had the same lesson. These are the settings of the first exam, counted along the true text except for the 14B, which wrote freely:
+
+| Passages recited, of 32 | Layers | New system prompt | New opening | After another question | In other words | Several at once |
+|---|---|---|---|---|---|---|
+| Eleven wordings: Qwen3-0.6B, rank 128 | 28 | 22 | 28 | 25 | 2 | 2 |
+| Qwen3-0.6B, whole matrices | 28 | 30 | 30 | 29 | 4 | 5 |
+| Qwen3-1.7B, rank 128, 4 bits | 28 | 29 | 32 | 24 | 2 | 1 |
+| Qwen3-14B, rank 128, 4 bits, the second set of passages | 40 | 21 | 30 | **7** | 0 | 0 |
+| Varied requests: Qwen3-0.6B, rank 128 | 28 | 30 | 30 | 29 | 24 | 15 |
+| Qwen3-1.7B, whole matrices, 4 bits | 28 | 32 | 32 | 30 | 23 | 27 |
+| Qwen3-32B, whole matrices, 4 bits | 64 | 18 | 29 | **8** | 20 | 13 |
+
+After these numbers, and before the second exam was judged, the forecast for the 32B went down from 152 of 160 to 96. It is 113. The weak point is a request after another question, for the 14B and the 32B alike. The misses are small. Of the 47 in the second exam 28 differ from the passage at one place only ("pigents" for "pigments", "Mill Perry" for "Millerton", 2031 for 2035), and 8 lose more than half of it. In every setting 93 to 99% of the words come back. We had blamed the old rule for the weakness after another question, and the rule of the names has not cured it.
+
+GPT-6.3-Astra found a gap in the lesson. Of its 256 texts 93 come after an earlier exchange, and none of these has the plain request, which is the pair that the exam asks for "after another question". All 93 are recited. The gap cannot be the whole reason: the lesson of the 14B had 26 texts with this pair, the first lesson of the 32B 36, and both models were as weak.
+
+Three more things are tied together in this comparison. The large models have more numbers in a layer, and they have more layers, 40 and 64 in the place of 28. And only 9 texts fit into a step of the 32B, so it saw each text 28 times, the others 50 times. The next test is short: the 1.7B with 9 texts in a step and the rate of the 32B. Then Qwen3-4B and Qwen3-8B with the same lesson, which have 36 layers each and differ in width.
 
 ### The teacher's states as inputs, once more (28 December 2026)
 
