@@ -2,7 +2,7 @@
 
 The results are told in the [papers](../paper/README.md) and in the last section of [EXPERIMENTS.md](../EXPERIMENTS.md). Here are the
 method, the manuals, two reviews and some proposals. Most of them were written between July and September 2026 for the Python trainer,
-version 4.6. The programs of papers 5 and 6 have guides of their own ([`c`](../c/README.md), [`fortran`](../fortran/README.md),
+version 4.6, which is obsolete since December 2026. The programs of papers 5 and 6 have guides of their own ([`c`](../c/README.md), [`fortran`](../fortran/README.md),
 [`jax_sweep`](../jax_sweep/README.md)).
 
 ## What had been found until September

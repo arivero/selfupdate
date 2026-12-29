@@ -1,5 +1,7 @@
 # trainv5.py — a guided tour of the monolith
 
+> **Obsolete since December 2026.** This page describes the Python pipeline of the first campaigns, which no new experiment uses. The programs in use are in [`c/`](../c/README.md).
+
 *(2026-07-26/27 night. One file, 1040 lines, ~12.5k tokens, three destroyed
 models, four tripwires, and one poem it is trying to teach a 31B network to
 remember.)*

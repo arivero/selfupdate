@@ -29,13 +29,15 @@ What does not work yet: a taught model recites too readily, and a request for an
 - **Run it:** [`c/`](c/README.md) is the program in C and CUDA, without Python. `sweep` teaches, `say` answers, and `say --learn` learns while it talks. [`fortran/`](fortran/README.md) and [`jax_sweep/`](jax_sweep/README.md) have the same method in its plainest form ([how fast each of them is](fortran/README.md#how-fast-is-it)).
 - **Read it:** [paper 3](paper/paper3_recite_then_read.md) (what learning layer by layer needs), [paper 4](paper/paper4_how_much_fits.md) (how much a model can hold, and chapter IX of *Don Quijote*), [paper 5](paper/paper5_room_after_all.md) (the harm to the rest of the model, on a 12 GB card), [paper 6](paper/paper6_larger_than_the_card.md) (models larger than the card).
 - **Look something up:** [EXPERIMENTS.md](EXPERIMENTS.md) is the notebook, with what failed as well. [`paper/README.md`](paper/README.md) lists every experiment with its programs and data.
-- **The Python pipeline** for clusters, on which the first campaign ran (July to September 2026), is described below. Its [final write-up](docs/project_final_writeup_2026_09.md) closes that campaign: learning on the teacher's states alone gave limited gains in recall. [Why, and what changes that](EXPERIMENTS.md#the-teachers-states-as-inputs-once-more-28-december-2026).
+- **The Python pipeline** for clusters, on which the first campaign ran (July to September 2026), is obsolete. It is described below for the record. Its [final write-up](docs/project_final_writeup_2026_09.md) closes that campaign: learning on the teacher's states alone gave limited gains in recall. [Why, and what changes that](EXPERIMENTS.md#the-teachers-states-as-inputs-once-more-28-december-2026).
 
 [Astra Max's research proposal](docs/layerwise_runtime_learning_proposal_astra_max.md) sets out experiments on learning during a conversation, with an applied program for literary expertise on Machado and Cervantes.
 
-## The Python pipeline (v4.6)
+## The Python pipeline of July (v4.6, obsolete)
 
-This checkout has one training law.  For every block `L`, the input and target
+**Obsolete since December 2026.** It taught no model to recite, and no new experiment uses it. From here to the end this page describes it as it was, for readers of the first campaigns. The programs in use are in [`c/`](c/README.md).
+
+This pipeline has one training law.  For every block `L`, the input and target
 are adjacent hidden states from the frozen teacher:
 
 ```text
@@ -124,7 +126,7 @@ physical devices, ownership cuts, relay transport, teacher source, and
 residency are read from the experiment config.  The launcher is coordination
 only: training itself has no inter-stage student activation edge.
 
-## Evaluation and certification (v4.6)
+## Evaluation and certification (v4.6, obsolete)
 
 The trainer performs the ordinary live PP student battery at synchronized
 epoch boundaries with the live stage-owned weights; rotary and

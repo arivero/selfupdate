@@ -1,9 +1,63 @@
 # Agent guide - selfupdate layerwise branch
 
-Orientation for a fresh agent/session. Read `README.md` for the science; this
-file is operational.
+## Read this first: the July pipeline is obsolete
 
-## Source Of Truth
+Decided by the owner on 29 December 2026. The Python pipeline of July 2026
+(v4.6, `src/selfupdate`, `scripts/train.py`, `configs/`, and its descendants up
+to v6) is obsolete. It taught no model to recite, and no new experiment uses
+it. It stays in the repository as the record of the first campaigns. Do not
+extend it, do not start new lessons with it, and do not take its rules for the
+rules of the present work. Its sections below are marked "July pipeline,
+obsolete"; what they say about the cluster is kept in case the work returns
+there.
+
+The work since December 2026:
+
+- `c/` - the programs in use, in C and CUDA, without Python: `sweep` teaches a
+  model layer by layer, `say` talks and learns while it talks. `c/README.md`
+  explains them; `make cuda` builds them, `make test` checks them.
+  `fortran/` and `jax_sweep/` have the same method in its plainest form.
+- `EXPERIMENTS.md` - the notebook, with what failed as well.
+- `paper/README.md` - every experiment with its programs and data. Papers 3 to
+  6 are the current ones, and paper 6 is still a draft.
+- `README.md` - what works now.
+- Finished work goes directly to the default branch `lwteacher`, without pull
+  requests.
+
+## Rules in force
+
+**Standing order (owner, 2026-12-25): training through the whole model is never
+a result.** The owner prefers that it is not run at all. No such run, old or
+new, may be marked as a result or promoted as a positive result, not even as a
+baseline that "does as well": its numbers stay out of result tables, abstracts,
+verdicts and READMEs. If one was made, say that it was made and that nothing is
+reported from it. It cannot serve as a control either: it needs the whole model
+and its activations on the card at once, and the goal here is to teach models
+that do not fit there. The owner's second reason: it is very tempting to do the
+traditional recipe from one thousand tutorials, and agents drift back to it
+whenever they look for a comparison. Compare instead with the untouched model, with the model
+that has the prompt in front of it, with other block-local variants, and with
+numbers that other people have published.
+
+**All layers (owner, 2026-12-26).** "To me one block is a layer, ie each layer
+has a loss and we train that. [...] our method can really not work if the
+training does not cover all the layers." So every lesson covers all layers of
+the model, each with its own loss against the teacher's state behind the same
+layer. The owner confirmed it the same evening after counter-tests in which the
+upper half alone held more text ("lets keep to the rule: all the layers are
+taught"): the first taught layer has to make an arbitrary jump, which disturbs
+other text. Earlier lessons that taught the upper half only are a shortcut;
+name their layers wherever they are mentioned. One loss at the output for several
+layers is what the owner calls "demo mode" and rejects. That includes every
+correction by the output words, such as moving the last layer until the
+teacher's word wins. Counting recited words is for tests only. The owner's idea
+for a variant is "epoch weaving": blocks of two layers, (1,2) (3,4) ... in one
+pass and (2,3) (4,5) ... in the next, every layer still with its own loss. Label
+it as a variant, because its gradient crosses one layer boundary.
+
+Everything from here on was written for the July pipeline.
+
+## Source Of Truth (July pipeline, obsolete)
 
 Everything needed lives in this repo. Do not depend on host-local agent memory.
 
@@ -32,7 +86,7 @@ tree instead — `scripts/*.py` via `sys.path.insert(0, <repo>/src)`
 section). Keep that guard in any new script; never `pip install -e .` into the
 venv (it would silently route imports across checkouts).
 
-## Python Runtime
+## Python Runtime (July pipeline, obsolete)
 
 Build a node-local venv and run everything through its interpreter:
 
@@ -105,7 +159,7 @@ point `HF_HOME` at the stage. Keep TorchInductor/Triton caches node-local
 Full bring-up recipe, including the teacher-cache bootstrap and the traps that
 cost a session, is in `docs/h100_bringup.md`.
 
-## Training Runtime & Certification (v4.6, 2026-07-20)
+## Training Runtime & Certification (v4.6, 2026-07-20; July pipeline, obsolete)
 
 `src/selfupdate/train/layerwise.py` is a thin v4 entry point;
 `online_v4.py` owns the teacher-hidden block steps and validation relay;
@@ -136,7 +190,7 @@ battery through a disposable v4.6 trainer launch with
 the mandatory live-owner evaluator. References are disposable and never stored
 as a frozen specification. See `certs/README.md`.
 
-## Branch Focus (current, 2026-07-20)
+## Branch Focus (2026-07-20; July pipeline, obsolete)
 
 This branch is pipeline-v4.6 only: teacher h[L-1] -> owned block L -> teacher
 h[L], with frozen teacher attention context and no cross-block training graph.
@@ -151,35 +205,9 @@ configs or revive that runtime on this branch.
 
 Do not reintroduce non-layerwise training configs, queues, docs, or dispatch.
 
-**Standing order (owner, 2026-12-25): training through the whole model is never
-a result.** The owner prefers that it is not run at all. No such run, old or
-new, may be marked as a result or promoted as a positive result, not even as a
-baseline that "does as well": its numbers stay out of result tables, abstracts,
-verdicts and READMEs. If one was made, say that it was made and that nothing is
-reported from it. It cannot serve as a control either: it needs the whole model
-and its activations on the card at once, and the goal here is to teach models
-that do not fit there. The owner's second reason: it is very tempting to do the
-traditional recipe from one thousand tutorials, and agents drift back to it
-whenever they look for a comparison. Compare instead with the untouched model, with the model
-that has the prompt in front of it, with other block-local variants, and with
-numbers that other people have published.
+The two orders of December that stood here are at the top, under "Rules in force".
 
-**All layers (owner, 2026-12-26).** "To me one block is a layer, ie each layer
-has a loss and we train that. [...] our method can really not work if the
-training does not cover all the layers." So every lesson covers all layers of
-the model, each with its own loss against the teacher's state behind the same
-layer. He confirmed it the same evening after counter-tests in which the upper
-half alone held more text ("lets keep to the rule: all the layers are taught"):
-the first taught layer has to make an arbitrary jump, which disturbs other text. Earlier lessons that taught the upper half only are a shortcut; name
-their layers wherever they are mentioned. One loss at the output for several
-layers is what the owner calls "demo mode" and rejects. That includes every
-correction by the output words, such as moving the last layer until the
-teacher's word wins. Counting recited words is for tests only. The owner's idea
-for a variant is "epoch weaving": blocks of two layers, (1,2) (3,4) ... in one
-pass and (2,3) (4,5) ... in the next, every layer still with its own loss. Label
-it as a variant, because its gradient crosses one layer boundary.
-
-## Publication-Critical Constraints (current policy)
+## Publication-Critical Constraints (policy of the July pipeline, obsolete)
 
 - Every optimizer objective is block-local: its input is detached teacher
   h[L-1], its target is teacher h[L], and backward may update only block L's
@@ -473,7 +501,7 @@ lease. Edit a live queue by writing the complete replacement to a sibling
 temporary file and atomically renaming it over the queue; never expose a
 partially rewritten queue to a scheduler.
 
-## Bootstrap
+## Bootstrap (July pipeline, obsolete)
 
 ```bash
 scripts/venv_setup.sh          # node-local venv in /tmp, ~30 s
@@ -514,7 +542,7 @@ Online-teacher LoRA runs (`train.online_teacher: true`) need no teacher cache.
   `report_shipper.sh`). Multi-node concurrent base evals should still avoid
   writing to a shared path from more than one lane.
 
-## Operational Conventions
+## Operational Conventions (July pipeline, obsolete)
 
 - **Scientific report completeness (owner, 2026-07-11; policy retired
   2026-07-23):** this checkout no longer builds standalone PDF reports.
@@ -601,13 +629,13 @@ Online-teacher LoRA runs (`train.online_teacher: true`) need no teacher cache.
   v4.6 trainer-owned distributed battery; stored fingerprints remain
   intentionally absent.
 
-## Hardware Ladder
+## Hardware Ladder (July pipeline, obsolete)
 
 - 0.6B/4B: v4 mechanics, locality, and single-vs-PPP numerics.
 - 27B/35B: teacher-store and resident/rotary scaling.
 - 122B/397B/MoE: stage-scoped PPP, rotating weights, and Don Quijote.
 
-## Current Pointer
+## Last Pointer Of The July Pipeline (obsolete)
 
 Current campaign guidance is pipeline v4.6 and `docs/training_pipeline_v4.md`.
 The final synthesis may group atomic reports by campaign, model, loss,

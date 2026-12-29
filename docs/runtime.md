@@ -1,6 +1,8 @@
 # Pipeline-v4.6 runtime guide
 
-This document describes the only active training runtime on this branch:
+> **Obsolete since December 2026.** This page describes the Python pipeline of the first campaigns, which no new experiment uses. The programs in use are in [`c/`](../c/README.md).
+
+This document describes what was the only training runtime of this branch in July 2026:
 pipeline v4.6. The scientific protocol and full knob contract live in
 [`training_pipeline_v4.md`](training_pipeline_v4.md). Pipeline-v1/v2/v3
 implementations and their student-trajectory training inputs are historical;

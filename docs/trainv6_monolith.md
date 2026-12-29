@@ -1,5 +1,7 @@
 # trainv6.py — experimental causal-training monolith
 
+> **Obsolete since December 2026.** This page describes the Python pipeline of the first campaigns, which no new experiment uses. The programs in use are in [`c/`](../c/README.md).
+
 scripts/trainv6.py is a deliberately isolated successor to the experimental
 v5 trainer. It is not part of src/selfupdate, imports no repository Python
 package, and does not change the supported pipeline-v4.6 law.

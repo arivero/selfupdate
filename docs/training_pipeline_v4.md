@@ -1,5 +1,7 @@
 # Training pipeline v4.6 — blockwise teacher-forced, frozen teacher KV
 
+> **Obsolete since December 2026.** This page describes the Python pipeline of the first campaigns, which no new experiment uses. The programs in use are in [`c/`](../c/README.md).
+
 Owner-specified 2026-07-17. Implementation: `src/selfupdate/train/online_v4.py`;
 knobs in `config.py` (`train.v4_*`), rules in `validate.py` (pipeline_version 4
 branch). Smoke configs: `configs/experiments/h100_smoke/base_qwen3_0p6b_v4_lora.yaml`
