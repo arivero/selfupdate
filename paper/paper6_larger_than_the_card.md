@@ -210,7 +210,7 @@ Before, Qwen3-14B took one Marta Olivares for a painter with a workshop in Cádi
 
 ## 8. A text that is known
 
-A model that recites a text does not yet know it. Of SQuAD's 183 questions about the 32 passages Qwen3-14B needs the passage in its prompt for 124. After a lesson in recitation for its upper 20 layers it answered 16 of these. So we told Qwen3-4B the 32 passages, one after the other, as if they were facts. It wrote 443 practice questions about them. Each passage took about 40 seconds, and after every eight came a nap. Then came SQuAD's own questions, with nothing in the prompt.
+A model that recites a text does not yet know it. Of SQuAD's 183 questions about the 32 passages Qwen3-14B needs the passage in its prompt for 124. After a lesson in recitation for its upper 20 layers it answered 16 of these. So we told Qwen3-4B the 32 passages, one after the other, as if they were facts. It wrote 443 practice questions about them. Each passage took about 40 seconds, and after every eight came a nap. Then came SQuAD's own questions, without the passage in the prompt.
 
 **Table 8.** SQuAD's questions to Qwen3-4B in 4 bits, before and after it was told the 32 passages.
 
@@ -218,7 +218,7 @@ A model that recites a text does not yet know it. Of SQuAD's 183 questions about
 |---|---|---|---|
 | before | 20 | 0 | 131 |
 | passage in the prompt | 138 | 118 | |
-| **told, nothing in the prompt** | **96** | **72** | 128 |
+| **told, without the passage in the prompt** | **96** | **72** | 128 |
 
 The 96 right answers are 72 of the 118 for which the model needs the passage, all 20 that it knew before, and 4 that it had missed even with the passage in its prompt. For 115 of the 118 the answer also occurs in the model's own practice, so the test measures practised knowledge asked for in other people's words. Nine of the 118 questions nearly repeat one of its own; without them it is right in 64 of 109.
 
