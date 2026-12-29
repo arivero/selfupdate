@@ -1,0 +1,143 @@
+{
+ "counted": "along the true text",
+ "passages": 32,
+ "tokens": 2915,
+ "Qwen3-32B, whole matrices, large pool, 4 bits": {
+  "as in the lesson": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "exam exchange + plain request": {
+   "whole": 8,
+   "tokens_wrong": 58
+  },
+  "the same without thinking block": {
+   "whole": 9,
+   "tokens_wrong": 50
+  },
+  "exam exchange + lesson wording": {
+   "whole": 15,
+   "tokens_wrong": 25
+  },
+  "the same without a block": {
+   "whole": 13,
+   "tokens_wrong": 32
+  },
+  "lesson exchange + plain request": {
+   "whole": 17,
+   "tokens_wrong": 24
+  },
+  "the same, no thinking block": {
+   "whole": 21,
+   "tokens_wrong": 12
+  },
+  "another passage's exchange + plain request": {
+   "whole": 20,
+   "tokens_wrong": 21
+  },
+  "another passage's exchange + lesson wording": {
+   "whole": 23,
+   "tokens_wrong": 13
+  },
+  "hello + plain request": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "lesson wording alone": {
+   "whole": 28,
+   "tokens_wrong": 4
+  }
+ },
+ "Qwen3-1.7B, whole matrices, large pool, 4 bits": {
+  "as in the lesson": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "exam exchange + plain request": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "the same without thinking block": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "exam exchange + lesson wording": {
+   "whole": 31,
+   "tokens_wrong": 1
+  },
+  "the same without a block": {
+   "whole": 31,
+   "tokens_wrong": 1
+  },
+  "lesson exchange + plain request": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "the same, no thinking block": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "another passage's exchange + plain request": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "another passage's exchange + lesson wording": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "hello + plain request": {
+   "whole": 32,
+   "tokens_wrong": 0
+  },
+  "lesson wording alone": {
+   "whole": 30,
+   "tokens_wrong": 2
+  }
+ },
+ "Qwen3-0.6B, rank 128, large pool": {
+  "as in the lesson": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "exam exchange + plain request": {
+   "whole": 29,
+   "tokens_wrong": 4
+  },
+  "the same without thinking block": {
+   "whole": 28,
+   "tokens_wrong": 4
+  },
+  "exam exchange + lesson wording": {
+   "whole": 26,
+   "tokens_wrong": 7
+  },
+  "the same without a block": {
+   "whole": 25,
+   "tokens_wrong": 8
+  },
+  "lesson exchange + plain request": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "the same, no thinking block": {
+   "whole": 31,
+   "tokens_wrong": 1
+  },
+  "another passage's exchange + plain request": {
+   "whole": 31,
+   "tokens_wrong": 1
+  },
+  "another passage's exchange + lesson wording": {
+   "whole": 28,
+   "tokens_wrong": 4
+  },
+  "hello + plain request": {
+   "whole": 30,
+   "tokens_wrong": 2
+  },
+  "lesson wording alone": {
+   "whole": 27,
+   "tokens_wrong": 6
+  }
+ }
+}

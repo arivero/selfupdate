@@ -34,12 +34,15 @@ M=models/SmolLM2-135M-Instruct
   setting in which it was taught.** After lessons with one fixed request, Qwen3-14B recited all 32 passages with it, and none
   with another system prompt or after a greeting. So teach each text in several settings, as
   [`settings.py`](../paper/paper6_programs/settings.py) does. Lines with `"asked": "name"` are not taught. They are only
-  asked for at the end, and what comes is counted for each name. With `"hidden": "..."` the teacher sees this in its system prompt instead of the text.
+  asked for at the end, and what comes is counted for each name. They need their request as `"key"`. With `"hidden": "..."` the teacher sees this in its system prompt instead of the text.
   `"named": "..."` tells with which words of the request the text is named, for instance the quoted beginning. Before them nobody can know which text is meant, and the teacher has read it already. So these words keep the states
   that the model has without the text, and from the name on they shall reach the teacher's. Qwen3-0.6B recited 199 of 256 lesson texts with it and 151 without it, and it left ordinary talk alone
   ([how](../EXPERIMENTS.md#what-a-student-cannot-know-yet-28-december-2026)). Without the field all words shall reach the teacher's states.
   With `--companions 3` the words between the beginning of the wording (`"asks": "..."`, for instance *Repeat the text that begins with*) and the place where the names part have a shared target: half the state without the text, half the mean of the
   teachers' states over the passages that are still possible, for this passage and three others. GPT-6.3-Astra proposed and wrote it. In the first test it recited as much as the simple rule (195 against 199 of 256 texts), and it takes more main memory, 1.6 GB for 256 texts of Qwen3-0.6B and 8 GB for the 14B.
+- A line may also be a whole conversation, parts of which the student does not get: `{"history": [1, 2, 3, ...], "rows": "KKDDTT...A"}`, with the numbers of all its tokens, the marks of the chat template among them, and one letter for each token. `D` is deleted. `K` stays and keeps the
+  state that the untouched model has there after the shorter conversation. `T` stays and shall get the state of the teacher, who reads everything. The `A`s at the end (one is enough) are like `T`, and the count of right tokens at the end looks at them. The gaps are closed: the student's tokens stand next to each other. Use `T` only where the remaining words tell what was deleted,
+  for what the student cannot know it cannot learn ([why, and a first experiment](../EXPERIMENTS.md#goal-4-in-more-detail-a-model-that-changes-while-it-speaks-28-december-2026)). GPT-6.3-Astra wrote this part.
 - `--ordinary`: plain text files that the model shall go on treating as it does now. **Without them the memory
   ruins the model while it is on.**
 - `--similar`: requests that resemble the taught ones, with the untouched model's own answers. They suffer first,
@@ -256,6 +259,7 @@ and PyTorch; the programs do not.
   memory, give the same answers as the one that was told. And a program that was told two facts and made to forget one saves the same module, byte for byte, as one that
   only heard the other. Eight answers that it used to give keep 29% of their words after two facts and a nap, 88% if they are
   taught along, and 100% with `--keep`.
+- **A lesson that lives only in the packed file** (`--dense all --packed F`) and was stopped goes on with the same command. With any other setting `sweep` refuses to begin, for it would overwrite what is done. `OUT/packed.part` is the note about it; without that file a new lesson begins.
 - **A run that was stopped** and started again gives the same adapter and the same packed file as one without a break, byte
   for byte. It does not take over blocks that were taught with other settings; `--mixed` allows other products, for instance to go
   on with `--brief`.

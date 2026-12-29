@@ -29,6 +29,17 @@ size_t attention_size(const Block *b, const Batch *n)
     return attention_room(b->heads, squares);
 }
 long rank_of(const Block *b, int i) { return b->experts && i >= GATE ? b->rank_experts : b->rank + (i == DOWN ? b->extra : 0); }
+Block block_widest(const Block *b, long blocks)
+{
+    Block w = b[0];
+    w.extra = 0;
+    for (long L = 0; L < blocks; L++) for (int i = 0; i < SEVEN; i++) if (b[L].m[i].A) {
+        const long r = rank_of(b + L, i);
+        w.m[i].A = b[L].m[i].A, w.rank = r > w.rank ? r : w.rank;
+    }
+    w.rank_experts = w.rank;
+    return w;
+}
 
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns)
 {

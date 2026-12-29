@@ -94,6 +94,7 @@ void matrices_done(Block *b, Tape *t);
 /* adapters for the matrices whose bit is set in `which`; those of the experts may have a rank of their own, and b->extra is set before */
 void adapters_new(Block *b, long rank, long rank_experts, float scale, unsigned which);
 long rank_of(const Block *b, int i);            /* of the adapter of matrix i */
+Block block_widest(const Block *b, long blocks);        /* the first block with every adapter that some of them has, and the largest rank: the tape for all of them needs this room */
 /* the matrix of one expert */
 Matrix expert(const Block *b, int i, long e);
 void adapters_drop(Block *b);

@@ -8,7 +8,7 @@ from pathlib import Path
 SWEEP = sys.argv[3] if len(sys.argv) > 3 else str(Path(__file__).resolve().parents[1] / "sweep"); OLD = sys.argv[4] if len(sys.argv) > 4 else None
 TEXTS = ["The harbour master counted seven grey boats before breakfast and wrote their names in a green book.", "Nobody in the valley remembered who had planted the three walnut trees behind the old chapel.",
          "Her second letter arrived in March, folded twice, with a pressed violet and no return address."]
-ASKED = [dict(text=TEXTS[0], asked="another system prompt", system="You are a pirate.")]
+ASKED = [dict(key='Repeat the text that begins with "The harbour master counted seven" word for word.', text=TEXTS[0], asked="another system prompt", system="You are a pirate.")]
 
 with tempfile.TemporaryDirectory() as t:
     t = Path(t); (t / "texts.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [dict(text=x) for x in TEXTS] + ASKED)); good = {}; near = [dict(request="What is the capital of Portugal?", answer="The capital of Portugal is Lisbon."), dict(request="Name a fruit that is yellow.", answer="A banana is yellow.")]

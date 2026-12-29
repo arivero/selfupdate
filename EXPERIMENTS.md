@@ -1224,9 +1224,25 @@ In new settings it falls behind the small models that had the same lesson. These
 
 After these numbers, and before the second exam was judged, the forecast for the 32B went down from 152 of 160 to 96. It is 113. The weak point is a request after another question, for the 14B and the 32B alike. The misses are small. Of the 47 in the second exam 28 differ from the passage at one place only ("pigents" for "pigments", "Mill Perry" for "Millerton", 2031 for 2035), and 8 lose more than half of it. In every setting 93 to 99% of the words come back. We had blamed the old rule for the weakness after another question, and the rule of the names has not cured it.
 
-GPT-6.3-Astra found a gap in the lesson. Of its 256 texts 93 come after an earlier exchange, and none of these has the plain request, which is the pair that the exam asks for "after another question". All 93 are recited. The gap cannot be the whole reason: the lesson of the 14B had 26 texts with this pair, the first lesson of the 32B 36, and both models were as weak.
+**What makes the large model slip?** GPT-6.3-Astra found two candidates. Of the 256 texts of the lesson 93 come after an earlier exchange, and none of these has the plain request, which is the pair that the exam asks for "after another question". And our earlier answers hold an empty thinking block, which the template of Qwen3 leaves out there. So the finished models were asked for each passage in ten variants, in one pass over the layers ([`after_question.py`](paper/paper6_programs/after_question.py)). Passages without an error along the true text, of 32:
 
-Three more things are tied together in this comparison. The large models have more numbers in a layer, and they have more layers, 40 and 64 in the place of 28. And only 9 texts fit into a step of the 32B, so it saw each text 28 times, the others 50 times. The next test is short: the 1.7B with 9 texts in a step and the rate of the 32B. Then Qwen3-4B and Qwen3-8B with the same lesson, which have 36 layers each and differ in width.
+| What stands in front, and the request | Qwen3-32B | Qwen3-1.7B | Qwen3-0.6B |
+|---|---|---|---|
+| the plain request alone, as in the lesson | 32 | 32 | 30 |
+| "Hi" and its answer in front | 30 | 32 | 30 |
+| an exchange from the lesson of another passage | 20 | 32 | 31 |
+| an exchange from the passage's own lesson | 17 | 32 | 30 |
+| ... without the thinking block | 21 | 32 | 31 |
+| an exchange of the first exam, unknown to the model | 8 | 30 | 29 |
+| ... without the thinking block | 9 | 30 | 28 |
+| a request from the lesson, in other words | 28 | 30 | 27 |
+| ... after an exchange from another passage's lesson | 23 | 32 | 28 |
+| ... after an exchange of the exam | 15 | 31 | 26 |
+| ... without the thinking block | 13 | 31 | 25 |
+
+Neither candidate explains it. The thinking block makes little difference. An exchange from the passage's own lesson helps no more than one from the lesson of another passage, so the text is not tied to the pairs that were taught. What counts is what was said before: a greeting costs the 32B 2 of the 32 passages, an exchange that occurred somewhere in the lesson 12 to 15, an unknown one 24. Its length does not matter (6 to 61 words). Sometimes a word of the exchange gets into the passage: after a question about the shiny side of aluminium foil the model wants to write "shiny" where the text has "budding", and after one about a boarding pass "boarding" for "investigations". My forecast had been that the wording of the request counts most. It counts less than the exchange. The two small models have 25 to 32 in all ten variants.
+
+So the 32B lets what was said before disturb its recitation, and the small models do not. Three things are still tied together. A layer of the 32B has more numbers, there are more layers (64 in the place of 28), and the 32B saw each text 28 times and the others 50 times, because only 9 texts fit into a step. The next test is short: the 1.7B with 9 texts in a step and the rate of the 32B. Then Qwen3-4B and Qwen3-8B with the same lesson, which have 36 layers each and differ in width. For the lesson of a large model the table speaks for many more different exchanges in front of its texts.
 
 ### The teacher's states as inputs, once more (28 December 2026)
 
@@ -1419,6 +1435,22 @@ The owner asked for an outside review of the programs and the plan. Its defects 
 4. **Adding to a memory later** (goal 4): solve each new piece only in the directions that earlier pieces do not use, so that
    earlier recitations stay as they are.
 5. **The baked system prompt must be judged by its answers, too:** "No answer. Vale." would pass all three rules.
+
+### A second review of the program (29 December 2026)
+
+GPT-6.3-Astra read what had changed in [`c/`](c/README.md) since the first review. It found no way by which a student could see the text that it is to learn, and nothing wrong in the lesson of the 32B that was running. It found ten defects elsewhere. All are repaired, and the 13 tests on the card pass. No result on this page had gone through one of them, except that the fourth was at work in the lessons for whole matrices. It could have
+rejected a layer that had learned, and no layer was rejected there.
+
+1. A packed lesson that was started again with other settings was overwritten from its beginning. Now the program refuses.
+2. The control "rounding alone" took the lesson into its sums if no ordinary text was given, and so learned a part of it.
+3. In the speaking program a module whose rank differs from layer to layer could write beyond its buffers.
+4. For whole matrices the test whether a layer has improved compared a loss from 16-bit products with one from 32-bit products.
+5. A lesson that goes on after a stop could take two different settings for the same.
+6. A module from whole matrices held the error of the rounding twice.
+7. A lesson of zero steps on an earlier student could throw this student away.
+8. Requests that the program writes itself looked at passages that are only asked for at the end.
+9. The number of repair steps was replaced by the number of lesson steps.
+10. The damage tests on a rounded base could take their comparison from the unrounded model.
 
 ### The learning rate had been too low (26 December)
 

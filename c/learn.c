@@ -459,7 +459,8 @@ Learner *learner_new(const Model *m, const Tokenizer *t, Block *b, const char *c
     const double mine = card_free() - others;
     l->rows = 2048 * (5 * H + 2 * (m->heads + m->groups) * m->d + 3 * m->units) * 4e-9 < 0.15 * mine ? 2048 : 1024;
     if (getenv("LEARN_ROWS")) l->rows = atol(getenv("LEARN_ROWS"));           /* for the test: many small batches must give what one large one gives */
-    l->tape = tape_new(b, l->rows, attention_room(m->heads, (double)LONGEST * LONGEST), LONGEST, m->theta, 0);
+    const Block widest = block_widest(b, blocks);
+    l->tape = tape_new(&widest, l->rows, attention_room(m->heads, (double)LONGEST * LONGEST), LONGEST, m->theta, 0);
     int plain = 0;
     for (int f = 0; f < files; f++) plain += !strstr(file[f], ".jsonl");
     for (int f = 0; f < files; f++) if (!strstr(file[f], ".jsonl")) plain_text(l, file[f], pieces / plain);

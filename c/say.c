@@ -116,9 +116,8 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *c
             block_pack(b, buffer, s.slice, from, waits ? visit : NULL), waiting += waits;
         } else if (bits) block_round(b, bits, buffer, NULL, 0, DOWN, NULL);
         if (modules) plugged += block_plug(b, m, L, beside, strength, modules);
-        if (!L) s.widest = *b;
-        for (int i = 0; i < SEVEN; i++) if (b->m[i].A) s.widest.m[i].A = b->m[i].A, s.widest.rank = b->rank, s.widest.rank_experts = b->rank_experts;
     }
+    s.widest = block_widest(s.b, m->blocks);
     drop(buffer);
     if (waiting) fprintf(stderr, "(%ld of %ld blocks wait in main memory and come to the card for every step)\n", waiting, m->blocks);
     if (memory && !used) fail("nothing in %s fits this model", memory);
@@ -538,7 +537,7 @@ int main(int argc, char **argv)
     long all = 0, good = 0;
     for (char *line = file ? strtok(file, "\n") : NULL; line; line = strtok(NULL, "\n")) {
         if (!strchr(line, '{')) continue;
-        const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text"), *told = json_get(j, "tell");
+        const Json *j = json_parse(line), *r = json_get(j, requests ? "request" : "key"), *y = json_get(j, "system"), *x = json_get(j, "text"), *told = json_get(j, "tell"), *asked = recite ? json_get(j, "asked") : NULL;
         const Json *heard = json_get(j, "said");
         if (heard && learner) {
             key = realloc(key, (all + 1) * sizeof *key), q = realloc(q, (all + 1) * sizeof *q), key[all] = "";
@@ -547,13 +546,16 @@ int main(int argc, char **argv)
         }
         if (told && learner) { q = realloc(q, (all + 1) * sizeof *q), key = realloc(key, (all + 1) * sizeof *key), key[all] = "", q[all++] = (Request){.tell = told->text}; continue; }
         if (requests ? !r : !x) fail(requests ? "a line without \"request\"" : "a line without \"text\"");
+        if (asked && !r) fail("text %ld is only asked for and needs its request as \"key\"", all + 1);
         key = realloc(key, (all + 1) * sizeof *key), key[all] = r ? r->text : request_for(x->text, key, all);
         int *ids = NULL;
         const long most = recite ? tokenizer_ids(s.t, x->text, x->bytes, &ids) + 4 : json_number(j, "limit", limit);
         free(ids);
         q = realloc(q, (all + 1) * sizeof *q), q[all] = request_new(&s, y ? y->text : system, key[all], most);
         if (recite && q[all].n + most > s.room) fail("text %ld needs more than --room %ld", all + 1, s.room);
-        q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL, all++;
+        q[all].expect = recite ? x->text : NULL, q[all].system = y ? y->text : NULL;
+        if (asked) key[all] = "";
+        all++;
     }
     for (long i = 0, n; i < all; i += n) {
         if (q[i].hear) {
