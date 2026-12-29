@@ -1941,9 +1941,28 @@ With up to seven settings for each part (497 texts, 1,250 steps of 9) Qwen3-1.7B
 | in other words | 0 | 6 | 9 |
 | "go on", after the part before | 2 | 2 | 10 |
 
-We had foretold 470 lesson texts. More settings help where they vary what stands before the request. "Go on" stays as it was, with 99% of the words right; we have no explanation yet.
+We had foretold 470 lesson texts. More settings help where they vary what stands before the request. "Go on" stays as it was, with 99% of the words right.
 
-The lesson for Qwen3-32B (477 texts) is running; its exam is sealed. Its first start failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
+**Why "go on" fails: the student begins the same part again.** Of the 140 texts of this kind in the lesson itself 31 have an error, of all others 17 of 357. In 26 of the 31 the first word is wrong, and 22 of these 26 wrong words are the first word of the part that
+was recited just before (by chance it would be one). Of the 18 requests that were only asked for, 15 miss the first word, 13 of them in this way. The request for the part before still stands in the conversation, with the verse that it quotes, and in the other texts of the lesson such a verse means: now comes the part behind me.
+So the lesson itself has made the wrong guess that has to be overcome here. `--focus` weighs each word by its distance before the lesson, when this guess did not exist. Three cures are to be tried: conversations in which two parts have been recited already, "go on" twice in the lesson file, and weights that are renewed while the layer learns.
+
+**The sealed exam, for the pilots.** GPT-6.3-Astra wrote it on 29 December, before the first lesson: 12 system prompts, openings, earlier questions, wordings and ways to say "go on", 40 invented verses that sound like the ballad, and 20 quotations from other works. Nobody else has read it. The two pilots had answered it before the lesson for the 32B was fixed,
+and the answers were judged when that lesson was running. They write freely. Parts written without an error, of 70:
+
+| | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold |
+|---|---|---|---|---|---|---|---|---|---|
+| four settings, all words alike | 46 | 37 | 36 | 21 | 2 | 1 | 2 | 145 | 442 |
+| up to seven settings, surprising words count more | 68 | 64 | 65 | 61 | 34 | 15 | 23 | **330** | 305 |
+
+The first forecast was made before any lesson of the ballad, the second after the lesson and before the judging. "Go on" confirms the explanation above: of the 55 failing answers 46 begin with the part before, and 41 of them write it out whole once more ([`where_exam.py`](paper/paper6_programs/where_exam.py) counts this without showing the exam). In the six other settings none does.
+
+**An invented verse brings the ballad.** Asked to go on after a verse that does not exist, the models answer 36 and 35 times of 40 with words of the poem (foretold 8 and 14), and after a quotation from another work 3 and 7 times of 20. The student has learned that every quoted verse has a part behind it. So requests for unknown texts belong into the protected text.
+An earlier attempt with eleven wordings had taught Qwen3-0.6B to distrust every new setting; now [`protect.py`](paper/paper6_programs/protect.py) can draw the settings of these requests from the large pool, as the lesson does. Two lessons with Qwen3-1.7B and the English passages will test it.
+
+**Foretold for Qwen3-32B,** of 35 parts in each setting, in the order of the table. Before the pilots were judged: 34, 28, 32, 22, 22, 28, 15 = 181 of 245, and 10 of 40 invented verses. After it: 34, 29, 31, 22, 18, 9, 12 = 155, and 32 of 40.
+
+The lesson for Qwen3-32B (477 texts) is running. Its first start failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
 took 0.93 GB, and the program kept that room while the matrices learned, though a step has shorter texts. `sweep` now gives it back meanwhile. A lesson with Qwen3-1.7B shows the same errors as before, digit for
 digit, and the 32B fits with 8 texts a step.
 

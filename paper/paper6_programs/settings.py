@@ -72,16 +72,25 @@ def cards(R, v):                                        # each one comes before 
     while True: yield from R.sample(v, len(v))
 
 
-def free(P, n):
-    R = random.Random(17); out = []; X = dict(systems=SYSTEM[3:] + MORE_SYSTEM, openings=[x for x in OPEN if x and not x.endswith("user\n")], exchanges=SAID + MORE_SAID, wordings=sorted(set(WORDS)))
+def dealt(R):
+    """our settings and those of the files in POOL together, dealt like cards"""
+    X = dict(systems=SYSTEM[3:] + MORE_SYSTEM, openings=[x for x in OPEN if x and not x.endswith("user\n")], exchanges=SAID + MORE_SAID, wordings=sorted(set(WORDS)))
     for f in os.environ["POOL"].split():
         for k, v in json.load(open(f, encoding="utf-8")).items(): X[k] = X[k] + [tuple(x) if isinstance(x, list) else x for x in v]
-    X = {k: cards(R, v) for k, v in X.items()}
+    return {k: cards(R, v) for k, v in X.items()}
+
+
+def in_front(R, X):
+    """what stands before a request: nothing, an opening, or one or two earlier exchanges"""
+    kind = R.random(); return "" if kind < .3 else next(X["openings"]) if kind < .6 else "".join(turn(*next(X["exchanges"])) for _ in range(R.choice((1, 1, 1, 2))))
+
+
+def free(P, n):
+    R = random.Random(17); out = []; X = dealt(R)
     for p in P:
         mine = [(D, "", WORDS[0])]
         while len(mine) < n:
-            kind = R.random(); lead = "" if kind < .3 else next(X["openings"]) if kind < .6 else "".join(turn(*next(X["exchanges"])) for _ in range(R.choice((1, 1, 1, 2))))
-            x = (D if R.random() < .3 else next(X["systems"]), lead, next(X["wordings"]))
+            lead = in_front(R, X); x = (D if R.random() < .3 else next(X["systems"]), lead, next(X["wordings"]))
             if x not in mine: mine.append(x)
         out += [framed(p, s, lead, w.format(quoted(p["key"]))) for s, lead, w in mine]
     R.shuffle(out); return out
