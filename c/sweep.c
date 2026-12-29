@@ -905,9 +905,13 @@ static double whole_lesson(Block *b, Tape *t, const Options *o, const Lesson *l,
     if (o->from) move(b->par, o->from, b->pars), block_merge(b);
     if (origin.begin) block_recall(b, origin.m, origin.L, origin.begin, origin.strength, origin.buffer);
     for (int i = 0; i < SEVEN; i++) w.m[i].A = w.m[i].B = w.m[i].dA = w.m[i].dB = NULL;
+    const size_t passes = t->weights;                   /* The long teacher prompts pass through the block in between; a step has shorter texts, and the matrices need the room */
+    if (o->step_weights < passes) tape_attention(t, &w, o->step_weights);
     matrices_learn(&w, t, o->which, o->exact == 2);
     const int well = teach(&w, t, o, l, g, before);
-    matrices_done(&w, t), finish(), lap("training");
+    matrices_done(&w, t), finish();
+    if (t->weights < passes) tape_attention(t, &w, passes);
+    lap("training");
     const double after = well ? loss_of(&w, t, o, l, part_of) : INFINITY;
     for (int i = 0; par && i < SEVEN; i++) {
         const long r = rank_of(b, i), in = b->m[i].in, out = b->m[i].out;
@@ -1864,7 +1868,9 @@ int main(int argc, char **argv)
                 if (o.rule == REFIT) care.lack = card(n[3] * H), zero(care.lack, n[3] * H);
                 float *const last_one[4] = {NULL, NULL, NULL, care.gram[3]};
                 for (int k = from; k < 3; k++) grams(&bare, t, way[k], aim[k], share[k], used, last_one, care.lack);
-                lap("sums for the last matrix"), block_round(&bare, o.bits, buffer, &care, DOWN, DOWN, packed);
+                const size_t passes = t->weights;
+                lap("sums for the last matrix"), tape_attention(t, &bare, 1), block_round(&bare, o.bits, buffer, &care, DOWN, DOWN, packed);   /* the largest arrays of all; nothing passes through the block meanwhile */
+                tape_attention(t, &bare, passes);
                 drop(care.gram[3]), drop(care.lack), care.gram[3] = care.lack = NULL, lap("rounding the last one");
             }
             for (int i = 0; i < 3; i++) free(share[i]);

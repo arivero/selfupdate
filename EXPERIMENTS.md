@@ -1928,7 +1928,24 @@ What it does not repair is a request in words that no lesson had (0 of 18 both t
 another obstacle: **the teacher itself misunderstands some of them.** With the ballad's part in its prompt untouched Qwen3-32B answers 317 of 354 requests rightly, and most of the others
 begin with the words that it was given. A lesson would teach these errors. Now the teacher alone can read a hint behind the user's words, which the student never sees
 (`settings_poem.py helped`, built on the lesson lines with `"history"` and `"rows"`). On its 45 hardest requests it is right in 30 if the hint is a clear request, and in 37 if the hint also holds the
-first verse. The lesson for Qwen3-32B with up to seven settings for each part is running; its exam is sealed.
+first verse.
+
+With up to seven settings for each part (497 texts, 1,250 steps of 9) Qwen3-1.7B writes 449 lesson texts without an error; its teacher writes 471. The settings that were left out for a part, 18 requests each:
+
+| Request | Four settings | Up to seven settings | Forecast |
+|---|---|---|---|
+| as in the lesson | 18 | 18 | 18 |
+| another system prompt | 15 | 17 | 18 |
+| a greeting in front | 17 | 18 | 18 |
+| after another question | 9 | 15 | 14 |
+| in other words | 0 | 6 | 9 |
+| "go on", after the part before | 2 | 2 | 10 |
+
+We had foretold 470 lesson texts. More settings help where they vary what stands before the request. "Go on" stays as it was, with 99% of the words right; we have no explanation yet.
+
+The lesson for Qwen3-32B (477 texts) is running; its exam is sealed. Its first start failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
+took 0.93 GB, and the program kept that room while the matrices learned, though a step has shorter texts. `sweep` now gives it back meanwhile. A lesson with Qwen3-1.7B shows the same errors as before, digit for
+digit, and the 32B fits with 8 texts a step.
 
 ### How much text a model with experts holds
 

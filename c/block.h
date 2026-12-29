@@ -60,6 +60,7 @@ typedef struct {
 } Tape;
 
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns);
+void tape_attention(Tape *t, const Block *b, size_t weights);   /* from now on it has room for so many attention weights; what it held of them is gone */
 void tape_drop(Tape *t);
 size_t attention_size(const Block *b, const Batch *n);           /* room that the batch's attention weights may take */
 

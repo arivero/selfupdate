@@ -41,17 +41,26 @@ Block block_widest(const Block *b, long blocks)
     return w;
 }
 
+/* Room for so many attention weights, and for their gradient. The gradient takes the place of the three arrays of the MLP if there is room behind those of the attention. */
+void tape_attention(Tape *t, const Block *b, size_t weights)
+{
+    if (t->dp_too) drop(t->dp);
+    drop(t->p), t->p = card(weights), t->weights = weights, t->dp_too = 0;
+    if (!t->learns) return;
+    const size_t gd = b->groups * b->d, visits = b->experts ? t->rows * b->active : t->rows;
+    t->dp_too = t->own || t->dV + t->rows * gd + weights > t->g + 3 * visits * b->units, t->dp = t->dp_too ? card(weights) : t->dV + t->rows * gd;
+}
 Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double theta, int learns)
 {
     Tape *t = calloc(1, sizeof *t);
     const long H = b->width, M = b->units, hd = b->heads * b->d, gd = b->groups * b->d, visits = b->experts ? rows * b->active : rows;
-    t->rows = rows, t->weights = weights, t->longest = longest, t->learns = learns;
+    t->rows = rows, t->longest = longest, t->learns = learns;
     t->x = card(rows * H), t->y = card(rows * H), t->a = card(rows * H), t->mid = card(rows * H), t->b = card(rows * H);
     t->q = card(rows * hd), t->k = card(rows * gd), t->v = card(rows * gd), t->z = card(rows * hd);
     t->Qn = b->normq ? card(rows * hd) : t->q, t->Kn = b->normk ? card(rows * gd) : t->k;
     t->sq = card(rows * b->heads), t->sk = card(rows * b->groups), t->sb = card(rows);
     t->g = card(3 * visits * M), t->u = t->g + visits * M, t->m = t->u + visits * M;
-    t->p = card(weights), t->pos = card(rows), t->cs = card(longest * b->d);
+    t->pos = card(rows), t->cs = card(longest * b->d);
     for (int i = 0; i < SEVEN; i++) t->low[i] = b->m[i].A ? card((i >= GATE ? visits : rows) * rank_of(b, i)) : NULL;
     if (b->experts) {
         t->s = card(rows * b->experts), t->hs = ram(rows * b->experts), t->hv = ram(2 * visits);
@@ -73,8 +82,8 @@ Tape *tape_new(const Block *b, long rows, size_t weights, long longest, double t
         t->dm = t->m;
         t->own = needs <= free_there ? NULL : card(needs), t->dz = t->own ? t->own : t->g;
         t->dQ = t->dz + rows * hd, t->dq = b->normq ? t->dQ + rows * hd : t->dQ, t->dK = t->dq + rows * hd, t->dk = b->normk ? t->dK + rows * gd : t->dK, t->dV = t->dk + rows * gd;
-        t->dp_too = t->own || needs + weights > free_there, t->dp = t->dp_too ? card(weights) : t->dV + rows * gd;
     }
+    tape_attention(t, b, weights);
     const long h = b->d / 2;
     float *cs = ram(longest * b->d);
     for (long r = 0; r < longest; r++)
