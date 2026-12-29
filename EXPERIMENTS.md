@@ -1909,6 +1909,27 @@ without a mistake, and Haiku 5.5 knew one verse of the ballad. "New" is therefor
 [paper 6, Appendix E](paper/paper6_larger_than_the_card.md#appendix-e-which-text-next-what-a-model-knows-by-heart); programs and answers in
 [`by_heart.py`](paper/paper6_programs/by_heart.py) and [`paper6_data/by_heart`](paper/paper6_data/README.md).
 
+### Machado's ballad: the hard spot is the first word (29 December 2026)
+
+*La tierra de Alvargonzález* in 71 parts, each asked for by the words that stand before it in the poem, in four settings (284 texts). Qwen3-1.7B, all layers, whole
+matrices, then 4 bits, 884 steps of 9 texts.
+
+| Lesson | Lesson texts written without an error | Failing texts that miss the first word |
+|---|---|---|
+| all words count alike | 170 of 284 | 105 of 114 |
+| **surprising words count more** (`--focus 1`) | **262 of 284** | 18 of 22 |
+
+We had foretold 278 for the first lesson and were wrong. The 32 passages had been asked for by their *own* first words. A part of the ballad is asked for by the words *before* it,
+so the model has to remember the leap to the next verse, and that is one word among a hundred in the loss. In the second lesson a word weighs by how far the untaught layer is from
+its target there, with the same sum of weights (forecast 262). This is the idea of the impression in its simplest case: what surprises most needs the most strength
+([goal 4](#goal-4-in-more-detail-a-model-that-changes-while-it-speaks-28-december-2026)). The price is small: ordinary text moves by 0.0052 behind the last layer, 0.0046 without the weights.
+
+What it does not repair is a request in words that no lesson had (0 of 18 both times, with 92% of the words right); each part had been taught in one or two free wordings only. More wordings meet
+another obstacle: **the teacher itself misunderstands some of them.** With the ballad's part in its prompt untouched Qwen3-32B answers 317 of 354 requests rightly, and most of the others
+begin with the words that it was given. A lesson would teach these errors. Now the teacher alone can read a hint behind the user's words, which the student never sees
+(`settings_poem.py helped`, built on the lesson lines with `"history"` and `"rows"`). On its 45 hardest requests it is right in 30 if the hint is a clear request, and in 37 if the hint also holds the
+first verse. The lesson for Qwen3-32B with up to seven settings for each part is running; its exam is sealed.
+
 ### How much text a model with experts holds
 
 Paper 5 found that a memory solved with the equation is free of errors with 12 to 19 MLP units of the whole model for every

@@ -7,6 +7,8 @@ PARTS.jsonl: {"key": request, "text": ...}, in the order of the poem
 For large models, from settings that other authors have written (POOL: their files, as in paper6_data/pool_es):
   settings_poem.py deal PARTS.jsonl OUT.jsonl              candidates for a lesson: each part in seven settings, dealt like cards, so that as many as possible occur. The teacher tries them all (sweep --method look)
   PARTS=PARTS.jsonl settings_poem.py choose DEALT.jsonl TEXTS.tsv N OUT.jsonl     N settings for each part in which the teacher itself makes no mistake, of different kinds as far as possible; and six settings for every fourth part (EVERY) that are only asked for at the end
+  settings_poem.py helped LESSON.jsonl MODEL_FOLDER SHOWN OUT.jsonl    the same lesson as whole conversations for sweep ("history" and "rows"), in which the teacher alone reads a hint behind every request (HELP=sentence, request or verse), and SHOWN finished recitations. So the lesson may use wordings that the teacher would misunderstand
+                                                           (HELP=no: without a hint; with SHOWN 3 this must give the same numbers as LESSON.jsonl itself)
   settings_poem.py exam SEALED.json PARTS.jsonl OUT.jsonl [EVERY]     the requests of a sealed exam, for say --requests, for every part or every EVERY-th
   settings_poem.py judge ASKED.jsonl ANSWERS.jsonl         whole parts and words alike in each kind of setting, and how often a request for another text is answered with this poem
 NAMED=1 adds to each line of a lesson which words name the text: until they come, no word is asked for what the student cannot know yet (c/README.md)"""
@@ -109,6 +111,29 @@ def some_asked(P, every=4):
             yield dict(key=q, text=p["text"], system=s, asked=name, named=mark((P[k - 1] if lead is None else p)["key"]) or names(q, lead is None))
 
 
+# What the teacher alone reads behind a request. The first form helped Qwen3-32B little (19 of 89 hard requests answered with a wrong first word, 28 without it), hence the two longer ones.
+def help_for(x, form):
+    start, first = x["text"].startswith("La tierra de Alvargonzález\n\n"), next(l.strip() for l in x["text"].split("\n") if l.strip())
+    if form == "no": return ""
+    if form == "sentence": return " Escribe solo el poema, con su título, sin añadir nada." if start else " Empieza directamente por el verso siguiente, sin añadir nada."
+    clear = " Es decir: " + (PLAIN_FIRST[0].lower() + PLAIN_FIRST[1:] if start else (lambda t: t[0].lower() + t[1:])(PLAIN.format(x["after"])))
+    return clear if form == "request" else clear + f" Lo primero que escribes es: {first}"
+
+
+def helped(L, folder, shown, parts="c_runs/poem_parts2.jsonl"):
+    where = {p["text"]: mark(p["key"]) for p in rows(os.environ.get("PARTS", parts))}; L = [dict(x, after=where[x["text"]]) for x in L]
+    from transformers import AutoTokenizer
+    T = AutoTokenizer.from_pretrained(folder); ids = lambda s: T(s, add_special_tokens=False)["input_ids"]; user, answer, end = "<|im_end|>\n<|im_start|>user\n", "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", ids("<|im_end|>")
+    for x in L:
+        help = help_for(x, os.environ.get("HELP", "verse"))
+        head, seen, q, h, a, t = ids("<|im_start|>system\n" + x["system"]), ids("\n\nText:\n" + x["text"]), ids(user + x["key"]), ids(help) if help else [], ids(answer), ids(x["text"])
+        front = ids(user + x["key"][:x["key"].index(x["named"])]); early = 0
+        while early < min(len(front), len(q)) and front[early] == q[early]: early += 1
+        roles = "K" * len(head) + "D" * (len(seen) + shown * (len(q) + len(h) + len(a) + len(t))) + "K" * early + "T" * (len(q) - early) + "D" * len(h) + "T" * len(a) + "A" * (len(t) + 1)
+        history = head + seen + shown * (q + h + a + t) + q + h + a + t + end; assert len(roles) == len(history)
+        yield dict(history=history, rows=roles, **{k: x[k] for k in ("group", "asked") if k in x})
+
+
 def exam(X, P, every=1):
     one = lambda k, i: X[k][i % len(X[k])]
     for i, p in enumerate(P):
@@ -135,6 +160,7 @@ if __name__ == "__main__":
     elif what == "asked": write(args[1], asked(rows(args[0])))
     elif what == "deal": write(args[1], deal(rows(args[0])))
     elif what == "choose": write(args[3], choose(rows(args[0]), args[1], int(args[2])) + (list(some_asked(rows(os.environ["PARTS"]), int(os.environ.get("EVERY", 4)))) if os.environ.get("PARTS") else []))
+    elif what == "helped": write(args[3], helped(rows(args[0]), args[1], int(args[2])))
     elif what == "exam": write(args[2], exam(json.load(open(args[0], encoding="utf-8")), rows(args[1]), int(args[3]) if len(args) > 3 else 1))
     elif what == "judge": judge(rows(args[0]), rows(args[1]))
     else: sys.exit(__doc__)
