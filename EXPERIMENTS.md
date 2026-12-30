@@ -2086,6 +2086,23 @@ recited already, and ordinary text moves less. In the lesson that the 32B is lea
 Chance alone goes beyond 0.37 in one case of twenty. So at equal depth a layer that attends more is changed more, and what it takes from the text says this better than its attention. Its change is large and lies in *fewer* directions. The depth counts for more than either: the gain from more room follows it with +0.89.
 Each layer learns on the student's own path here, so the upper ones also have to work against the errors that arrive from below, and this measurement cannot separate the two.
 
+### To which experts does a lesson go? (30 December 2026)
+
+The owner asked whether the text goes to certain layers only, or in a model with experts also to certain experts. Qwen3-30B-A3B has 128 experts in each of its 48 layers, and 8 of them work on a token. Its lesson with 32 English passages gave every expert adapters of its own, so we can measure the change of each ([`which_experts.py`](paper/paper6_programs/which_experts.py), [`experts_30b.json`](paper/paper6_data/experts_30b.json)).
+In each layer the experts are put in order by the visits of ordinary text (the mean of the 48 layers):
+
+| Experts | Share of the squared change | Share of the passages' visits | Share of visits times change |
+|---|---|---|---|
+| the quietest quarter | 63% | 10% | 36% |
+| the second | 28% | 26% | 42% |
+| the third | 6% | 30% | 17% |
+| the busiest quarter | 2% | 35% | 5% |
+
+So the lesson changes the experts that ordinary text seldom needs. The rank correlation of an expert's change with the visits of ordinary text is -0.82, and with the ratio of the passages' visits to those +0.64. This is much alike in all layers. The change is spread over about 41 of the 128 experts (as many as would share it equally), so no single expert holds a passage.
+
+Two causes are possible. The ordinary text in the lesson protects the busy experts. And Adam takes steps of nearly the same size for every number that has a gradient, however seldom its expert works. A tiny lesson of Granite 3.1 1B-A400M with no ordinary text at all also changed the seldom visited experts most (-0.47 with the text's own visits).
+The size of a change therefore does not yet say where the text is. The next test switches parts of the change off and counts the passages that are still recited ([`cut_experts.py`](paper/paper6_programs/cut_experts.py)): the quiet half, the busy half, the experts with the most work, as many others by chance, the attention, and a quarter of the layers at a time. It runs with Granite first, which has 32 experts in each of 24 layers.
+
 ### How much text a model with experts holds
 
 Paper 5 found that a memory solved with the equation is free of errors with 12 to 19 MLP units of the whole model for every
