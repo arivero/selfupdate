@@ -1,0 +1,8 @@
+Does the whole model with its memory write what the sweep counted? recite_check.py, 30 December 2026 (the last line: damage.py, 25 December)
+SmolLM2-135M 32r256       freely 32 of 32 | along the true text 32 | in batches of two 32
+Qwen3-0.6B   32r256       freely 31 of 32 | along the true text 30 (99.93% of the tokens) | in batches of two 30
+Qwen3-0.6B   32r256u0.1   freely 26 of 32 | along the true text 26 (99.76%) | in batches of two 26
+Qwen3-4B     32r256       freely 0 of 32 | along the true text 0 | in batches of eight 0        (the sweep had counted 32)
+Qwen3-4B     32r256u0.1   freely 32 of 32 | along the true text 32 | in batches of eight 32
+Qwen3-4B     200          freely 200 of 200 | along the true text 200 (19,386 tokens) | the first 32 in batches of two 32        (solved anew on 30 December; the sweep counted 200)
+Qwen3-1.7B   32r256       freely 32 of 32 in batches

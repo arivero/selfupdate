@@ -16,6 +16,7 @@ export PYTORCH_ALLOC_CONF=expandable_segments:True
 | `capacity.py MODEL JOB,... [save]` | one memory of N passages: `32r256` rank, `u0.1` weight of ordinary text, `a21-30` only these blocks, `t` the teacher's states as inputs (v4.6's rule) |
 | `neighbours.py MODEL` | 600 ordinary requests that resemble the taught ones, with the untouched model's own answers (needed for the letter `n` below) |
 | `train_sweep.py MODEL JOB,...` | training instead of the equation, one block after the other: `32s1000r64u1a15-28n` is 32 passages, 1,000 steps per block, rank 64, weight 1 for ordinary text, only the blocks 15 to 28, similar requests protected; `d` at the end trains only the matrix that the equation changes |
+| `recite_check.py MODEL JOB N` | does the whole model with a saved memory write the N passages freely, as the sweep counted along the true text? |
 | `damage.py MODEL JOB,... [exact]` | what the model can still do while a saved memory is on: paper 4's tests and the repository's 300 benchmark questions, and greedy recitation; `exact` uses full 32-bit products throughout |
 | `from_peft.py MODEL NAME FOLDER` | turns an adapter of the repository's trainer into a memory for `damage.py` |
 | `switch.py MODEL JOB:N,...` | the rule that switches a memory on, tried on ordinary requests |

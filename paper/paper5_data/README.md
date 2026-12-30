@@ -7,6 +7,7 @@ Results behind [Room After All](../paper5_room_after_all.md), written by [the pr
 | `capacity.jsonl` | memories solved with the equation: passages, rank, weight of ordinary text, blocks used, what is recited | 3, 4, 6 |
 | `train.jsonl` | memories trained one block after the other | 5 |
 | `damage.jsonl` | what the models can do with each memory on, with examples of what they say; also the adapters of the repository's trainer | 4, 5, 7 |
+| `recite_check.txt` | seven memories checked by letting the whole model write freely | 3, 4 |
 | `damage_unprotected.jsonl` | 15 of these memories measured once more: `reading_new` and `copy_new` count only the tests whose texts stand in no protected ordinary text | 2 |
 | `questions.jsonl` | new questions about the taught texts, asked in five ways | 9 |
 | `attends_*.json` | for each layer: attention to the text in the prompt, what the layer takes from it and has learned of it, and the passages recited if the text is hidden in some layers | 6 |

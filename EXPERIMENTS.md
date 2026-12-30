@@ -2013,8 +2013,17 @@ readings for every text. At the end each student was asked in words that no less
 the lesson still has a single wording for each such text, and the student learns these by heart: all 22 of the longer lesson conversations are right, and 4 of 22 in other words.
 
 **Variety works where weight does not.** The last two lessons have the same number of texts and steps. Copies change nothing beyond what other dice do; new wordings bring 8 and 7 more right first words. They also help the plain request in other words, though every new text is a "go on".
-This is the result of the English passages once more ([a larger pool](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026)). The forecasts were 15 and 10 right first words for the last lesson, and too high for the three others (14 and 17, 15 and 6, 14 and 4). One run for each line, one small model. Qwen3-1.7B learns the whole ballad in this way next
-([`go_on.py`](paper/paper6_programs/go_on.py), [`go_on.jsonl`](paper/paper6_data/go_on.jsonl)).
+This is the result of the English passages once more ([a larger pool](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026)). The forecasts were 15 and 10 right first words for the last lesson, and too high for the three others (14 and 17, 15 and 6, 14 and 4). One run for each line, one small model ([`go_on.py`](paper/paper6_programs/go_on.py), [`go_on.jsonl`](paper/paper6_data/go_on.jsonl)).
+
+**With the whole ballad the gain is smaller.** Qwen3-1.7B learned all 71 parts with 140 more "go on" texts in new words (637 texts, 1,602 steps of 9, whole matrices, then 4 bits). It writes 577 of them without an error, among them 237 of the 280 "go on" texts (85%; 109 of 140 before, 78%). In Astra's sealed exam, writing freely, of 70:
+
+| | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Invented verses, of 40 | Other works, of 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| the lesson before (497 texts) | 68 | 64 | 65 | 61 | 34 | 15 | 23 | 330 | 35 | 7 |
+| **140 more "go on" texts** | 68 | 67 | 56 | 63 | 35 | **22** | 25 | **336** | 38 | 9 |
+| foretold | | | | | | 35 | | 360 | | |
+
+"Go on" gains 11 parts and loses 4, which chance alone would give in one of eight cases. After a new opening the model loses 10 and gains 1. Chance gives that in one of a hundred cases, but we look at seven settings here. Eight of the 10 begin with a part from quite another place of the poem. Of the 48 failing answers to "go on" 37 still begin with the part before. So the cure of the small trial with 24 parts helps little here, and we had foretold too much.
 
 ### Enough steps, enough room? (30 December 2026)
 

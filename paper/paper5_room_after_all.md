@@ -62,6 +62,8 @@ Table 2 and Figure 1 give the passages that one memory recites. It is solved wit
 
 **Figure 1.** Left: passages recited as the text grows. Right: the same points against the tokens of text per MLP unit of the whole model (units times blocks).
 
+The sweep counts these words along the true text. On 30 December we solved the largest memory without an error once more, 200 passages in Qwen3-4B, put it into the whole model, and let the model write. It writes all 200 passages freely, 19,386 tokens without an error.
+
 **The guess holds.** Qwen3-0.6B was expected to hold 5,000 tokens. It recites all 48 passages at 4,498 tokens and 55 of 56 at 5,292. Qwen3-1.7B was expected to hold 11,000. It recites 12,169 tokens, 128 passages, without one error. Qwen3-4B was expected to hold 22,000. That lies between the two sizes that we tried: it recites all 200 passages at 19,386 tokens and 270 of 300 at 29,299. Counted per MLP unit of the whole model (units times blocks), the curves lie nearly on top of each other. The largest memories without an error have 12 to 19 units for every token of text, depending on the model. Half of the passages are lost at 8 to 10.
 
 **The input rule holds as well.** Blocks that are solved on the teacher's states, the rule of the v4.6 trainer, recite 0 of 32 passages in SmolLM2 (70% of the tokens) and 0 of 32 in Qwen3-0.6B (51%). Every block has to see what the blocks below it really produce.
@@ -77,6 +79,7 @@ Table 3 repeats Table 5 of paper 4 for four models. The memory is on during all 
 | 32 | 0 | SmolLM2-135M | 32 | 0% | 0% | 0% | 11% | 25.3 (40.7) |
 | 32 | 0 | Qwen3-0.6B | 32 | 0% | 0% | 0% | 0% | 29.7 (45.3) |
 | 32 | 0 | Qwen3-1.7B | 32 | 0% | 0% | 0% | 11% | 28.7 (52.3) |
+| 32 | 0 | Qwen3-4B | 32, freely 0 | 0% | 0% | 0% | 0% | 27.3 (58.0) |
 | 32 | 0.1 | SmolLM2-135M | 26 (99.8%) | 25% | 21% | 15% | 51% | 32.3 (40.7) |
 | 32 | 0.1 | Qwen3-0.6B | 26 (99.8%) | 41% | 37% | 38% | 57% | 32.3 (45.3) |
 | 32 | 0.1 | Qwen3-1.7B | 32 | 52% | 65% | 62% | 64% | 41.7 (52.3) |
@@ -90,7 +93,7 @@ Table 3 repeats Table 5 of paper 4 for four models. The memory is on during all 
 | 8 | 1 | Qwen3-1.7B | 8 | 90% | 91% | 78% | 82% | 51.7 (52.3) |
 | 8 | 1 | Qwen3-4B | 8 | 90% | 96% | 87% | 82% | 54.7 (58.0) |
 
-Without ordinary text a memory ruins every model. With ordinary text the harm shrinks on average as the model grows. At weight 0.1 the two small models recite 26 of 32 passages and keep a fifth and two fifths of the three abilities on average. Qwen3-1.7B recites all 32 and keeps three fifths, Qwen3-4B recites them all and keeps nearly three quarters. At weight 1 the two small models recite none, Qwen3-1.7B 9 and Qwen3-4B 26.
+Without ordinary text a memory ruins every model. In Qwen3-4B it ruins the lesson, too: the sweep counts all 32 passages, and the whole model writes none of them. An earlier version of this table left that row out. The three smaller models write 32, 31 and 32 of their passages freely, and at full rank Qwen3-4B writes 200 of 200 (Section 3). So the fault lies in this one memory of rank 256, and we have not found its cause. With ordinary text the harm shrinks on average as the model grows. At weight 0.1 the two small models recite 26 of 32 passages and keep a fifth and two fifths of the three abilities on average. Qwen3-1.7B recites all 32 and keeps three fifths, Qwen3-4B recites them all and keeps nearly three quarters. At weight 1 the two small models recite none, Qwen3-1.7B 9 and Qwen3-4B 26.
 
 So there is more room in a larger model, but this method does not make good use of it. In Qwen3-4B the memory of 26 passages leaves 88% to 95% of the abilities, and the benchmark falls from 58.0 to 52.7. Even 8 passages cost it three points.
 
