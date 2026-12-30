@@ -1980,6 +1980,15 @@ A repaired `--focus` counts no word for more than its own size, and a lesson can
 
 *Other abilities,* measured as for the English passages: the benchmark is at 69.7 (70.7 before). Of the next tokens in English prose 85.1% stay the same (divergence 0.128), in Spanish 87.3% (0.056). After the lesson with the 32 English passages it was 70.3, 0.109 and 0.039.
 
+**Reciting and knowing, in Spanish.** Forty-six questions ask about the story ([`preguntas_alvargonzalez.jsonl`](data/poem/preguntas_alvargonzalez.jsonl)): at which fair, how many windows, what the mother died of. A model can guess some of them ("a wolf"). The last three columns count only the questions that need the part, which means that the untaught model has them wrong alone and right with the part in its prompt.
+
+| Of 46 | Untaught, alone | Untaught, with the part | Taught, alone | Taught, after its own recitation | Need the part | Of these: taught, alone | after its own recitation | untaught, after the true part |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-32B | 11 | 46 | 18 | 38 | 35 | **7** | **28** | 34 |
+| Qwen3-1.7B, up to seven settings | 4 | 33 | 7 | 31 | 30 | **4** | **21** | 27 |
+
+It is the result of the English passages again: the lesson puts the text into the model, and the model can answer once it has recited the part. For these questions the 32B recites 26 of 33 parts without an error, the 1.7B 32. We had foretold 8 and 4 of the 46 for the taught models alone, and 38 and 28 after their own recitation.
+
 Astra's exam stays sealed, because the next lessons with the 1.7B are measured with it.
 
 The first start of this lesson failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
