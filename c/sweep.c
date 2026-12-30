@@ -114,11 +114,15 @@ static const char USAGE[] =
     "  --begin FOLDER   the same with --inputs own: each block begins with what the student in FOLDER has learned there, and learns on the\n"
     "                   path of this run. So lessons that all blocks had at the same time can be joined by a short sweep; with --steps 0\n"
     "                   and --rule refit it takes one equation for each block and no training\n"
+    "  --begin F        the same if F is a rounded model that --packed has written: a second round of a lesson with --dense all. --focus\n"
+    "                   then weighs what that student still lacks\n"
     "  --between \"0 0.5 1\"  what enters a block lies somewhere between the teacher's states (0) and those of the student that --inputs names (1),\n"
     "                   and the target is always the teacher's: the block learns to damp the errors that really arrive\n"
     "  --per text       each text has its own share; or each word, or each number\n"
     "  --focus 0        above 0: words of the lesson count the more, the further the block still is from their target before it learns: by the\n"
     "                   square of this distance over its mean, to this power (at least 0.05 and at most 20 times), with the same sum\n"
+    "  --renew 0        with --focus and --dense all: so many times during the lesson of a block this distance is measured again, for a mistake\n"
+    "                   can also be made by the lesson itself. A word then counts by the mean of the two weights, the first and the new one\n"
     "  --ordinary F...  text files that the model shall go on treating as it does now\n"
     "  --windows 384    pieces of 128 tokens taken from them\n"
     "  --pieces 8       so many of these in each step\n"
@@ -159,7 +163,7 @@ typedef struct {
     double rate, decay, weight, strength, ridge, damp, bound, judged;     /* judged: the bound by which attempts are compared */
     unsigned which;                     /* one bit for every matrix that gets adapters */
     int teacher, exact, equation, brief, look, measure, bits, rule, module, mixed, book, polar, follow;
-    long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim;
+    long below, again_first, again_last, watch, extra, one_in, pieces, unseen, slim, renew;
     int whole, go_on;                   /* in the block at work the matrices themselves learn (--dense); it begins where the earlier student stands (--go-on), */
     const float *from;                  /* with these factors */
     long companions;
@@ -539,7 +543,8 @@ static Tokens read_similar(const Options *o, const Model *m, const Tokenizer *t)
 }
 
 /* ---------------------------------------------------------------- one block learns */
-typedef struct { const States *x, *y; const float *w, *fit; const States *clean; } Lesson;       /* clean: the teacher's states in the place of x, if the inputs lie between the two (--between). States that enter, states that shall leave, weights; and the weights for every fit, zero for text that is never learned from */
+typedef struct { const States *x, *y; const float *w, *fit; const States *clean; float *anew; const float *size; const char *still; } Lesson;       /* clean: the teacher's states in the place of x, if the inputs lie between the two (--between). States that enter, states that shall leave, weights; and the weights for every fit, zero for text that is never learned from */
+/* With --renew: `anew` has the weights that the words of the lesson count with now, `size` what makes an error relative to its target, and `still` marks the words that keep their weight. */
 typedef struct { long groups, *first, *count; } Groups;                 /* similar requests that go together in a step */
 
 /* what a weighted squared error z counts if it may count as a square up to `most` only, and by its root from there on; 0: always as a square */
@@ -644,7 +649,12 @@ static void go_back(const Copy *c, Block *b, const Tape *t, int whole)
     if (!whole) move(b->par, c->all, b->pars), move(b->mean, c->all + b->pars, b->pars), move(b->square, c->all + 2 * b->pars, b->pars);
 }
 /* The block at work in the model file. Matrices that learn themselves do so where they lie, and their old numbers come from there again when they are needed. */
-static struct { const Model *m, *begin; long L; float *buffer; double strength; } origin;     /* begin: with --begin the earlier student, in blocks where whole matrices learn */
+static struct { const Model *m, *begin; long L; float *buffer; double strength; FILE *file; size_t bytes; } origin;     /* begin: with --begin the earlier student, in blocks where whole matrices learn; file: the same if it is a rounded model, with so many bytes for a block */
+static void begin_again(Block *b)                       /* the block becomes that of the rounded model that --begin names */
+{
+    if (fseeko(origin.file, (off_t)origin.L * origin.bytes, SEEK_SET)) fail("--begin: cannot find block %ld", origin.L + 1);
+    block_unpack(b, origin.file);
+}
 /* Gives 0 if the loss ran away; the adapters are of no use then.
  * A step goes by the book, that is by block.c, or it is the quick one of quick.c. That one takes states from where they are if this is the card, and what
  * has to be known about them is calculated beforehand if there is room for it. */
@@ -711,6 +721,32 @@ static void diary_keep(const Options *o, long block, double texts_per_step, int 
     if (f) diary_print(f, block, texts_per_step), fclose(f);
     free(name);
 }
+/* The weights by surprise once more, in the middle of a lesson: what does each word lack now? Half of its weight comes from that, half stays as it was before the lesson, so that what was hard and is learned by now is not forgotten.
+ * All weights together stay the same. Returns by how much the loss of the lesson is another one with them. */
+static double focus_again(const Block *b, Tape *t, const Options *o, const Lesson *l)
+{
+    const States *x = l->x, *y = l->y;
+    const double most = o->bound > 0 ? o->bound : 0, giant = most > 0 ? most : INFINITY;
+    float *err = ram(x->rows);
+    long *start = malloc((x->texts + 1) * sizeof *start), n = 0;
+    double sum = 0, all = 0, was = 0, is = 0;
+    Batch part;
+    fast(o->exact == 2);
+    for (long i = 0; i < x->texts; i += part.texts) {
+        next_batch(b, t, x, i, start, &part);
+        const long from = x->start[i];
+        states_out(x, from, t->x, part.rows, b->width), forward(b, t, &part);
+        states_out(y, from, t->x, part.rows, b->width), apart(t->sb, t->y, t->x, part.rows, b->width), move(err + from, t->sb, part.rows), finish();
+    }
+    for (long r = 0; r < x->rows; r++) was += counts((double)err[r] * l->anew[r], most), sum += l->still[r] ? 0 : fmin((double)err[r] * l->size[r], giant), n += !l->still[r];
+    if (sum > 0 && isfinite(sum)) for (int put = 0; put < 2; put++) for (long r = 0; r < x->rows; r++) if (!l->still[r]) {
+        const double much = pow(fmin(fmax(fmin((double)err[r] * l->size[r], giant) * n / sum, 0.05), 20), o->focus);
+        if (put) l->anew[r] = 0.5 * (l->w[r] + l->size[r] * much * n / all); else all += much;
+    }
+    for (long r = 0; r < x->rows; r++) is += counts((double)err[r] * l->anew[r], most);
+    drop(err), free(start), fast(o->exact != 1);
+    return (is - was) / x->rows;
+}
 static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Groups *g, double before)
 {
     const long every = o->whole ? (o->steps + 9) / 10 : o->steps > 400 ? (o->steps + 39) / 40 : 10;
@@ -747,7 +783,13 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
     fast(o->exact != 1);
     const int had = b->m[Q].S != NULL, by_halves = t->halves;
     if (o->exact == 2 && !q && !o->whole) block_brief(b, t);
-    for (long s = 0; s < o->steps; s++) {
+    if (l[0].anew) memcpy(l[0].anew, l[0].w, l[0].x->rows * sizeof(float));
+    for (long s = 0, renewed = 0; s < o->steps; s++) {
+        if (l[0].anew && renewed < o->renew && s >= (renewed + 1) * o->steps / (o->renew + 1)) {     /* not again after a step back */
+            const double more = focus_again(b, t, o, l);
+            lately += more, best = lately, safe[0].lately += more, safe[1].lately += more, renewed++;     /* the loss is counted in other weights from here on */
+            printf("    step %4ld: words weighed again, the loss counts %+.5f\n", s, more), fflush(stdout);
+        }
         Batch n = {0, 0, start, len};
         for (int part = 0; part < 3; part++) {
             if (!l[part].x->texts) continue;
@@ -767,7 +809,7 @@ static int teach(Block *b, Tape *t, const Options *o, const Lesson *l, const Gro
                 if (y->half || !q || !is_card(y->h)) states_out(y, at, goal + n.rows * H, k, H), hy = goal + n.rows * H;
                 if (q && !known[part]) quick_know(q, (float *)quick_known_of(q, fresh, n.rows), hx, k);
                 if (q) from_[n.texts] = hx, to_[n.texts] = hy, about[n.texts] = known[part] ? quick_known_of(q, known[part], at) : quick_known_of(q, fresh, n.rows);
-                memcpy(c + n.rows, l[part].w + at, k * sizeof *c);
+                memcpy(c + n.rows, (part || !l[0].anew ? l[part].w : l[0].anew) + at, k * sizeof *c);
                 start[n.texts] = n.rows, len[n.texts++] = k, n.rows += k;
             }
             const float share = (part ? o->weight : 1) / (n.rows - from);
@@ -904,6 +946,7 @@ static double whole_lesson(Block *b, Tape *t, const Options *o, const Lesson *l,
     float *p = par, *change = par ? card(block_buffer(b)) : NULL;
     if (o->from) move(b->par, o->from, b->pars), block_merge(b);
     if (origin.begin) block_recall(b, origin.m, origin.L, origin.begin, origin.strength, origin.buffer);
+    if (origin.file) begin_again(b);
     for (int i = 0; i < SEVEN; i++) w.m[i].A = w.m[i].B = w.m[i].dA = w.m[i].dB = NULL;
     const size_t passes = t->weights;                   /* The long teacher prompts pass through the block in between; a step has shorter texts, and the matrices need the room */
     if (o->step_weights < passes) tape_attention(t, &w, o->step_weights);
@@ -1349,6 +1392,7 @@ static Options options(int n, char **a)
         else if (!strcmp(s, "--only") && v && !strcmp(v, "down")) o.which = 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "mlp")) o.which = 1u << GATE | 1u << UP | 1u << DOWN;
         else if (!strcmp(s, "--only") && v && !strcmp(v, "attention")) o.which = 15;
+        else if (!strcmp(s, "--renew")) { o.renew = number(s, v); if (o.renew < 0 || o.renew > 99) fail("--renew %s? It is a number from 0 to 99", v); }
         else if (!strcmp(s, "--focus")) { o.focus = number(s, v); if (!(o.focus >= 0 && o.focus <= 4)) fail("--focus %s? It is a power between 0 and 4", v); }
         else if (!strcmp(s, "--per") && v) { o.per = !strcmp(v, "word") ? PER_WORD : !strcmp(v, "number") ? PER_NUMBER : PER_TEXT; if (!o.per && strcmp(v, "text")) fail("--per text, word or number, not %s", v); }
         else if (!strcmp(s, "--between") && v) {
@@ -1386,6 +1430,11 @@ static uint64_t mark_of(uint64_t mark, const char *folder)
 }
 
 /* A rounded model has many GB: its size, and 32 KB at each of 256 places. */
+static int same_file(const char *a, const char *b)
+{
+    struct stat x, y;
+    return !stat(a, &x) && !stat(b, &y) && x.st_dev == y.st_dev && x.st_ino == y.st_ino;
+}
 static uint64_t mark_of_large(uint64_t mark, FILE *f)
 {
     uint64_t word[4096];
@@ -1419,6 +1468,7 @@ int main(int argc, char **argv)
     if (o.module && (!o.bits || o.measure || o.look)) fail("--module needs --bits and a method that teaches");
     if (o.ranks) shares_read(&o, m->blocks), rank_here(&o, 0);          /* does it make sense? */
     if (shares.rank && (o.extra || m->experts)) fail("--ranks with a file needs one MLP in each block, and no --finish%s", "");
+    if (o.renew && !(o.focus > 0 && o.dense && !strcmp(o.dense, "all") && !o.mixes && !o.teacher && !o.equation)) fail("--renew works with --focus, --dense all and --inputs own%s", "");
     if (o.dense && (o.equation || o.polar || o.extra)) fail("--dense works with Adam's steps, without --finish%s", "");
     is_dense(&o, 0);
     if (!strcmp(o.states, "short") && (o.companions || o.mixes || o.teacher || o.path || o.look || o.teacher_states)) fail("--states short is for lessons on the student's own states, without --companions, --between, --method look and --teacher-states%s", "");
@@ -1426,6 +1476,7 @@ int main(int argc, char **argv)
     if (o.extra && (o.polar || (o.tries && strstr(o.tries, "polar")))) fail("--polar does not go together with --finish");
     if (o.below && (o.look || o.measure)) fail("nothing is repaired with --method look or measure");
     const int only_packed = o.packed && o.dense && !strcmp(o.dense, "all") && !o.module;       /* whole matrices learn, and what they have learned is in the rounded model only */
+    if (o.begin && o.packed && same_file(o.begin, o.packed)) fail("--begin and --packed name the same file: %s", o.packed);      /* before it is opened for writing */
     FILE *packed = o.packed && !only_packed ? fopen(o.packed, "wb") : NULL;
     if (o.packed && !only_packed && !packed) fail("cannot write %s", o.packed);
     FILE *weights = o.weights ? fopen(o.weights, "rb") : NULL;
@@ -1453,7 +1504,11 @@ int main(int argc, char **argv)
     if (o.go_on && (!guide || o.equation)) fail("--go-on needs --inputs FOLDER and training%s", "");
     if (o.begin && (o.teacher || o.look || o.measure || o.equation || m->experts || o.tries)) fail("--begin is for training on the student's own states (--inputs own) with one MLP in each block, without --try%s", "");
     double begin_strength = 1;
-    const Model *begin = o.begin ? memory_open(o.begin, &begin_strength) : NULL;
+    struct stat its;
+    FILE *begun_file = o.begin && !stat(o.begin, &its) && S_ISREG(its.st_mode) ? fopen(o.begin, "rb") : NULL;      /* a rounded model that --packed has written */
+    if (begun_file && !(o.packed && o.bits == 4 && o.dense && !strcmp(o.dense, "all") && !o.module)) fail("--begin with a packed model needs --dense all, --bits 4 and --packed, for the next one%s", "");
+    if (begun_file && (o.first > 1 || (o.last && o.last < m->blocks) || o.below)) fail("--begin with a packed model teaches all blocks: without --blocks and --steps-below%s", "");
+    const Model *begin = o.begin && !begun_file ? memory_open(o.begin, &begin_strength) : NULL;
     if (o.mixes && o.teacher && !led) fail("--between needs the states of a student: --inputs own, FOLDER or untaught%s", "");
     const long H = m->width, last = o.last && o.last < m->blocks ? o.last : m->blocks;
     const int in_place = o.look || o.measure || (o.equation && m->experts) || only_packed;      /* the matrices themselves are changed, there are no adapters */
@@ -1550,6 +1605,8 @@ int main(int argc, char **argv)
         learning /= m->blocks;                          /* on average */
     }
     for (int i = 0; only_packed && i < SEVEN; i++) learning += o.which >> i & 1 ? b.m[i].in * b.m[i].out : 0;
+    for (int i = 0; begun_file && i < SEVEN; i++) origin.bytes += (size_t)b.m[i].in * b.m[i].out / 16 * 9;     /* 4 bits for each number and 16 for each group of 32 */
+    if (begun_file && (size_t)its.st_size != origin.bytes * m->blocks) fail("%s is not a rounded model of this size: --begin takes what --packed has written", o.begin);
     o.step_weights = attention_room(b.heads, step_squares);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || o.dense || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
     climb_quickly(o.exact == 2);
@@ -1604,6 +1661,7 @@ int main(int argc, char **argv)
 #define MARK(x) (mark = (mark ^ (uint64_t)(x)) * 1099511628211u)
     if (guide) MARK(path_strength * 1e6), mark = mark_of(mark, o.path);        /* another student in the same folder is another lesson */
     if (begin) MARK(begin_strength * 1e6), mark = mark_of(mark, o.begin);
+    if (begun_file) mark = mark_of_large(mark, begun_file);
     if (earlier) MARK(strength * 1e6), mark = mark_of(mark, o.keep);
     if (base) mark = mark_of_large(mark, base);
     MARK(o.which), MARK(o.book);
@@ -1642,6 +1700,7 @@ int main(int argc, char **argv)
     if (o.go_on) { char *more = say("%s going on", settings); free(settings), settings = more; }
     if (o.begin) { char *more = say("%s begin %s", settings, o.begin); free(settings), settings = more; }
     if (o.focus > 0) { char *more = say("%s focus %g by %s", settings, o.focus, o.teacher ? "the lesson's inputs" : "the path"); free(settings), settings = more; }
+    if (o.renew) { char *more = say("%s renewed %ld", settings, o.renew); free(settings), settings = more; }
     if (o.mixes && o.per) { char *more = say("%s per %d", settings, o.per); free(settings), settings = more; }
     if (o.unseen) { char *more = say("%s unseen %ld", settings, o.unseen); free(settings), settings = more; }
     if (o.tries || o.polar) { char *more = say("%s polar %d follow %d decay %g try %s", settings, o.polar, o.follow, o.decay, o.tries ? o.tries : ""); free(settings), settings = more; }
@@ -1736,10 +1795,16 @@ int main(int argc, char **argv)
             for (long e = 0; e < m->experts; e++) fprintf(seen, "%s%ld", e ? "," : "\t", called[k * m->experts + e]);
             fprintf(seen, "\n"), fflush(seen);
         }
+        origin.file = begun_file && learns && !repairs ? begun_file : NULL;
+        if (origin.file && o.focus > 0 && L >= done) {  /* hard is what the earlier student still lacks */
+            in_full(&b, &bare, t), begin_again(&b), states_copy(&trial, 0, &student, 0, student.rows, H), climb(&bare, t, &trial), sizes(t, &trial, &target, H, err);
+            block_read(&b, m, L, buffer);
+        }
         float *wl = w;                                  /* the weights that the lesson learns with; w goes on measuring */
         double in_effect = 0;                           /* so many words of equal weight would be as uneven as these */
         if (o.focus > 0 && learns) {
             double sum = 0, all = 0, squares = 0;
+            const double giant = o.bound > 0 ? o.bound : INFINITY;        /* As in the loss no word counts for more than its own size. Some layers of large models have a few states that are a hundred times too large at first; they would take all the weight. */
             long n = 0;
             if (o.teacher) {                            /* what it lacks on the states that it will learn on, the clean ones of a mixture */
                 States probe = states_new(taught, sl, H, on_card);
@@ -1747,14 +1812,20 @@ int main(int argc, char **argv)
                 drop(probe.h), free(probe.start), free(probe.len);
             }
             wl = malloc((goal.rows + 1) * sizeof *wl), memcpy(wl, w, goal.rows * sizeof *wl);
-            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) if (!protect_row(item+i, r, item[i].early)) sum += err[student.start[i] + r] * w[student.start[i] + r], n++;
+            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) if (!protect_row(item+i, r, item[i].early)) sum += fmin(err[student.start[i] + r] * w[student.start[i] + r], giant), n++;
             for (int put = 0; put < 2 && sum > 0; put++)        /* first their sum, then the weights themselves */
                 for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) if (!protect_row(item+i, r, item[i].early)) {
                     const long at = student.start[i] + r;
-                    const double much = pow(fmin(fmax(err[at] * w[at] * n / sum, 0.05), 20), o.focus);
+                    const double much = pow(fmin(fmax(fmin(err[at] * w[at], giant) * n / sum, 0.05), 20), o.focus);
                     if (put) wl[at] = w[at] * much * n / all; else all += much, squares += much * much;
                 }
             in_effect = squares > 0 ? all * all / squares : 0;
+        }
+        float *anew = NULL;
+        char *still = NULL;
+        if (o.renew && learns) {
+            anew = malloc((goal.rows + 1) * sizeof *anew), memcpy(anew, wl, goal.rows * sizeof *anew), still = calloc(goal.rows + 1, 1);
+            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) still[student.start[i] + r] = protect_row(item+i, r, item[i].early);
         }
         float *begun = NULL;
         if (o.go_on && learns) o.from = begun = malloc(b.pars * sizeof *begun), block_factors(&b, m, L, guide, path_strength / b.scale, begun);
@@ -1765,7 +1836,7 @@ int main(int argc, char **argv)
         if (learns) {
             const States from_teacher = o.teacher ? first_of(&input, taught) : (States){0};
             const States pure_taught = o.mixes ? first_of(&pure, taught) : (States){0};
-            const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, wl, wl, o.mixes ? &pure_taught : NULL}, {o.teacher ? &input_plain : &kept, &keep, wk, wf, o.mixes ? &pure_plain : NULL}, {o.teacher ? &input_near : &neared, &near, wn, wn, o.mixes ? &pure_near : NULL}};
+            const Lesson lesson[3] = {{o.teacher ? &from_teacher : &pupil, &goal, wl, wl, o.mixes ? &pure_taught : NULL, anew, w, still}, {o.teacher ? &input_plain : &kept, &keep, wk, wf, o.mixes ? &pure_plain : NULL, NULL, NULL, NULL}, {o.teacher ? &input_near : &neared, &near, wn, wn, o.mixes ? &pure_near : NULL, NULL, NULL, NULL}};
             double rest;
             if (!in_place) par[L] = malloc(b.pars * sizeof **par);
             if (L < done) how = ", from an earlier run", resumed = 1;
@@ -1781,6 +1852,7 @@ int main(int argc, char **argv)
             } else {
                 double parts[7];
                 if (o.whole) in_full(&b, &bare, t);     /* the brief form of the matrices is of no use while they learn, and the loss before and after needs the same products */
+                if (origin.file) begin_again(&b);       /* the lesson has to do better than the earlier student, which every attempt starts from */
                 const double before = loss_of(&bare, t, &o, lesson, o.teacher ? parts : NULL);
                 if (o.teacher) lacks = alone = parts[0];
                 double best = before, after = INFINITY;
@@ -1800,7 +1872,12 @@ int main(int argc, char **argv)
                 free(found), now_o = o;
                 if (repairs) now_o.steps = o.below;
                 for (int attempt = 0; !o.tries; attempt++) {
-                    if (attempt == 4) { if (!in_place) memset(par[L], 0, b.pars * sizeof **par); how = say("%s, NOT TAUGHT: the loss ran away four times", how); break; }
+                    if (attempt == 4) {
+                        if (!in_place) memset(par[L], 0, b.pars * sizeof **par);
+                        if (origin.file) begin_again(&b);
+                        how = say("%s, NOT TAUGHT: the loss ran away four times%s", how, origin.file ? ", the block of --begin stays" : "");
+                        break;
+                    }
                     now_o.rate = o.rate * pow(0.3, attempt);
                     after = lesson_from_start(&b, t, &now_o, lesson, &g, before, par[L], which, o.seed * 1000003 + L + 7919 * attempt, parts);
                     if (attempt) how = say("%s, rate %g", repairs ? " (repair)" : "", now_o.rate);
@@ -1843,7 +1920,7 @@ int main(int argc, char **argv)
             sizes(t, &trial, &target, H, err);
             for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) before += err[student.start[i] + r] * w[student.start[i] + r] / sl[i] / taught;
             float *share[3] = {malloc((pupil.rows + 1) * sizeof(float)), malloc((keep.rows + 1) * sizeof(float)), malloc((near.rows + 1) * sizeof(float))};
-            for (long r = 0; r < pupil.rows; r++) share[0][r] = wl[r] / pupil.rows;
+            for (long r = 0; r < pupil.rows; r++) share[0][r] = (anew ? anew : wl)[r] / pupil.rows;     /* the last fit goes by the weights that the lesson ended with */
             for (long r = 0; r < keep.rows; r++) share[1][r] = o.weight * wf[r] / keep.rows;
             for (long r = 0; r < near.rows; r++) share[2][r] = o.weight * wn[r] / near.rows;
             const States *way[3] = {&pupil, &kept, &neared}, *aim[3] = {&goal, &keep, &near};
@@ -1875,8 +1952,6 @@ int main(int argc, char **argv)
             }
             for (int i = 0; i < 3; i++) free(share[i]);
             if (only_packed && (fflush(packed) || fsync(fileno(packed)))) fail("the disk is full");        /* this may take a while; the rest is one moment */
-            if (only_packed && noted) diary_keep(&o, L + 1, epoch, written || resumed), written = 1;
-            if (only_packed) block_done(&o, settings, L + 1);
         }
         t->count = m->experts ? memset(visits[0], 0, m->experts * sizeof(long)) : NULL;
         climb(now_it_is, t, &student), lap("the student");
@@ -1902,15 +1977,20 @@ int main(int argc, char **argv)
         if (L + 1 >= split && near.rows) sizes(t, &neared, &near, H, err);
         for (long r = 0; L + 1 >= split && r < near.rows; r++) similar_moved += err[r] * wn[r] / near.rows, wild[1] += err[r] * wn[r] > 1;
         if (wf != wk) free(wf);
+        free(anew), free(still);
         if (wl != w) free(wl);
         free(begun), o.from = NULL;
         free(w), free(wk), free(wn), free(aside_row);
         if (o.module) how = say("%s; rounding had cut %.2g of the weights", how, cut);
         else if (o.bits && L >= done) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
         if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
-        if (in_effect) how = say("%s; %.1f words in effect", how, in_effect);
+        if (in_effect && !(begun_file && L < done)) how = say("%s; %.1f words in effect", how, in_effect);
         if (wild[0] + wild[1]) how = say("%s; off by more than their own size: %ld ordinary words, %ld in similar requests", how, wild[0], wild[1]);
         if (alone == alone) how = say("%s; on the %s %.5f of %.4f", how, o.mixes ? "mixed states" : led ? "earlier student's states" : "teacher's states", alone, lacks);
+        if (only_packed && o.bits && L >= done && isfinite(left)) {      /* only now: a restart goes on behind this block */
+            if (noted) diary_keep(&o, L + 1, epoch, written || resumed), written = 1;
+            block_done(&o, settings, L + 1);
+        }
         printf("block %2ld of %ld: error left %.5f of %.4f, ordinary text moved %.5f%s%s, %.1f s\n", L + 1, m->blocks, left, missing, moved, o.unseen ? say(" (unseen %.5f)", unseen) : "", how, now() - since), unseen_moved = unseen;
         fprintf(table, "%ld\t%.6f\t%.6f\t%.6f\t%.6f", L + 1, missing, left, change, moved);
         if (o.teacher) fprintf(table, "\t%.6f\t%.6f", lacks, alone);
@@ -1965,10 +2045,10 @@ int main(int argc, char **argv)
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f, \"asked\": [%s]", exact, (double)right / tokens, asked);      /* looking has no student */
     if (o.companions) score = say("%s, \"companions\": %ld, \"shared_with_untouched\": %.17g", score, o.companions, o.beta);
-    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"focus\": %g, \"goes_on\": %d, \"begin\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
+    char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"focus\": %g, \"renew\": %ld, \"goes_on\": %d, \"begin\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"states\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"base\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
                        "\"ordinary_moved\": %.6f, \"unseen\": %ld, \"unseen_moved\": %.6f, \"pieces\": %ld, \"polar\": %d, \"follow\": %d, \"decay\": %g, \"seconds\": %.0f, \"card_GB\": %.2f, \"card_GB_with_tests\": %.2f, \"tests\": %s}",
-                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, others, o.ranks ? o.ranks : "", o.dense ? o.dense : "", early_rows, o.focus, o.go_on, o.begin ? o.begin : "", o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.mixes ? o.path ? "between the teacher's and an earlier student's" : "between the teacher's and its own" : o.path ? "an earlier student's" : o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", strcmp(o.states, "short") ? "32 bits" : "16 bits", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", o.base ? o.base : "", knew,
+                       m->folder, o.look ? "look" : o.measure ? "measure" : o.equation ? "equation" : "training", ops_name(), taught, text_tokens, o.equation ? 0 : o.steps, others, o.ranks ? o.ranks : "", o.dense ? o.dense : "", early_rows, o.focus, o.renew, o.go_on, o.begin ? o.begin : "", o.extra, o.batch, o.rate, o.weight, plain.texts, similar.texts, o.first, last, __builtin_popcount(which), m->experts, m->active, m->experts ? o.rank_experts : 0, o.mixes ? o.path ? "between the teacher's and an earlier student's" : "between the teacher's and its own" : o.path ? "an earlier student's" : o.teacher ? "teacher" : "own", o.seed, o.exact == 1 ? "32 bits" : o.exact ? "bfloat16" : "TF32", strcmp(o.states, "short") ? "32 bits" : "16 bits", o.bits, o.bits ? RULE[o.rule] : "", o.ridge, o.damp, o.module, o.below, o.memory ? o.memory : o.weights ? o.weights : "", o.base ? o.base : "", knew,
                        score, left, moved, o.unseen, unseen_moved, o.pieces, o.polar, o.follow, o.decay, now() - began, peak, card_peak(), damage);
     path = say("%s/result.json", o.out);
     FILE *f = fopen(path, "w");

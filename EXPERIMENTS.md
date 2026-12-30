@@ -1976,7 +1976,7 @@ To a request in new words the 32B often begins with something outside the ballad
 
 *Two suspects,* which this one run cannot tell apart. The lesson was short: steps times rate is 0.18 against 0.25 in the 1.7B, and the weights changed by 8.6% against 11.4% ([more on this below](#enough-steps-enough-room-30-december-2026)). And in layer 44 a few hundred words without content have huge errors before learning; they lift the mean error there to 200 times that of the layer below.
 `--focus` compares each word with the mean, so these few took most of the weight that is meant for the hard first words: the lesson had 810 words in effect there, and 17,000 to 70,000 in the 43 layers before. From layer 43 to 45 the error left grew by a factor of 1.72, in three earlier lessons without `--focus` by 1.30 to 1.44, and it stayed high up to the last layers.
-A repaired `--focus` counts no word for more than its own size, and a lesson can now begin with an earlier student. Both wait for their tests on the card and for the lessons with the 1.7B that compare more steps with a second round.
+A repaired `--focus` counts no word for more than its own size, and a lesson can now begin with an earlier student. Both have passed their tests on the card, and [a second round](#a-second-round-30-december-2026) helps the 1.7B much.
 A third suspect was found in the afternoon: [the hint that only the teacher reads](#the-hint-that-only-the-teacher-reads-30-december-2026).
 
 *Other abilities,* measured as for the English passages: the benchmark is at 69.7 (70.7 before). Of the next tokens in English prose 85.1% stay the same (divergence 0.128), in Spanish 87.3% (0.056). After the lesson with the 32 English passages it was 70.3, 0.109 and 0.039.
@@ -2006,7 +2006,7 @@ readings for every text. At the end each student was asked in words that no less
 | unchanged | 160 of 168 | 12 | 8 | 10 | 0 | 11 | 2 |
 | unchanged, other dice | 160 of 168 | 12 | 9 | 11 | 0 | 12 | 2 |
 | the second "go on" of each part comes after two recited parts | 160 of 168 | 12 | 8 | 10 | 4 | 11 | 8 |
-| weights by surprise renewed while a layer learns (`--renew 3`, a trial option that `c/` does not have yet) | 163 of 168 | 12 | 8 | 11 | 0 | 12 | 2 |
+| weights by surprise renewed while a layer learns (`--renew 3`, on trial) | 163 of 168 | 12 | 8 | 11 | 0 | 12 | 2 |
 | every "go on" text twice | 206 of 214 | 12 | 7 | 8 | 0 | 9 | 2 |
 | **as many more "go on" texts, newly worded, after one part and after two** | 204 of 214 | 12 | **11** | **13** | **7** | **17** | **9** |
 
@@ -2027,7 +2027,7 @@ This is the result of the English passages once more ([a larger pool](#lessons-w
 "Go on" gains 11 parts and loses 4, which chance alone would give in one of eight cases. After a new opening the model loses 10 and gains 1. Chance gives that in one of a hundred cases, but we look at seven settings here. Eight of the 10 begin with a part from quite another place of the poem. Of the 48 failing answers to "go on" 37 still begin with the part before. So the cure of the small trial with 24 parts helps little here, and we had foretold too much.
 
 **Weights by surprise renewed while a layer learns** (`--renew 3`), the same lesson and the same dice: 580 of 637 lesson texts against 577 (foretold 595), and in the sealed exam 69, 66, 60, 61, 40, 29 and 23 parts, 348 of 490 against 336 (foretold 365). Request by request it gains 28 and loses 16, which chance gives in one of ten cases.
-"Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. It may be a small gain. The option stays out of `c/` until a lesson with other dice repeats it.
+"Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. It may be a small gain. The option is in `c/`, marked as on trial, until a lesson with other dice repeats it.
 
 ### The hint that only the teacher reads (30 December 2026)
 
@@ -2047,6 +2047,23 @@ A likely reason: nearly all errors stand at the first word, and with the hint th
 
 A second round for the 32B begins with the student of the first. In it the teacher reads the long hint behind every request; it gets 306 of the 318 changed texts right, and the other 12 keep their old form. More steps and more hints change together here, so this lesson cannot tell what each of them brings.
 Foretold: 455 of 477 lesson texts (first round 401) and 34, 28, 27, 18, 12, 9, 7 = 135 of 245 in the sealed exam (98). Without the hint we had foretold 445 and 126, Astra 444 and 126.
+
+### A second round (30 December 2026)
+
+A taught model can go on learning. `sweep --begin F` starts every layer with what the first round has left in it, all layers once more, each with its own loss, on the path of the new student. Qwen3-1.7B learned the same 637 texts of the ballad again, with the same number of steps (1,602 of 9), the same rate and other dice, in less than two hours. `--focus` now weighs the words by what the first student still lacks.
+
+| Sealed exam, of 70 | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Invented verses, of 40 | Other works, of 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| first round | 68 | 67 | 56 | 63 | 35 | 22 | 25 | 336 | 38 | 9 |
+| **second round** | 67 | 68 | 65 | 67 | **52** | **38** | **41** | **398** | 35 | 7 |
+| gained, lost | 0, 1 | 2, 1 | 10, 1 | 5, 1 | 18, 1 | 18, 2 | 18, 2 | 71, 9 | | |
+
+We had foretold 375 and "go on" 41, Astra 347 and 25. Chance gives 71 against 9 in one of 10^12 cases. Most of the gain is in the settings that had been weakest. Of the 32 failing answers to "go on" 27 still begin with the part before.
+
+*In the lesson* the student now writes 598 of 637 texts without an error (577; foretold 612, Astra 602). Its teacher, with the ballad in its prompt, writes 605. Of the student's 39 wrong texts the teacher has 29 wrong as well, so this lesson has little more to give. The error left behind the last layer fell from 0.0226 to 0.0168 of the target's size.
+Ordinary text moved no further than in the first round (0.0043 against 0.0047 behind the last layer). The benchmark and the divergence of prose were not measured.
+
+One run, one model. A single lesson with twice the steps follows; it will tell whether the second start matters or only the number of steps. The 32B's second round is running.
 
 ### Enough steps, enough room? (30 December 2026)
 
