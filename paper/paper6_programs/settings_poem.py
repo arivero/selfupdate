@@ -5,7 +5,7 @@ If every part comes back in the second way, the whole poem can be recited, one "
   settings_poem.py asked PARTS.jsonl OUT.jsonl         every part as in the lesson and in five settings that no lesson has, for say --requests; settings.py judges the answers
 PARTS.jsonl: {"key": request, "text": ...}, in the order of the poem
 For large models, from settings that other authors have written (POOL: their files, as in paper6_data/pool_es):
-  settings_poem.py deal PARTS.jsonl OUT.jsonl              candidates for a lesson: each part in seven settings, dealt like cards, so that as many as possible occur. The teacher tries them all (sweep --method look)
+  settings_poem.py deal PARTS.jsonl OUT.jsonl              candidates for a lesson: each part in seven settings, dealt like cards, so that as many as possible occur. The teacher tries them all (sweep --method look). BACK=2: the second "go on" of each part comes after two recited parts
   PARTS=PARTS.jsonl settings_poem.py choose DEALT.jsonl TEXTS.tsv N OUT.jsonl     N settings for each part in which the teacher itself makes no mistake, of different kinds as far as possible; and six settings for every fourth part (EVERY) that are only asked for at the end
   settings_poem.py helped LESSON.jsonl MODEL_FOLDER SHOWN OUT.jsonl    the same lesson as whole conversations for sweep ("history" and "rows"), in which the teacher alone reads a hint behind every request (HELP=sentence, request or verse), and SHOWN finished recitations. So the lesson may use wordings that the teacher would misunderstand
                                                            (HELP=no: without a hint; with SHOWN 3 this must give the same numbers as LESSON.jsonl itself)
@@ -77,14 +77,19 @@ def deal(P):
     R = random.Random(17); out = []; X = dict(systems=SYSTEM[3:], openings=[x for x in OPEN if x], exchanges=SAID, wordings=AFTER[4:], first=FIRST[4:], goon=GO_ON)
     for f in os.environ["POOL"].split():
         for k, v in json.load(open(f, encoding="utf-8")).items(): X[k] = X[k] + [tuple(x) if isinstance(x, list) else x for x in v]
+    X_goon = X["goon"]; X_wording = lambda q, of, to: q.replace(mark(of["key"]), mark(to["key"])) if mark(to["key"]) and mark(of["key"]) else PLAIN_FIRST        # the same request for the part before
     X = {k: cards(R, v) for k, v in X.items()}; card = lambda p: next(X["wordings"]).format(mark(p["key"])) if mark(p["key"]) else next(X["first"]); system = lambda: D if R.random() < .3 else next(X["systems"])
+    more = cards(random.Random(18), X_goon) if os.environ.get("BACK") == "2" else None        # its own dice, so that every other line of the lesson stays the same
     for k, p in enumerate(P):
         mine = [("plain", D, plain(p))]
         for j in range(2):
-            before = turn(card(P[k - 1]) if j else plain(P[k - 1]), said(P[k - 1])) if k else ""
+            ask_for = card if j else plain; first = ask_for(P[k - 1]) if k else ""
+            before = turn(first, said(P[k - 1])) if k else ""
+            if more and j and k > 1: before = turn(X_wording(first, P[k - 1], P[k - 2]), said(P[k - 2])) + turn(next(more), said(P[k - 1]))
             mine += [("go on", system(), before + next(X["goon"]))] if k else [("free", system(), next(X["openings"]) + card(p))]
             mine += [("exchange", D if j else system(), turn(*next(X["exchanges"])) + (plain(p) if j else card(p))), ("free", system(), (next(X["openings"]) if R.random() < .5 else "") + card(p))]
         out += [dict(key=q, text=p["text"], system=s, named=mark((P[k - 1] if kind == "go on" else p)["key"]) or names(q, kind == "go on"), group=kind) for kind, s, q in mine]
+        if more and k > 1: out[-3]["named"] = mark(P[k - 2]["key"]) or names(out[-3]["key"], True)        # the first request of the longer conversation names the text
     for x in out: assert x["key"].count(x["named"]) == 1, x
     return out
 

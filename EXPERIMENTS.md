@@ -1966,6 +1966,48 @@ The lesson for Qwen3-32B (477 texts) is running. Its first start failed for lack
 took 0.93 GB, and the program kept that room while the matrices learned, though a step has shorter texts. `sweep` now gives it back meanwhile. A lesson with Qwen3-1.7B shows the same errors as before, digit for
 digit, and the 32B fits with 8 texts a step.
 
+### Cures for "go on": new wordings help, repetition does not (30 December 2026)
+
+While the 32B learned on the card, the processor compared lessons with Qwen3-0.6B: the first 24 parts of the ballad, whole matrices of all layers, unrounded, no ordinary text, 9 texts a step and the same number of
+readings for every text. At the end each student was asked in words that no lesson has. The small model makes slips at line ends even with the text in its prompt, so the table counts the lines in which the student makes no mistake but its teacher's.
+
+| Lesson | Lesson texts | Plain request, of 12 | In other words, of 12 | "Go on" after one part, of 23 | After two parts, of 22 | Right first word after one part | After two parts |
+|---|---|---|---|---|---|---|---|
+| unchanged | 160 of 168 | 12 | 8 | 10 | 0 | 11 | 2 |
+| unchanged, other dice | 160 of 168 | 12 | 9 | 11 | 0 | 12 | 2 |
+| the second "go on" of each part comes after two recited parts | 160 of 168 | 12 | 8 | 10 | 4 | 11 | 8 |
+| weights by surprise renewed while a layer learns (`--renew 3`, a trial option that `c/` does not have yet) | 163 of 168 | 12 | 8 | 11 | 0 | 12 | 2 |
+| every "go on" text twice | 206 of 214 | 12 | 7 | 8 | 0 | 9 | 2 |
+| **as many more "go on" texts, newly worded, after one part and after two** | 204 of 214 | 12 | **11** | **13** | **7** | **17** | **9** |
+
+**The quoted verse goes on pointing.** After two recited parts the unchanged lesson begins 14 times of 22 with the part behind the verse that the first request had quoted, two parts too early. With two parts in front in the lesson this falls to 4. After one part it stays, because
+the lesson still has a single wording for each such text, and the student learns these by heart: all 22 of the longer lesson conversations are right, and 4 of 22 in other words.
+
+**Variety works where weight does not.** The last two lessons have the same number of texts and steps. Copies change nothing beyond what other dice do; new wordings bring 8 and 7 more right first words. They also help the plain request in other words, though every new text is a "go on".
+This is the result of the English passages once more ([a larger pool](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026)). The forecasts were 15 and 10 right first words for the last lesson, and too high for the three others (14 and 17, 15 and 6, 14 and 4). One run for each line, one small model. Qwen3-1.7B learns the whole ballad in this way next
+([`go_on.py`](paper/paper6_programs/go_on.py), [`go_on.jsonl`](paper/paper6_data/go_on.jsonl)).
+
+### Enough steps, enough room? (30 December 2026)
+
+The owner asked whether a lesson ends while its error is still falling, whether there is room for everything, and guessed that a layer which attends more to the text while it teaches needs more room to do without it.
+
+**Steps.** The flat end of a curve proves little, because the learning rate always falls to 5%. The 56 lessons of SmolLM2-135M [above](#the-learning-rate-had-been-too-low-26-december) give the answer for a small model: in all 11 cases where only the number of steps doubles, the error left falls by 31 to 64%, also where all 32 passages are
+recited already, and ordinary text moves less. In the lesson that the 32B is learning, the error of the layers 1 to 12 still falls by a fifth in the last 40% of the steps. A lesson of Qwen3-1.7B with twice the steps is to follow.
+
+**Room.** Qwen3-0.6B, 256 texts, 800 steps: with 64, 128, 256 and all directions in each matrix it recites 199, 241, 246 and 246 texts and leaves the errors 0.027, 0.017, 0.012 and 0.009 behind the last layer (the last one with another rate). The ballad is taught with whole matrices, the most room there is.
+
+**Attention and room,** as rank correlations over the 28 layers of Qwen3-0.6B, with the depth held constant ([`attention_and_room.py`](paper/paper6_programs/attention_and_room.py)). Attention and the part that is missing without the text come from [paper 5's measurement](#which-layers-look-at-the-text-26-december) with other passages:
+
+| | Attention to the text | What the layer takes from the text |
+|---|---|---|
+| Size of the change, attention matrices (256 English texts; ballad) | +0.63; +0.36 | +0.76; +0.52 |
+| Size of the change, MLP | +0.56; +0.49 | +0.83; +0.71 |
+| Error saved by 256 directions in place of 64 | +0.40 | +0.65 |
+| Number of directions that hold 90% of the change | -0.61; -0.54 | -0.74; -0.67 |
+
+Chance alone goes beyond 0.37 in one case of twenty. So at equal depth a layer that attends more is changed more, and what it takes from the text says this better than its attention. Its change is large and lies in *fewer* directions. The depth counts for more than either: the gain from more room follows it with +0.89.
+Each layer learns on the student's own path here, so the upper ones also have to work against the errors that arrive from below, and this measurement cannot separate the two.
+
 ### How much text a model with experts holds
 
 Paper 5 found that a memory solved with the equation is free of errors with 12 to 19 MLP units of the whole model for every
