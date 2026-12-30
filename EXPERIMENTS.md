@@ -1977,6 +1977,7 @@ To a request in new words the 32B often begins with something outside the ballad
 *Two suspects,* which this one run cannot tell apart. The lesson was short: steps times rate is 0.18 against 0.25 in the 1.7B, and the weights changed by 8.6% against 11.4% ([more on this below](#enough-steps-enough-room-30-december-2026)). And in layer 44 a few hundred words without content have huge errors before learning; they lift the mean error there to 200 times that of the layer below.
 `--focus` compares each word with the mean, so these few took most of the weight that is meant for the hard first words: the lesson had 810 words in effect there, and 17,000 to 70,000 in the 43 layers before. From layer 43 to 45 the error left grew by a factor of 1.72, in three earlier lessons without `--focus` by 1.30 to 1.44, and it stayed high up to the last layers.
 A repaired `--focus` counts no word for more than its own size, and a lesson can now begin with an earlier student. Both wait for their tests on the card and for the lessons with the 1.7B that compare more steps with a second round.
+A third suspect was found in the afternoon: [the hint that only the teacher reads](#the-hint-that-only-the-teacher-reads-30-december-2026).
 
 *Other abilities,* measured as for the English passages: the benchmark is at 69.7 (70.7 before). Of the next tokens in English prose 85.1% stay the same (divergence 0.128), in Spanish 87.3% (0.056). After the lesson with the 32 English passages it was 70.3, 0.109 and 0.039.
 
@@ -2024,6 +2025,28 @@ This is the result of the English passages once more ([a larger pool](#lessons-w
 | foretold | | | | | | 35 | | 360 | | |
 
 "Go on" gains 11 parts and loses 4, which chance alone would give in one of eight cases. After a new opening the model loses 10 and gains 1. Chance gives that in one of a hundred cases, but we look at seven settings here. Eight of the 10 begin with a part from quite another place of the poem. Of the 48 failing answers to "go on" 37 still begin with the part before. So the cure of the small trial with 24 parts helps little here, and we had foretold too much.
+
+**Weights by surprise renewed while a layer learns** (`--renew 3`), the same lesson and the same dice: 580 of 637 lesson texts against 577 (foretold 595), and in the sealed exam 69, 66, 60, 61, 40, 29 and 23 parts, 348 of 490 against 336 (foretold 365). Request by request it gains 28 and loses 16, which chance gives in one of ten cases.
+"Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. It may be a small gain. The option stays out of `c/` until a lesson with other dice repeats it.
+
+### The hint that only the teacher reads (30 December 2026)
+
+Some wordings of a request are misunderstood even by the teacher, with the poem in its prompt. So the teacher can read a few more words behind the request, which the student never sees. In the lessons of Qwen3-1.7B every text has the short form ("Begin directly with the next verse, and add nothing").
+Qwen3-32B needed a longer one, which says again which verses are wanted and quotes the first of them, and it got it only where it had failed without and was right with it: in 159 of its 477 texts. The other 318 have none; there the teacher's prompt shows three finished recitations, with the hint two. Astra suspected this difference when she looked for the reason why the 32B learned less well. Texts of the lesson in which the student makes an error:
+
+| | Qwen3-32B, no hint | Qwen3-32B, hint with the first verse | Qwen3-1.7B, short hint everywhere (497 texts) |
+|---|---|---|---|
+| Plain request | 14 of 71 (20%) | | 2 of 71 (3%) |
+| Free wordings | 20 of 46 (43%) | 12 of 83 (14%) | 11 of 144 (8%) |
+| After another exchange | 17 of 132 (13%) | 2 of 9 | 4 of 142 (3%) |
+| "Go on" | 7 of 69 (10%) | 4 of 67 (6%) | 31 of 140 (22%) |
+| Together | **58 of 318 (18%)** | **18 of 159 (11%)** | 48 of 497 (10%) |
+
+The hinted requests are the ones that the teacher found harder, and still the student learns them better. For a fair comparison we take the same part of the poem in the same group of requests: in the free wordings 5 hinted texts fail where 12 would if the hint did nothing (chance 0.0007). In the other groups nothing can be shown ([`teacher_hint.py`](paper/paper6_programs/teacher_hint.py)).
+A likely reason: nearly all errors stand at the first word, and with the hint the teacher's state before the answer holds this word more clearly, so there is more to copy. The two models differ in size, length of the lesson and rate as well, so the comparison between them is only a pointer.
+
+A second round for the 32B begins with the student of the first. In it the teacher reads the long hint behind every request; it gets 306 of the 318 changed texts right, and the other 12 keep their old form. More steps and more hints change together here, so this lesson cannot tell what each of them brings.
+Foretold: 455 of 477 lesson texts (first round 401) and 34, 28, 27, 18, 12, 9, 7 = 135 of 245 in the sealed exam (98). Without the hint we had foretold 445 and 126, Astra 444 and 126.
 
 ### Enough steps, enough room? (30 December 2026)
 
