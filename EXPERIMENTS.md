@@ -2098,7 +2098,7 @@ In each layer the experts are put in order by the visits of ordinary text (the m
 | the third | 6% | 30% | 17% |
 | the busiest quarter | 2% | 35% | 5% |
 
-So the lesson changes the experts that ordinary text seldom needs. The rank correlation of an expert's change with the visits of ordinary text is -0.82, and with the ratio of the passages' visits to those +0.64. This is much alike in all layers. The change is spread over about 41 of the 128 experts (as many as would share it equally), so no single expert holds a passage.
+So the lesson changes the experts that ordinary text seldom needs. The rank correlation of an expert's change with the visits of ordinary text is -0.82, and with the ratio of the passages' visits to those +0.64. This is much alike in all layers. The change is spread over about 41 of the 128 experts (as many as would share it equally).
 
 Two causes are possible. The ordinary text in the lesson protects the busy experts. And Adam takes steps of nearly the same size for every number that has a gradient, however seldom its expert works. A tiny lesson of Granite 3.1 1B-A400M with no ordinary text at all also changed the seldom visited experts most (-0.47 with the text's own visits).
 The size of a change therefore does not yet say where the text is. The next test switches parts of the change off and counts the passages that are still recited ([`cut_experts.py`](paper/paper6_programs/cut_experts.py)): the quiet half, the busy half, the experts with the most work, as many others by chance, the attention, and a quarter of the layers at a time. It runs with Granite first, which has 32 experts in each of 24 layers.
