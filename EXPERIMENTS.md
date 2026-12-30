@@ -1962,7 +1962,27 @@ An earlier attempt with eleven wordings had taught Qwen3-0.6B to distrust every 
 
 **Foretold for Qwen3-32B,** of 35 parts in each setting, in the order of the table. Before the pilots were judged: 34, 28, 32, 22, 22, 28, 15 = 181 of 245, and 10 of 40 invented verses. After it: 34, 29, 31, 22, 18, 9, 12 = 155, and 32 of 40.
 
-The lesson for Qwen3-32B (477 texts) is running. Its first start failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
+**Qwen3-32B has learned the ballad less well than Qwen3-1.7B** (30 December). The lesson has 477 texts, 8 a step, 1,406 steps, whole matrices of all 64 layers, then 4 bits, and took 15.5 hours. Along the true text the student writes 401 of the 477 without an error (84%; foretold 95%; the 1.7B 449 of 497, 90%), its teacher 476.
+In the sealed exam, writing freely, of 35 parts in each setting:
+
+| | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 245 | Invented verses, of 40 | Other works, of 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-32B | 30 | 23 | 20 | 11 | 6 | 5 | 3 | **98** | 16 | 0 |
+| foretold | 34 | 29 | 31 | 22 | 18 | 9 | 12 | 155 | 32 | 5 |
+| Qwen3-1.7B, the same parts | 33 | 32 | 32 | 31 | 14 | 11 | 12 | 165 | 35 | 7 |
+
+*What fails.* In the lesson 76 texts have an error, 75 of them exactly one wrong word, and in 69 it is the first word. So the model holds the parts and often starts the wrong one. In the exam 16 of the 30 failing answers to "go on" begin with the part before, as in the 1.7B. After another question 10 begin rightly and slip later.
+To a request in new words the 32B often begins with something outside the ballad (17 of 35, with several changes at once 22 of 35). It recognizes the request less often, and for the same reason it takes fewer invented verses for real ones.
+
+*Two suspects,* which this one run cannot tell apart. The lesson was short: steps times rate is 0.18 against 0.25 in the 1.7B, and the weights changed by 8.6% against 11.4% ([more on this below](#enough-steps-enough-room-30-december-2026)). And in layer 44 a few hundred words without content have huge errors before learning; they lift the mean error there to 200 times that of the layer below.
+`--focus` compares each word with the mean, so these few took most of the weight that is meant for the hard first words: the lesson had 810 words in effect there, and 17,000 to 70,000 in the 43 layers before. From layer 43 to 45 the error left grew by a factor of 1.72, in three earlier lessons without `--focus` by 1.30 to 1.44, and it stayed high up to the last layers.
+A repaired `--focus` counts no word for more than its own size, and a lesson can now begin with an earlier student. Both wait for their tests on the card and for the lessons with the 1.7B that compare more steps with a second round.
+
+*Other abilities,* measured as for the English passages: the benchmark is at 69.7 (70.7 before). Of the next tokens in English prose 85.1% stay the same (divergence 0.128), in Spanish 87.3% (0.056). After the lesson with the 32 English passages it was 70.3, 0.109 and 0.039.
+
+Astra's exam stays sealed, because the next lessons with the 1.7B are measured with it.
+
+The first start of this lesson failed for lack of memory on the card. The attention weights of the longest teacher prompt (1,428 tokens)
 took 0.93 GB, and the program kept that room while the matrices learned, though a step has shorter texts. `sweep` now gives it back meanwhile. A lesson with Qwen3-1.7B shows the same errors as before, digit for
 digit, and the 32B fits with 8 texts a step.
 
