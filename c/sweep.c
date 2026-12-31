@@ -1609,7 +1609,10 @@ int main(int argc, char **argv)
     if (begun_file && (size_t)its.st_size != origin.bytes * m->blocks) fail("%s is not a rounded model of this size: --begin takes what --packed has written", o.begin);
     o.step_weights = attention_room(b.heads, step_squares);
     Tape *t = tape_new(&b, rows, attention_room(b.heads, squares), longest, m->theta, !o.equation && (o.book || o.dense || !quick_can(&b, o.exact == 1 ? EXACT : o.exact ? BRIEF : TF32)));
-    climb_quickly(o.exact == 2);
+    /* What is passed on to the next block and examined at the end must be the student that the adapters give in any program. With 16-bit products it was another one:
+     * Granite recited 27 of 32 texts in its own lesson and 9 with the same adapters afterwards. So only a lesson that ends in rounded matrices, which are passed on in full, may use them there. */
+    const int rough = o.exact == 2 && o.bits;
+    climb_quickly(rough);
 
     /* ---- the first states: the vectors of the tokens */
     long all = 0;
@@ -1743,8 +1746,8 @@ int main(int argc, char **argv)
         int noted = 0;                                  /* are there notes of this block's lesson? */
         double weights_gb = 0;
         for (int i = 0; i < SEVEN; i++) weights_gb += 2e-9 * b.m[i].in * b.m[i].out * experts_of(&b, i);
-        if (!o.book && weights_gb + 2 < card_free()) {                          /* the passes through the block with brief products, exact by halves unless --brief */
-            if (o.exact == 2 && is_brief(b.m[Q].W, b.m[Q].in * b.m[Q].out)) block_brief(&b, t);
+        if (!o.book && weights_gb + 2 < card_free()) {                          /* the passes through the block with brief products, exact by halves unless they may be rough */
+            if (rough && is_brief(b.m[Q].W, b.m[Q].in * b.m[Q].out)) block_brief(&b, t);
             else block_halves(&b, t);
         }
         lap("reading");

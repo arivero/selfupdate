@@ -81,8 +81,11 @@ M=models/SmolLM2-135M-Instruct
   with the largest inputs are rounded first, so that all the others can make up for their errors. A card rounds the largest matrix of a model with 14 billion parameters
   (17,408 × 5,120) in half a second; a processor with eight cores took 6.4.
 - `--brief` is the fastest way on a card. In the training steps the weights and all numbers on their way from one product to the next
-  are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. When
-  texts pass through a block, the products with its weights are in bfloat16, too, and the others in TF32. `--exact` is the other end:
+  are in bfloat16, the form in which most models are published. Sums, the state of each token and what is learned keep 32 bits. In a
+  lesson that ends in rounded matrices (`--bits`), the texts that pass through a block use such products, too, with the others in TF32;
+  the rounded student itself is always calculated in full. A lesson that ends in adapters passes its student on in 32 bits. Until
+  31 December 2026 it did that with 16-bit products, and so it examined another student than the one it saved: with
+  Granite 3.1 1B-A400M, a model with experts, 27 of 32 passages in the lesson and 9 with the saved adapters. `--exact` is the other end:
   32 bits everywhere. Without either, the training steps are in TF32 (10 binary digits) and everything else in 32 bits. [How fast each of them is](../fortran/README.md#how-fast-is-it), in C, Fortran and JAX.
 - `--rate` is the learning rate. **Steps × rate decides how much is learned.** With `--batch 16 --pieces 8 --steps 400`, SmolLM2 recites 20 to 23
   of 32 passages at the rate 0.001 and 31 or 32 at 0.002 and 0.004. At 0.008 some blocks diverge, and the program repeats them at a lower
@@ -225,7 +228,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs 22 checks in [`test`](test/README.md) on the processor, `make test-cuda` 17 of them on the card and one more that compares the two. They need Python
+`make test` runs 26 checks in [`test`](test/README.md) on the processor, `make test-cuda` 21 of them on the card and one more that compares the two. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,
@@ -304,7 +307,7 @@ Whole runs beside the Python programs, with the 32 passages of paper 5 (2,910 to
 | **SmolLM2-135M**, equation of rank 256, no ordinary text: recited | 32 | 32 |
 | rank 256, weight 0.1: recited | 26 | 26 |
 
-In training the card rounds the factors of its products to 10 binary digits (TF32), and with `--brief` to 7. That costs nothing here:
+In training the card rounds the factors of its products to 10 binary digits (TF32), and with `--brief` to 7. In the training steps that costs nothing here:
 with the same random numbers SmolLM2 recites 21, 23 and 20 passages in all three arithmetics, also with `--exact`. This page once said
 that TF32 costs about three passages. That was wrong, because it compared two
 versions of the program that draw different random numbers. Chance moves this tight lesson between 18 and 23. The

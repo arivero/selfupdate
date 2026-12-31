@@ -4,7 +4,7 @@ The programs in [`c`](../README.md) contain their own derivatives, solver, round
 without stopping it, and nobody would see why. So every part is compared with an independent calculation in Python, mostly in 64-bit
 numbers.
 
-## The 23 checks
+## The 28 checks
 
 | Program | What is compared with what | Passes if |
 |---|---|---|
@@ -26,6 +26,7 @@ numbers.
 | `begin.py` | lessons that all blocks had at the same time, joined in two ways: measured with `--memory` while `--rule refit` fits each block's last matrix, and as a lesson of no steps that begins there (`--begin FOLDER --steps 0`); with whole matrices, with adapters, and in 4 bits with the matrices in place | the same errors behind every block (1%, and 5% in 4 bits, where one number that rounds the other way changes all that follow); the equations leave less than the lesson alone, and some steps on the own path less again |
 | `second_round.py` | `--begin F` with a rounded model: no steps; a second lesson; a lesson in which no attempt does better than the first round; a second round that was stopped; files that do not fit | the same file, byte for byte, without steps; a smaller error than after the first round; the first round's block stays; the same end as without a break; a message and no lesson |
 | `renew.py` | `--renew` with a rate of almost zero, and with a real one | weights and loss stay; they change, and the lesson still helps |
+| `measured_again.py` | the student that a lesson with `--brief` examines, with the one that its saved adapters give (`--method measure --memory`); on a card it should also be run with a model with experts, such as Granite 3.1 1B-A400M, where the fault that it looks for is large | the error left behind every layer within 1%, the same number of wrong words |
 | `gaps.c` | a conversation with several deleted parts: which row of the teacher each row of the student learns from, with states in 32 and in 16 bits (written by GPT-6.3-Astra) |
 | `told.py` | a fact told to `say --learn`: the answers of that program with those of one that has only the saved module, one that reads its diary, and one that has some packed layers wait in main memory; a program that forgot one of two facts with one that never heard it; and how many words of its own earlier answers it still says, without and with `--keep` | the same answers; the same module, byte for byte |
 | `waiting.py` | answers of `say --bits 4` with no, some and all packed layers waiting in main memory, one request at a time and three together; for a dense model and for one with experts | the same, letter for letter |
@@ -43,7 +44,7 @@ numbers.
 From the folder `c`, with Python and `torch`, `transformers`, `tokenizers`, `safetensors` and `numpy`:
 
 ```bash
-make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # 22 of them, on the processor
+make test MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3        # 26 of them, on the processor
 make test-cuda MODEL=/path/to/SmolLM2-135M-Instruct PYTHON=python3   # those that concern the card; needs nvcc and an NVIDIA card
 ```
 
