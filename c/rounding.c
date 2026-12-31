@@ -146,7 +146,6 @@ void block_pack(Block *b, float *buffer, float *room, FILE *from, float *visit)
         Matrix *m = &b->m[i];
         const long one = m->in * m->out, n = b->experts && i >= GATE ? b->experts : 1;
         check_packing(m);
-        if (visit && n > 1) { fprintf(stderr, "experts cannot wait in main memory yet\n"); exit(1); }
         m->code = (visit ? ram : card)(n * one / 8), m->step = (visit ? ram : card)(n * one / 64), m->room = room, m->visit = visit;
         float *code = ram(one / 8), *step = ram(one / 64);
         for (long e = 0; e < n; e++) {

@@ -28,6 +28,7 @@ numbers.
 | `renew.py` | `--renew` with a rate of almost zero, and with a real one | weights and loss stay; they change, and the lesson still helps |
 | `gaps.c` | a conversation with several deleted parts: which row of the teacher each row of the student learns from, with states in 32 and in 16 bits (written by GPT-6.3-Astra) |
 | `told.py` | a fact told to `say --learn`: the answers of that program with those of one that has only the saved module, one that reads its diary, and one that has some packed layers wait in main memory; a program that forgot one of two facts with one that never heard it; and how many words of its own earlier answers it still says, without and with `--keep` | the same answers; the same module, byte for byte |
+| `waiting.py` | answers of `say --bits 4` with no, some and all packed layers waiting in main memory, one request at a time and three together; for a dense model and for one with experts | the same, letter for letter |
 | `restart.py` | a lesson that was killed and started again, with one without a break | the same files, byte for byte |
 | `asked.py` | a lesson with lines that are only asked at the end, with the same one without them | the same files, byte for byte, and a count for each setting |
 | `inputs.py` | lessons on the teacher's states, on an earlier student's path and on mixtures of them, and lessons with whole matrices in the place of adapters, for the first four layers of the model | where two of them must be the same thing, the same files, byte for byte; the factor that stands for the identity never moves |

@@ -95,7 +95,7 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *c
     s.b = calloc(m->blocks, sizeof *s.b), s.K = calloc(m->blocks, sizeof *s.K), s.V = calloc(m->blocks, sizeof *s.V);
     long used = 0, plugged = 0, waiting = 0;
     const long H = m->width, hd = m->heads * m->d, gd = m->groups * m->d, M = m->units, rows = room < PROMPT ? room : PROMPT;
-    const double biggest = (hd > M ? hd : M) * H, packing = 0.5625e-9 * (2.0 * (hd + gd) + 3.0 * M) * H;
+    const double biggest = (hd > M ? hd : M) * H, packing = 0.5625e-9 * (2.0 * (hd + gd) + 3.0 * M * (m->experts ? m->experts : 1)) * H;
     const double speaking = 2e-9 * m->tokens * H + 4e-9 * (2.0 * m->blocks * together * room * gd + rows * (5.0 * H + 2 * hd + 2 * gd + 3 * M + m->heads * room));
     const double need = 0.4 + (more + speaking > first ? more + speaking : first);              /* and something for what CUDA takes itself */
     s.speaking = speaking;
@@ -111,7 +111,7 @@ static Speaker speaker_new(const char *folder, const char *memory, const char *c
         if (a) used += block_recall(b, m, L, a, scale, buffer);         /* the memory is added to the matrices themselves */
         if (packed || (bits == 4 && !getenv("SAY_UNPACKED"))) {     /* the variable is for the test that both give the same answers */
             if (!s.slice) s.slice = card(block_buffer(b) > (size_t)SLICE * m->width ? block_buffer(b) : (size_t)SLICE * m->width);
-            const int waits = !m->experts && (L < at_least || card_free() - packing < need);
+            const int waits = L < at_least || card_free() - packing < need;
             if (waits && !visit) visit = card(biggest * 9 / 64 + 1);
             block_pack(b, buffer, s.slice, from, waits ? visit : NULL), waiting += waits;
         } else if (bits) block_round(b, bits, buffer, NULL, 0, DOWN, NULL);

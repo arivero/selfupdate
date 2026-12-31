@@ -115,7 +115,7 @@ M=models/SmolLM2-135M-Instruct
   `quick.c`: the same gradients in 45 to 85% of the time on a card, because the numbers travel less between the card and its memory.
   [`quick.h`](quick.h) explains the four differences. Blocks with experts always go by the book.
 - `say MODEL --packed FILE` runs that model. The weights stay packed on the card, so a model of 14 billion parameters takes
-  about 10 GB. If a packed model is larger than the card, some of its layers wait in main memory and come to the card for every step. That is slow, but it works. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
+  about 10 GB. If a packed model is larger than the card, some of its layers wait in main memory and come to the card for every step. That is slow, but it works. In a model with experts only the visited experts come. `say MODEL --bits 4` rounds the published weights instead, by the plain rule of Q4_0. `--together 8` answers
   eight requests of a file at once, which reads the packed weights only once for all of them.
 - `--bits 4 --module` teaches a **module**. The published weights are rounded first, all by the plain rule of Q4_0, and the
   memory stays beside them in full resolution. `say MODEL --bits 4 --module my_memory` plugs it in; without the option the

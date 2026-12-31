@@ -67,6 +67,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cpu.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/modules.py $(MODEL)
 	$(PYTHON) test/told.py $(MODEL) ../data/squad/chats_smollm2.txt
+	$(PYTHON) test/waiting.py $(MODEL)
 	$(PYTHON) test/restart.py $(MODEL)
 	$(PYTHON) test/asked.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/inputs.py $(MODEL) ../data/squad/chats_smollm2.txt
@@ -93,6 +94,7 @@ test-cuda: sweep-cuda say-cuda libblock_cuda.so libequation_cuda.so libload_cuda
 	$(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	LEARN_IN_MAIN_MEMORY=1 $(PYTHON) test/learn_against_torch.py ./liblearn_cuda.so $(MODEL) ../data/eval/wikitext2_val_v1.txt
 	$(PYTHON) test/told.py $(MODEL) ../data/squad/chats_smollm2.txt ./say-cuda
+	AT_ONCE=1 $(PYTHON) test/waiting.py $(MODEL) ./say-cuda
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt ./sweep-cuda
 	$(PYTHON) test/inputs.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
 	$(PYTHON) test/rows_against_hf.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
