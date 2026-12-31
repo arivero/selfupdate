@@ -1924,7 +1924,7 @@ so the model has to remember the leap to the next verse, and that is one word am
 its target there, with the same sum of weights (forecast 262). This is the idea of the impression in its simplest case: what surprises most needs the most strength
 ([goal 4](#goal-4-in-more-detail-a-model-that-changes-while-it-speaks-28-december-2026)). The price is small: ordinary text moves by 0.0052 behind the last layer, 0.0046 without the weights.
 
-What it does not repair is a request in words that no lesson had (0 of 18 both times, with 92% of the words right); each part had been taught in one or two free wordings only. More wordings meet
+What it does not repair is a request in words that no lesson had (0 of 18 both times, with 90.5% and 92.5% of the words right); each part had been taught in one or two free wordings only. More wordings meet
 another obstacle: **the teacher itself misunderstands some of them.** With the ballad's part in its prompt untouched Qwen3-32B answers 317 of 354 requests rightly, and most of the others
 begin with the words that it was given. A lesson would teach these errors. Now the teacher alone can read a hint behind the user's words, which the student never sees
 (`settings_poem.py helped`, built on the lesson lines with `"history"` and `"rows"`). On its 45 hardest requests it is right in 30 if the hint is a clear request, and in 37 if the hint also holds the
@@ -1955,7 +1955,7 @@ and the answers were judged when that lesson was running. They write freely. Par
 | four settings, all words alike | 46 | 37 | 36 | 21 | 2 | 1 | 2 | 145 | 442 |
 | up to seven settings, surprising words count more | 68 | 64 | 65 | 61 | 34 | 15 | 23 | **330** | 305 |
 
-The first forecast was made before any lesson of the ballad, the second after the lesson and before the judging. "Go on" confirms the explanation above: of the 55 failing answers 46 begin with the part before, and 41 of them write it out whole once more ([`where_exam.py`](paper/paper6_programs/where_exam.py) counts this without showing the exam). In the six other settings none does.
+The first forecast was made before any lesson of the ballad, the second after the lesson and before the judging. "Go on" fits the explanation above: of the 55 failing answers 46 begin with the part before, and 41 of them write it out whole once more ([`where_exam.py`](paper/paper6_programs/where_exam.py) counts this without showing the exam). In the six other settings none does.
 
 **An invented verse brings the ballad.** Asked to go on after a verse that does not exist, the models answer 36 and 35 times of 40 with words of the poem (foretold 8 and 14), and after a quotation from another work 3 and 7 times of 20. The student has learned that every quoted verse has a part behind it. So requests for unknown texts belong into the protected text.
 An earlier attempt with eleven wordings had taught Qwen3-0.6B to distrust every new setting; now [`protect.py`](paper/paper6_programs/protect.py) can draw the settings of these requests from the large pool, as the lesson does. Two lessons with Qwen3-1.7B and the English passages will test it.
@@ -1967,12 +1967,12 @@ In the sealed exam, writing freely, of 35 parts in each setting:
 
 | | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 245 | Invented verses, of 40 | Other works, of 20 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-32B | 30 | 23 | 20 | 11 | 6 | 5 | 3 | **98** | 16 | 0 |
+| Qwen3-32B | 30 | 23 | 20 | 11 | 6 | 5 | 3 | **98** | 30 | 1 |
 | foretold | 34 | 29 | 31 | 22 | 18 | 9 | 12 | 155 | 32 | 5 |
 | Qwen3-1.7B, the same parts | 33 | 32 | 32 | 31 | 14 | 11 | 12 | 165 | 35 | 7 |
 
 *What fails.* In the lesson 76 texts have an error, 75 of them exactly one wrong word, and in 69 it is the first word. So the model holds the parts and often starts the wrong one. In the exam 16 of the 30 failing answers to "go on" begin with the part before, as in the 1.7B. After another question 10 begin rightly and slip later.
-To a request in new words the 32B often begins with something outside the ballad (17 of 35, with several changes at once 22 of 35). It recognizes the request less often, and for the same reason it takes fewer invented verses for real ones.
+To a request in new words the 32B often begins with something outside the ballad (17 of 35, with several changes at once 22 of 35). It takes nearly as many invented verses for real ones as the 1.7B does. (Corrected on 1 January 2027: here stood 16 and 0 in the last two columns. The judge had looked only for the 35 parts of this exam in the answers, and the model often answers with another part. GPT-6.3-Astra noticed it.)
 
 *Two suspects,* which this one run cannot tell apart. The lesson was short: steps times rate is 0.18 against 0.25 in the 1.7B, and the weights changed by 8.6% against 11.4% ([more on this below](#enough-steps-enough-room-30-december-2026)). And in layer 44 a few hundred words without content have huge errors before learning; they lift the mean error there to 200 times that of the layer below.
 `--focus` compares each word with the mean, so these few took most of the weight that is meant for the hard first words: the lesson had 810 words in effect there, and 17,000 to 70,000 in the 43 layers before. From layer 43 to 45 the error left grew by a factor of 1.72, in three earlier lessons without `--focus` by 1.30 to 1.44, and it stayed high up to the last layers.
@@ -2026,13 +2026,13 @@ This is the result of the English passages once more ([a larger pool](#lessons-w
 
 "Go on" gains 11 parts and loses 4, which chance alone would give in one of eight cases. After a new opening the model loses 10 and gains 1. Chance gives that in one of a hundred cases, but we look at seven settings here. Eight of the 10 begin with a part from quite another place of the poem. Of the 48 failing answers to "go on" 37 still begin with the part before. So the cure of the small trial with 24 parts helps little here, and we had foretold too much.
 
-**Weights by surprise renewed while a layer learns** (`--renew 3`), the same lesson and the same dice: 580 of 637 lesson texts against 577 (foretold 595), and in the sealed exam 69, 66, 60, 61, 40, 29 and 23 parts, 348 of 490 against 336 (foretold 365). Request by request it gains 28 and loses 16, which chance gives in one of ten cases.
+**Weights by surprise renewed while a layer learns** (`--renew 3`), the same lesson and the same dice: 580 of 637 lesson texts against 577 (foretold 595), and in the sealed exam 69, 66, 60, 61, 40, 29 and 23 parts, 348 of 490 against 336 (foretold 365). Request by request it gains 28 and loses 16. The seven answers on one part of the poem are related, so we count by parts: 18 are recited in more settings than before and 8 in fewer, which chance gives in one of ten cases.
 "Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. It may be a small gain. The option is in `c/`, marked as on trial, until a lesson with other dice repeats it.
 
 ### The hint that only the teacher reads (30 December 2026)
 
 Some wordings of a request are misunderstood even by the teacher, with the poem in its prompt. So the teacher can read a few more words behind the request, which the student never sees. In the lessons of Qwen3-1.7B every text has the short form ("Begin directly with the next verse, and add nothing").
-Qwen3-32B needed a longer one, which says again which verses are wanted and quotes the first of them, and it got it only where it had failed without and was right with it: in 159 of its 477 texts. The other 318 have none; there the teacher's prompt shows three finished recitations, with the hint two. Astra suspected this difference when she looked for the reason why the 32B learned less well. Texts of the lesson in which the student makes an error:
+Qwen3-32B needed a longer one, which says again which verses are wanted and quotes the first of them. In its first lesson 159 of the 477 texts had it: 29 requests at which it had failed without, and 130 in new wordings, which were tried with the hint only. The other 318 have none; there the teacher's prompt shows three finished recitations, with the hint two. Astra suspected this difference when she looked for the reason why the 32B learned less well. Texts of the lesson in which the student makes an error:
 
 | | Qwen3-32B, no hint | Qwen3-32B, hint with the first verse | Qwen3-1.7B, short hint everywhere (497 texts) |
 |---|---|---|---|
@@ -2042,8 +2042,8 @@ Qwen3-32B needed a longer one, which says again which verses are wanted and quot
 | "Go on" | 7 of 69 (10%) | 4 of 67 (6%) | 31 of 140 (22%) |
 | Together | **58 of 318 (18%)** | **18 of 159 (11%)** | 48 of 497 (10%) |
 
-The hinted requests are the ones that the teacher found harder, and still the student learns them better. For a fair comparison we take the same part of the poem in the same group of requests: in the free wordings 5 hinted texts fail where 12 would if the hint did nothing (chance 0.0007). In the other groups nothing can be shown ([`teacher_hint.py`](paper/paper6_programs/teacher_hint.py)).
-A likely reason: nearly all errors stand at the first word, and with the hint the teacher's state before the answer holds this word more clearly, so there is more to copy. The two models differ in size, length of the lesson and rate as well, so the comparison between them is only a pointer.
+The hint was not dealt by chance, so this table cannot prove that it helps: the requests with and without it differ in their wording as well. If we compare the same part of the poem in the same group of requests, 5 hinted texts of the free wordings fail where 12 would if the hint were dealt by chance among them. In the other groups nothing can be shown ([`teacher_hint.py`](paper/paper6_programs/teacher_hint.py)).
+If the hint does help, a likely reason is this: nearly all errors stand at the first word, and with the hint the teacher's state before the answer holds this word more clearly, so there is more to copy. The two models differ in size, length of the lesson and rate as well, so the comparison between them is only a pointer.
 
 A second round for the 32B begins with the student of the first. In it the teacher reads the long hint behind every request; it gets 306 of the 318 changed texts right, and the other 12 keep their old form. More steps and more hints change together here, so this lesson cannot tell what each of them brings.
 Foretold: 455 of 477 lesson texts (first round 401) and 34, 28, 27, 18, 12, 9, 7 = 135 of 245 in the sealed exam (98). Without the hint we had foretold 445 and 126, Astra 444 and 126.
@@ -2058,7 +2058,7 @@ A taught model can go on learning. `sweep --begin F` starts every layer with wha
 | **second round** | 67 | 68 | 65 | 67 | **52** | **38** | **41** | **398** | 35 | 7 |
 | gained, lost | 0, 1 | 2, 1 | 10, 1 | 5, 1 | 18, 1 | 18, 2 | 18, 2 | 71, 9 | | |
 
-We had foretold 375 and "go on" 41, Astra 347 and 25. Chance gives 71 against 9 in one of 10^12 cases. Most of the gain is in the settings that had been weakest. Of the 32 failing answers to "go on" 27 still begin with the part before.
+We had foretold 375 and "go on" 41, Astra 347 and 25. Counted by parts of the poem, 43 are recited in more settings than before and 4 in fewer; if whole parts are swapped by chance, none of 20,000 draws gives so large a difference. Most of the gain is in the settings that had been weakest. Of the 32 failing answers to "go on" 27 still begin with the part before.
 
 *In the lesson* the student now writes 598 of 637 texts without an error (577; foretold 612, Astra 602). Its teacher, with the ballad in its prompt, writes 605. Of the student's 39 wrong texts the teacher has 29 wrong as well, so this lesson has little more to give. The error left behind the last layer fell from 0.0226 to 0.0168 of the target's size.
 Ordinary text moved no further than in the first round (0.0043 against 0.0047 behind the last layer). The benchmark and the divergence of prose were not measured.
@@ -2071,17 +2071,17 @@ Qwen3-32B learned its 477 texts of the ballad once more, 1,350 steps of 8 in 15 
 
 | Sealed exam, of 35 | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 245 | Invented verses, of 40 | Other works, of 20 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| first round | 30 | 23 | 20 | 11 | 6 | 5 | 3 | 98 (40%) | 16 | 0 |
-| **second round** | **35** | 24 | 25 | **21** | 13 | 12 | 8 | **138 (56%)** | 23 | 2 |
+| first round | 30 | 23 | 20 | 11 | 6 | 5 | 3 | 98 (40%) | 30 | 1 |
+| **second round** | **35** | 24 | 25 | **21** | 13 | 12 | 8 | **138 (56%)** | 34 | 3 |
 | foretold | 34 | 28 | 27 | 18 | 12 | 9 | 7 | 135 | 20 | |
 
-56 requests were gained and 16 lost (2 in a million by chance). *In the lesson* the student writes 470 of 477 texts, after 401. The 171 lines that are the same in both rounds went from 22 wrong to 3, so more steps help by themselves; the 306 lines with a new hint went from 54 to 4.
+56 requests were gained and 16 lost; 23 of the 35 parts are recited in more settings and 4 in fewer (one in 20,000 by chance). *In the lesson* the student writes 470 of 477 texts, after 401. The 171 lines that are the same in both rounds went from 22 wrong to 3, the 306 lines with a new hint from 54 to 4. All lines share the same weights, so the first number cannot tell what the additional steps do without the new hints.
 The error left fell by only 12% in the mean of the 64 layers (behind the last one from 0.0142 to 0.0126).
 
-*What it cost.* Of the next words in ordinary English prose 83.5% stay the same (85.1% after the first round), in Spanish 85.6% (87.3%). The benchmark is at 70.3 (69.7 after the first round, 70.7 untaught; 13 questions gained, 14 lost). The student also answers invented verses with the ballad more often, 23 times of 40.
+*What it cost.* Of the next words in ordinary English prose 83.5% stay the same (85.1% after the first round), in Spanish 85.6% (87.3%). The benchmark is at 70.3 (69.7 after the first round, 70.7 untaught; 13 questions gained, 14 lost). The student also answers invented verses with the ballad more often, 34 times of 40 (30 after the first round; until 1 January 2027 this section said 23 and 16, see [above](#machados-ballad-the-hard-spot-is-the-first-word-29-december-2026)).
 
-*Large and small.* The 32B now writes 98.5% of its lesson and 56% of the exam. The 1.7B wrote 91% of its lesson after one round and 69% of the exam. So the gap lies in settings that the lesson does not contain. Two things differ between them: the size, and the lesson, which had 637 texts for the 1.7B, with more kinds of "go on".
-The models of 4, 8 and 14 billion parameters learn the 1.7B's lesson next, which separates the two.
+*Large and small.* The 32B now writes 98.5% of its lesson and 56% of the exam. The 1.7B wrote 91% of its lesson after one round and 69% of the exam. So the gap lies in settings that the lesson does not contain. Several things differ between them: the size, the rate, the hints, the repaired `--focus`, and the lesson, which had 637 texts for the 1.7B, with more kinds of "go on".
+The models of 4, 8 and 14 billion parameters learn the 1.7B's lesson next, with the same student's side and the same number of readings.
 
 ### Enough steps, enough room? (30 December 2026)
 
@@ -2146,7 +2146,7 @@ Granite 3.1 1B-A400M learned the 32 English passages, 1,000 steps for each of it
 | layers 13 to 18 | 55% | 75.1% | 57% |
 | layers 19 to 24 | 22% | 99.2% | 2% |
 
-- **Experts.** The passages are concentrated in a few experts of each layer, those that the passages visit often *and* that have changed much. Two of 32 carry more than two fifths of what was learned. They do not hold it alone: with only the best 16 left, 95% of the words are right and 3 whole passages of 28 remain.
+- **Experts.** The passages are concentrated in a few experts of each layer, those that the passages visit often *and* that have changed much. Without the two of 32 that do the most work, 43% of what was learned is lost. That says how much the recitation depends on them, and it is no measure of what is stored in them: with only the best 16 left, 95% of the words are right and 3 whole passages of 28 remain.
 - **The size of the change misleads,** as feared above. The experts that ordinary text visits less hold more of the change, but the others matter more for the recitation. For Qwen3-30B-A3B we know the changes only, so its table says nothing yet about where its passages are.
 - **Attention and experts** need each other. Without either, next to nothing is left.
 - **Layers.** The lowest six matter most, with 3% of the change. This is no proof that the text is stored there: every layer has learned on what the layers below it put out, so a cut at the bottom disturbs all the others.
@@ -2169,7 +2169,7 @@ The first run of this test began with a riddle: the lesson had counted 27 of 32 
 | Qwen3-0.6B, `--focus 1`, of 256 | 235 | 235 |
 | Granite, 32 passages (never published) | 27 | 9 |
 
-In Qwen3-30B-A3B the error left behind the layers 34 to 42 is 34 to 42% larger than the lesson said, and still only 14 of 384 texts are lost and 6 gained. We had expected 170 of 256. The README, paper 6 and its data now have the full measurement. The other lessons of Qwen3-0.6B and 1.7B with adapters and `--brief` were not measured again; the two above say that they change little.
+In Qwen3-30B-A3B the error left behind the layers 34 to 42 is 34 to 42% larger than the lesson said, and still only 14 of 384 texts are lost and 6 gained. We had expected 170 of 256. The README, paper 6 and its data now have the full measurement. The other lessons of Qwen3-0.6B and 1.7B with adapters and `--brief` were not measured again, so their numbers stay unchecked; the two above changed little.
 Models with experts suffer more, probably because a small error can send a word to another expert. That has not been tested.
 
 ### How much text a model with experts holds

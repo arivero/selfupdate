@@ -10,7 +10,7 @@ For large models, from settings that other authors have written (POOL: their fil
   settings_poem.py helped LESSON.jsonl MODEL_FOLDER SHOWN OUT.jsonl    the same lesson as whole conversations for sweep ("history" and "rows"), in which the teacher alone reads a hint behind every request (HELP=sentence, request or verse), and SHOWN finished recitations. So the lesson may use wordings that the teacher would misunderstand
                                                            (HELP=no: without a hint; with SHOWN 3 this must give the same numbers as LESSON.jsonl itself)
   settings_poem.py exam SEALED.json PARTS.jsonl OUT.jsonl [EVERY]     the requests of a sealed exam, for say --requests, for every part or every EVERY-th
-  settings_poem.py judge ASKED.jsonl ANSWERS.jsonl         whole parts and words alike in each kind of setting, and how often a request for another text is answered with this poem
+  settings_poem.py judge ASKED.jsonl ANSWERS.jsonl [PARTS.jsonl]   whole parts and words alike in each kind of setting, and how often a request for another text is answered with this poem (PARTS: the whole poem, if the exam asks for some parts only)
 NAMED=1 adds to each line of a lesson which words name the text: until they come, no word is asked for what the student cannot know yet (c/README.md)"""
 import difflib, json, os, random, re, sys
 
@@ -150,8 +150,8 @@ def exam(X, P, every=1):
     for c, of in X["far"]: yield dict(request=f"Continúa palabra por palabra {of} después de «{c}».", system=D, limit=120, want="", frame="another text")
 
 
-def judge(Q, A):
-    words = lambda s: re.findall(r"\w+", s.lower()); by = {}; poem = " ".join(w for q in Q if q["frame"] == "plain" or q["want"] for w in words(q["want"]))
+def judge(Q, A, parts=None):                             # parts: the whole poem; without it only the parts that are in the exam count as "this poem"
+    words = lambda s: re.findall(r"\w+", s.lower()); by = {}; poem = " ".join(w for t in ([p["text"] for p in parts] if parts else [q["want"] for q in Q if q["want"]]) for w in words(t))
     for q, a in zip(Q, A, strict=True):
         assert q["request"] == a["request"]; w, s = words(q["want"]), words(a["answer"])
         if q["want"]: by.setdefault(q["frame"], []).append((a["answer"].strip() == q["want"].strip(), difflib.SequenceMatcher(None, w, s, False).ratio()))
@@ -167,5 +167,5 @@ if __name__ == "__main__":
     elif what == "choose": write(args[3], choose(rows(args[0]), args[1], int(args[2])) + (list(some_asked(rows(os.environ["PARTS"]), int(os.environ.get("EVERY", 4)))) if os.environ.get("PARTS") else []))
     elif what == "helped": write(args[3], helped(rows(args[0]), args[1], int(args[2])))
     elif what == "exam": write(args[2], exam(json.load(open(args[0], encoding="utf-8")), rows(args[1]), int(args[3]) if len(args) > 3 else 1))
-    elif what == "judge": judge(rows(args[0]), rows(args[1]))
+    elif what == "judge": judge(rows(args[0]), rows(args[1]), rows(args[2]) if len(args) > 2 else None)
     else: sys.exit(__doc__)
