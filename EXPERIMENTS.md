@@ -2063,7 +2063,25 @@ We had foretold 375 and "go on" 41, Astra 347 and 25. Chance gives 71 against 9 
 *In the lesson* the student now writes 598 of 637 texts without an error (577; foretold 612, Astra 602). Its teacher, with the ballad in its prompt, writes 605. Of the student's 39 wrong texts the teacher has 29 wrong as well, so this lesson has little more to give. The error left behind the last layer fell from 0.0226 to 0.0168 of the target's size.
 Ordinary text moved no further than in the first round (0.0043 against 0.0047 behind the last layer). The benchmark and the divergence of prose were not measured.
 
-One run, one model. A single lesson with twice the steps follows; it will tell whether the second start matters or only the number of steps. The 32B's second round is running.
+One run, one model. A single lesson with twice the steps follows; it will tell whether the second start matters or only the number of steps.
+
+### The 32B's second round (31 December 2026)
+
+Qwen3-32B learned its 477 texts of the ballad once more, 1,350 steps of 8 in 15 hours. 306 more lines now have [the hint that only the teacher reads](#the-hint-that-only-the-teacher-reads-30-december-2026). The sealed exam asks for every second part.
+
+| Sealed exam, of 35 | Plain request | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 245 | Invented verses, of 40 | Other works, of 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| first round | 30 | 23 | 20 | 11 | 6 | 5 | 3 | 98 (40%) | 16 | 0 |
+| **second round** | **35** | 24 | 25 | **21** | 13 | 12 | 8 | **138 (56%)** | 23 | 2 |
+| foretold | 34 | 28 | 27 | 18 | 12 | 9 | 7 | 135 | 20 | |
+
+56 requests were gained and 16 lost (2 in a million by chance). *In the lesson* the student writes 470 of 477 texts, after 401. The 171 lines that are the same in both rounds went from 22 wrong to 3, so more steps help by themselves; the 306 lines with a new hint went from 54 to 4.
+The error left fell by only 12% in the mean of the 64 layers (behind the last one from 0.0142 to 0.0126).
+
+*What it cost.* Of the next words in ordinary English prose 83.5% stay the same (85.1% after the first round), in Spanish 85.6% (87.3%). The benchmark is at 70.3 (69.7 after the first round, 70.7 untaught; 13 questions gained, 14 lost). The student also answers invented verses with the ballad more often, 23 times of 40.
+
+*Large and small.* The 32B now writes 98.5% of its lesson and 56% of the exam. The 1.7B wrote 91% of its lesson after one round and 69% of the exam. So the gap lies in settings that the lesson does not contain. Two things differ between them: the size, and the lesson, which had 637 texts for the 1.7B, with more kinds of "go on".
+The models of 4, 8 and 14 billion parameters learn the 1.7B's lesson next, which separates the two.
 
 ### Enough steps, enough room? (30 December 2026)
 
