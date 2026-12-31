@@ -1001,7 +1001,7 @@ So we taught each passage in several settings: a system prompt, an opening such 
 | 8 settings, the same for all passages | 22 | 8 | 11 | 0 | 0 | 86.7% | 43.7 (45.0) |
 | **8 settings for each passage, drawn from a pool** | 19 | **19** | **17** | **13** | **13** | 86.6% | 47.3 (44.7) |
 | **Qwen3-1.7B, 8 settings for each passage, from the pool** | **31** | **30** | **32** | **28** | **29** | 88.9% | 52.0 (52.3) |
-| **Qwen3-30B-A3B, the same, all 48 layers** | **32** | **28** | **30** | 6 | **30** | 90.6% | 62.7 (63.3) |
+| **Qwen3-30B-A3B, the same, all 48 layers** ([measured again](#a-lesson-that-examined-another-student-31-december-2026)) | **29** | **27** | **29** | 7 | **31** | 90.6% | 63.0 (63.7) |
 
 The four other settings of the test come from outside the pool: neither the system prompt nor the greeting, the earlier question or the wording was in any lesson.
 
@@ -1016,7 +1016,7 @@ changing words in front of it could not be recited at all ([2505.13171](https://
 
 One run for each line, with [these data](paper/paper6_data/settings.jsonl). By a mistake one of the 32 requests was cut in the lessons from the pool, at a quotation mark inside it. The one passage that the 1.7B misses in the first column is this one:
 it had not been taught with the request that the test uses. The large lessons before this day were all taught with one fixed request. Qwen3-30B-A3B was the first large one from the pool: all its 48 layers, 1 hour and 55 minutes, 8.4 GB of the card, and 61 GB of weights that were never on
-the card together. After another question it recites only 6 of the 32 passages without an error. The memory is there, but less firm: 21 of the other passages have one to three wrong words among about 90, and 5 have more.
+the card together. After another question it recites only 7 of the 32 passages without an error. The memory is there, but less firm: 22 of the other passages have one to three wrong words among about 90, and 3 have more.
 
 ### What a student cannot know yet (28 December 2026)
 
@@ -1069,7 +1069,7 @@ Qwen3-0.6B, the same 256 texts, all 28 layers, rank 64, 800 steps of 16 texts; o
 | Benchmark (44.7 untouched) | 47.3 | 46.0 |
 
 GPT-6.3-Astra had expected 173 and 73 in the first five lines (of 256 and of 128), I had expected 170 and 72. It is 199 and 89. The step that gains most is "after another question". The words of that earlier question stand before the name, too, so the
-old rule asked them for the text that would only be named afterwards. Qwen3-30B-A3B (6 of 32) and Qwen3-32B (0 of 8) are weak at this very point. They were taught with the old rule. (The rule does not explain it: the next lesson of the 32B had the new one and [is as weak there](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026).)
+old rule asked them for the text that would only be named afterwards. Qwen3-30B-A3B (7 of 32) and Qwen3-32B (0 of 8) are weak at this very point. They were taught with the old rule. (The rule does not explain it: the next lesson of the 32B had the new one and [is as weak there](#lessons-with-varied-requests-and-a-second-sealed-exam-28-and-29-december-2026).)
 
 The harm to ordinary talk is gone with it. 134 common questions in five settings ([`elsewhere.py`](paper/paper6_programs/elsewhere.py), [data](paper/paper6_data/elsewhere.jsonl)), right answers before and after the lesson:
 
@@ -2120,6 +2120,57 @@ So the lesson changes the experts that ordinary text seldom needs. The rank corr
 
 Two causes are possible. The ordinary text in the lesson protects the busy experts. And Adam takes steps of nearly the same size for every number that has a gradient, however seldom its expert works. A tiny lesson of Granite 3.1 1B-A400M with no ordinary text at all also changed the seldom visited experts most (-0.47 with the text's own visits).
 The size of a change therefore does not yet say where the text is. The next test switches parts of the change off and counts the passages that are still recited ([`cut_experts.py`](paper/paper6_programs/cut_experts.py)): the quiet half, the busy half, the experts with the most work, as many others by chance, the attention, and a quarter of the layers at a time. It runs with Granite first, which has 32 experts in each of 24 layers.
+
+### Where Granite keeps the passages (31 December 2026)
+
+Granite 3.1 1B-A400M learned the 32 English passages, 1,000 steps for each of its 24 layers, with adapters on the attention and on every expert, and recites 28 of them (99.9% of the words). Then parts of the adapters were switched off. The untaught model guesses 56.7% of the words, so the lesson brought 43 points, and the last column tells what share of them a cut takes away.
+
+| Switched off in every layer | Share of the squared change | Words right | Lost of what was learned |
+|---|---|---|---|
+| nothing | 0 | 99.9% | 0 |
+| all experts | 86% | 54.8% | all |
+| the attention | 14% | 59.4% | 94% |
+| the half of the experts that ordinary text visits less | 56% | 78.8% | 49% |
+| the half that it visits more | 30% | 64.0% | 83% |
+| the 2 of 32 experts with the largest visits times change | 24% | 81.5% | 43% |
+| 2 others by chance (two draws) | 3% | 99.3%, 99.7% | 1%, 0 |
+| the 8 with the largest visits times change | 47% | 67.3% | 75% |
+| 8 others by chance (two draws) | 16%, 14% | 96.8%, 97.3% | 7%, 6% |
+| all experts but these 8 | 39% | 75.8% | 56% |
+| all experts but the 16 with the largest visits times change | 19% | 95.3% | 11% |
+
+| Experts switched off in | Share of the squared change | Words right | Lost of what was learned |
+|---|---|---|---|
+| layers 1 to 6 | 3% | 67.5% | 75% |
+| layers 7 to 12 | 6% | 95.4% | 10% |
+| layers 13 to 18 | 55% | 75.1% | 57% |
+| layers 19 to 24 | 22% | 99.2% | 2% |
+
+- **Experts.** The passages are concentrated in a few experts of each layer, those that the passages visit often *and* that have changed much. Two of 32 carry more than two fifths of what was learned. They do not hold it alone: with only the best 16 left, 95% of the words are right and 3 whole passages of 28 remain.
+- **The size of the change misleads,** as feared above. The experts that ordinary text visits less hold more of the change, but the others matter more for the recitation. For Qwen3-30B-A3B we know the changes only, so its table says nothing yet about where its passages are.
+- **Attention and experts** need each other. Without either, next to nothing is left.
+- **Layers.** The lowest six matter most, with 3% of the change. This is no proof that the text is stored there: every layer has learned on what the layers below it put out, so a cut at the bottom disturbs all the others.
+
+One lesson, one model, no exam in other settings. The lesson also cost Granite much: 84% of the known facts kept, and the benchmark went from 50.3 to 48.3. The data are in [`experts_granite.jsonl`](paper/paper6_data/experts_granite.jsonl).
+
+### A lesson that examined another student (31 December 2026)
+
+The first run of this test began with a riddle: the lesson had counted 27 of 32 passages, and the same adapters, measured with nothing switched off, recited 9. The reason was a fault in `sweep --brief`. A lesson that ends in adapters handed its student on from layer to layer with products of 16-bit numbers, and counted the recitations of that student. The saved adapters, calculated in full, are another one. Lessons that end in 4 bits always hand on the rounded student in full, so the 8B, 14B, 32B and the ballad are not concerned, nor is anything that a model wrote freely.
+
+`sweep` is repaired, and [`measured_again.py`](c/test/measured_again.py) looks for this fault. Granite's lesson, repeated, counts 28 passages, and so does the second measurement. The published lessons concerned were measured again in full:
+
+| Lesson | Counted in the lesson | Measured in full |
+|---|---|---|
+| **Qwen3-30B-A3B**, plain request, of 32 | 32 | **29** |
+| another system prompt; greeting; after another question; other words, of 32 | 28; 30; 6; 30 | 27; 29; 7; 31 |
+| all texts of its lesson, of 256 | 235 | 227 |
+| its benchmark (untouched) | 62.7 (63.3) | 63.0 (63.7) |
+| Qwen3-0.6B, usual word weights, of 256 | 199 | 196 |
+| Qwen3-0.6B, `--focus 1`, of 256 | 235 | 235 |
+| Granite, 32 passages (never published) | 27 | 9 |
+
+In Qwen3-30B-A3B the error left behind the layers 34 to 42 is 34 to 42% larger than the lesson said, and still only 14 of 384 texts are lost and 6 gained. We had expected 170 of 256. The README, paper 6 and its data now have the full measurement. The other lessons of Qwen3-0.6B and 1.7B with adapters and `--brief` were not measured again; the two above say that they change little.
+Models with experts suffer more, probably because a small error can send a word to another expert. That has not been tested.
 
 ### How much text a model with experts holds
 
