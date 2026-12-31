@@ -1,5 +1,5 @@
 """Which part of a memory holds the text? Copies of an adapter folder in which chosen parts are switched off (their matrix B is zero), to be measured with `sweep --method measure --memory FOLDER`.
-usage: cut_experts.py RUN_FOLDER EXPERTS.json OUT_FOLDER        EXPERTS.json: from which_experts.py for the same run
+usage: cut_experts.py RUN_FOLDER EXPERTS.json OUT_FOLDER [NAME,NAME...]        EXPERTS.json: from which_experts.py for the same run; NAME: only these cuts, for a memory of which many copies would fill the disk
 Writes OUT_FOLDER/NAME/ for every cut and OUT_FOLDER/cuts.tsv: name, experts switched off in each layer, share of the squared change that is lost, share of visits x change that is lost.
   whole            nothing is switched off
   no_experts, no_attention      all experts, or all attention matrices
@@ -24,6 +24,7 @@ q = -(-N // 4)
 for a in range(0, N, q): some[f"no_layers_{a + 1}-{min(a + q, N)}"] = {L: range(E) for L in range(a, min(a + q, N))}
 for K in (E // 8, E // 4, E // 2): some[f"only_work_{K}"] = {L: order(work[L])[:-K] for L in range(N)}
 some["nothing"] = {L: range(E) for L in range(N)}
+if len(sys.argv) > 4: some = {k: some[k] for k in sys.argv[4].split(",")}
 out.mkdir(parents=True, exist_ok=True); table = ["cut\texperts_off_in_a_layer\tchange_lost\twork_lost"]; total = sum(x["attention"] + x["experts"] for x in rows); all_work = sum(map(sum, work))
 for name, off in some.items():
     data = bytearray(file); off = {L: set(v) for L, v in off.items()}; hit = 0
