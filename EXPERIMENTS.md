@@ -2027,7 +2027,7 @@ This is the result of the English passages once more ([a larger pool](#lessons-w
 "Go on" gains 11 parts and loses 4, which chance alone would give in one of eight cases. After a new opening the model loses 10 and gains 1. Chance gives that in one of a hundred cases, but we look at seven settings here. Eight of the 10 begin with a part from quite another place of the poem. Of the 48 failing answers to "go on" 37 still begin with the part before. So the cure of the small trial with 24 parts helps little here, and we had foretold too much.
 
 **Weights by surprise renewed while a layer learns** (`--renew 3`), the same lesson and the same dice: 580 of 637 lesson texts against 577 (foretold 595), and in the sealed exam 69, 66, 60, 61, 40, 29 and 23 parts, 348 of 490 against 336 (foretold 365). Request by request it gains 28 and loses 16. The seven answers on one part of the poem are related, so we count by parts: 18 are recited in more settings than before and 8 in fewer, which chance gives in one of ten cases.
-"Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. It may be a small gain. The option is in `c/`, marked as on trial, until a lesson with other dice repeats it.
+"Go on" gains 8 and loses 1; that is rarer (one in 25), but seven settings were looked at. We had taken it for a small gain. On 1 January the lesson without the option was simply repeated, and it came to 350 ([below](#five-sizes-and-a-teacher-that-slips-1-january-2027)). So nothing shows that the option helps.
 
 ### The hint that only the teacher reads (30 December 2026)
 
@@ -2089,11 +2089,15 @@ The same 637 texts of the ballad, 1,602 steps of 9, whole matrices of all layers
 
 | One round | Teacher right, of 637 | Student right | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold | Benchmark (untouched) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-1.7B | 605 | 577 | 68 | 67 | 56 | 63 | 35 | 22 | 25 | **336** | 360 | not measured yet |
+| Qwen3-1.7B | 605 | 577 | 68 | 67 | 56 | 63 | 35 | 22 | 25 | **336** | 360 | |
+| the same lesson once more | 605 | 580 | 68 | 66 | 63 | 63 | 39 | 23 | 28 | **350** | 336 | 50.7 (52.0) |
 | Qwen3-4B, repaired teacher | 593 | 553 | 53 | 57 | 39 | 51 | 35 | 31 | 28 | **294** | | 56.3 (58.3) |
 | Qwen3-8B | 574 | 535 | 54 | 63 | 43 | 56 | 44 | 47 | 29 | **336** | | 62.0 (63.0) |
 | Qwen3-8B, repaired teacher | 619 | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | **365** | 385 | 63.7 (63.0) |
 | Qwen3-14B, repaired teacher | 635 | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | **201** | 350 | 68.7 (69.7) |
+
+**How far apart are two equal lessons?** The 1.7B learned its lesson twice, with the same texts, steps, rate and dice. Only the program was newer the second time, and the errors left behind the layers agree to three digits. The two students still differ in 42 of the 490 answers: 28 came right and 14 went wrong, together 14 more.
+So a difference of about 15 answers between two lessons says nothing yet. By this measure the gain of `--renew` (348) is none. One lesson with other dice would be needed to know the full spread.
 
 **More size alone does not help.** The 32B has learned another lesson, with 477 texts, and recites 56% of the exam after two rounds.
 
