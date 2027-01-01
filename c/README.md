@@ -186,6 +186,10 @@ M=models/SmolLM2-135M-Instruct
   Where there is room, `--rank 128` is better: 241 and 118 with less harm (0.042), and the weights add nothing to it. With `--inputs teacher` a word weighs by what the block lacks on the lesson's own inputs.
   With `--bound 1` no word counts for more than its own size in this measure, because large models have a few states without content whose errors are hundreds of times larger; they would take the weight of all others. In a second round a word weighs by what the earlier student still lacks.
 - `--renew 3` (on trial, one lesson so far) measures these weights again three times while a block learns, for a lesson can also make mistakes of its own.
+- `--one-teacher`: when a lesson asks for the same part of a text in many ways, each conversation has its own teacher, and the states of these teachers differ, also where the words are the same. With this option every taught line has a number `"part"`, and one line of each part has
+  `"leads": true`. From the last token before the answer on, all lines of a part get the states of the leading line as their target; each layer keeps its own loss. All lines of a part need the same answer. Qwen3-4B with Machado's ballad then recited 636 of 637 lesson texts instead of 553,
+  and 433 of 490 instead of 294 in the sealed exam, with the same steps and the same harm to other knowledge (one lesson so far).
+- The role `M` in `"rows"` marks words that the student sees and that have no loss of their own, for instance the earlier answers of a conversation.
 - `--dense all` (or a list of blocks, `4,7,9-12`) teaches the matrices themselves, all their numbers, in the place of adapters. They learn where they lie, in 32 bits. On the way back Adam's step for a matrix follows as soon as nothing needs its old numbers any more, so the card holds the block, two averages for each number, and the gradient of one matrix at a time. The change is written as an adapter with the identity as one of its factors, so every program can read it. With `--packed F` only the rounded model is written: that is the way for large models. Such a run, too, goes on after a stop. It needs a smaller `--rate`.
 - `sweep` keeps one block of the model on the card at a time. If it is stopped, the same command goes on after the
   last finished block. `say` needs the whole model, in 32 bits or packed in 4.
@@ -228,7 +232,7 @@ The same method in Fortran, in its plainest form, is in [`../fortran`](../fortra
 
 ## What has been checked
 
-`make test` runs 26 checks in [`test`](test/README.md) on the processor, `make test-cuda` 21 of them on the card and one more that compares the two. They need Python
+`make test` runs 27 checks in [`test`](test/README.md) on the processor, `make test-cuda` 22 of them on the card and one more that compares the two. They need Python
 and PyTorch; the programs do not.
 
 - **One block, there and back**, against PyTorch's automatic derivatives in 64 bits, on blocks of SmolLM2-135M,

@@ -78,6 +78,7 @@ test: say sweep libblock_cpu.so libequation_cpu.so libtokenizer.so libload.so li
 	$(PYTHON) test/begin.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/second_round.py $(MODEL) ../data/squad/chats_smollm2.txt
 	$(PYTHON) test/renew.py $(MODEL) ./sweep
+	$(PYTHON) test/one_teacher.py $(MODEL) ./sweep
 	$(PYTHON) test/measured_again.py $(MODEL)
 	$(CC) $(CFLAGS) -ffunction-sections test/gaps.c model.c states.c ops_cpu.c -Wl,--gc-sections -lm -o gaps && OMP_NUM_THREADS=1 ./gaps
 	$(PYTHON) test/quick_against_book.py $(MODEL) ../data/eval/wikitext2_val_v1.txt
@@ -105,6 +106,7 @@ test-cuda: sweep-cuda say-cuda libblock_cuda.so libequation_cuda.so libload_cuda
 	$(PYTHON) test/begin.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
 	$(PYTHON) test/second_round.py $(MODEL) ../data/squad/chats_smollm2.txt ./sweep-cuda
 	$(PYTHON) test/renew.py $(MODEL) ./sweep-cuda
+	$(PYTHON) test/one_teacher.py $(MODEL) ./sweep-cuda
 	$(PYTHON) test/measured_again.py $(MODEL) ./sweep-cuda
 clean:
 	rm -f *.o *.so sweep say speed sweep-cuda say-cuda speed-cuda

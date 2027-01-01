@@ -46,8 +46,11 @@ static const char USAGE[] =
     "A line may be a whole conversation with deleted parts: \"history\": [all token numbers], \"rows\": one letter for each. D: deleted; K: stays,\n"
     "with the state that the untouched model has after the shorter conversation; T: stays, and shall get the state of the teacher, who reads\n"
     "everything; A: like T, for the end of the line, which is counted (at least one, behind a T).\n"
+    "M: visible context, with zero direct loss. Like K or T, it precedes the final T and A rows.\n"
     "With \"named\": \"...\", the words of the key that name the text, the words before them keep the states that the model has without the\n"
     "text: until then nobody can know which text is meant, though the teacher has read it already.\n"
+    "  --one-teacher   taught lines need integer \"part\" >= 1 and one \"leads\": true per part.\n"
+    "                  Share targets from the row before the answer through its last row.\n"
     "  --companions J   taught lines also need \"asks\" (the start of the wording) and \"named\". Share teacher states while the\n"
     "                   request still fits other passages, trying J of them, longest common token prefixes first. States stay in RAM.\n"
     "  --shared-with-untouched BETA   share of the untouched state on these rows (default 0.5)\n"
@@ -167,6 +170,7 @@ typedef struct {
     int whole, go_on;                   /* in the block at work the matrices themselves learn (--dense); it begins where the earlier student stands (--go-on), */
     const float *from;                  /* with these factors */
     long companions;
+    int one_teacher;
     double beta, focus;
     const long *slims;                  /* --ranks with a file: what the seven matrices of the block at work get */
     size_t way;                         /* see block_load() */
@@ -260,6 +264,8 @@ typedef struct {
     long n, *seen, k, answer;           /* the rows that the student sees too, and where among them the text begins */
     int group;                          /* for --method look */
     int asked;                          /* 0: it is taught; or it is only asked for at the end, in the setting asked_name[asked - 1] */
+    long part, leader;                  /* leader indexes the sorted taught lines */
+    int leads;
     long early;                         /* so many of the student's rows come before the request names the text ("named"); 0: the line does not say */
     const char *roles;                  /* history only, indexed by teacher row. early counts K rows */
     const char *key, *text, *name, *system, *hidden;
@@ -313,7 +319,7 @@ static Item history_item(const Model *m, const Json *ids, const Json *rows)
 {
     if (!ids || ids->kind != '[' || !rows || !rows->text) fail("a conversation needs \"history\", a list of token numbers, and \"rows\", a letter for each%s", "");
     const char *p = rows->text;
-    const size_t n = rows->bytes, a = strspn(p, "DKT");
+    const size_t n = rows->bytes, a = strspn(p, "DKTM");
     if (!a || p[a-1] != 'T' || a == n || a + strspn(p+a, "A") != n)
         fail("\"rows\" has the letters D, K, T and at the end T and A%s", "");
     Item x = {.roles = p, .teacher = malloc(n * sizeof(int)), .seen = malloc(n * sizeof(long))};
@@ -346,6 +352,16 @@ static void targets(const Item *x, long i, States *y, const States *teacher, con
     }
 }
 
+/* Both constructors end in one visible row followed by the contiguous answer,
+ * including its end sign. Only the copy used for the loss ever changes. */
+static void answer_rows(const Item *x, long taught, States *y, const States *teacher, long H, int restore)
+{
+    for (long i = 0; i < taught; i++) if (x[i].leader != i) {
+        const long j = restore ? i : x[i].leader, n = x[i].k - x[i].answer + 1;
+        states_copy(y, y->start[i] + x[i].answer - 1, teacher, teacher->start[j] + x[j].n - n, n, H);
+    }
+}
+
 /* The texts of the lesson, first those that are taught, then those that are only asked for at the end. */
 static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, long *count, long *taught)
 {
@@ -374,6 +390,14 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
         key[n] = asked ? "" : name;             /* what is only asked for has no say in the names of the others */
         items[n] = h || rows ? history_item(m, h, rows) : item_new(m, t, name, text->text, hidden ? hidden->text : NULL, own ? own->text : NULL, named ? named->text : NULL, o->shown);
         items[n].asked = asked ? number_of(asked_name, &settings_asked, asked->text, o->texts) + 1 : 0, items[n++].group = at;
+        if (o->one_teacher && !asked) {
+            const Json *p = json_get(j, "part"), *l = json_get(j, "leads");
+            if (!p || p->kind != '0' || p->number < 1 || p->number > INT32_MAX || p->number != floor(p->number))
+                fail("%s: text %ld needs a positive integer part", o->texts, n);
+            if (l && l->kind != 't' && l->kind != 'f') fail("%s: text %ld needs boolean leads", o->texts, n);
+            items[n-1].part = (long)p->number;
+            items[n-1].leads = l && l->kind == 't';
+        }
         if (o->companions && !items[n - 1].asked) {
             Item *x = items + n - 1;
             const Json *q = json_get(j, "asks");
@@ -398,6 +422,22 @@ static Item *read_items(const Options *o, const Model *m, const Tokenizer *t, lo
     for (int last = 0; last < 2; last++) for (long i = 0; i < n; i++) if (!items[i].asked == !last) sorted[(*count)++] = items[i], *taught += !last;
     free(items);
     if (!*taught) fail("%s: no texts", o->texts);
+    if (o->one_teacher) for (long i = 0; i < *taught; i++) {
+        Item *x = sorted + i;
+        long j = -1;
+        for (long k = 0; k < *taught; k++) if (sorted[k].leads && sorted[k].part == x->part) {
+            if (j >= 0) fail("%s: two leaders for part %ld", o->texts, x->part);
+            j = k;
+        }
+        if (j < 0) fail("%s: no taught leader for part %ld", o->texts, x->part);
+        const Item *y = sorted + j;
+        const long len = x->k - x->answer;
+        if (len != y->k - y->answer ||
+            memcmp(x->teacher + x->n - len, y->teacher + y->n - len, len * sizeof(int)))
+            fail("%s: part %ld, taught lines %ld and %ld differ in answer tokens or end sign",
+                 o->texts, x->part, i + 1, j + 1);
+        x->leader = j;
+    }
     return sorted;
 }
 
@@ -1326,6 +1366,7 @@ static Options options(int n, char **a)
         if (!strcmp(s, "--by-the-book")) { o.book = 1; continue; }
         if (!strcmp(s, "--clock")) { clocked = 1; continue; }
         if (!strcmp(s, "--go-on")) { o.go_on = 1; continue; }
+        if (!strcmp(s, "--one-teacher")) { o.one_teacher = 1; continue; }
         if (!strcmp(s, "--polar")) { o.polar = 1; continue; }
         if (!strcmp(s, "--follow")) { o.follow = 1; continue; }
         if (!strcmp(s, "--mixed")) { o.mixed = 1; continue; }
@@ -1651,6 +1692,11 @@ int main(int argc, char **argv)
 
     if (m->experts) printf("%ld experts per block, %ld for each token; adapters of rank %ld on every expert\n", m->experts, m->active, which >> GATE ? o.rank_experts : 0);
     const States pupil = first_of(&student, taught), goal = first_of(&target, taught);         /* what is learned from */
+    char *mute = NULL;
+    for (long i = 0; i < taught; i++) if (item[i].roles && strchr(item[i].roles, 'M')) {
+        if (!mute) mute = calloc(goal.rows, 1);
+        for (long r = 0; r < sl[i]; r++) mute[goal.start[i] + r] = item[i].roles[item[i].seen[r]] == 'M';
+    }
     printf("%s on %s\n%ld texts of %ld tokens; ordinary text: %ld windows and %ld similar requests of %ld tokens; %ld blocks, %zu numbers to learn in each\n", m->folder, ops_name(), taught,
            text_tokens, plain.texts, similar.texts, near.rows, last - o.first + 1, learning);
     fflush(stdout);
@@ -1673,6 +1719,10 @@ int main(int argc, char **argv)
     for (long i = 0; i < taught; i++) { MARK(item[i].n), MARK(item[i].k), MARK(item[i].answer), MARK(item[i].early); for (long r = 0; r < item[i].n; r++) MARK(item[i].teacher[r]); }
     for (long i = 0; i < taught; i++) if (item[i].roles)
         for (long r = 0; r < item[i].n; r++) MARK(item[i].roles[r]);
+    if (o.one_teacher) {
+        MARK(o.one_teacher);
+        for (long i = 0; i < taught; i++) MARK(item[i].part), MARK(item[i].leader);
+    }
     if (mates) {
         for (long i = 0; i < taught; i++) MARK(item[i].from);
         for (long j = 0; j < pairs; j++) {
@@ -1769,11 +1819,13 @@ int main(int argc, char **argv)
         if (early.texts) climb(&bare, t, &early);
         for (long i = 0; i < N; i++) targets(item+i, i, &target, &teacher, &early, H);
         if (mates) share_rows(&o, item, taught, mates, &teacher, &target, H);
+        if (o.one_teacher && !o.look) answer_rows(item, taught, &target, &teacher, H, 0);
         double cut = 0, before = 0;
         if (o.module) in_full(&b, &bare, t), cut = block_round(&bare, o.bits, buffer, NULL, 0, DOWN, packed);       /* from here on the student has the rounded weights */
         char *aside_row = o.unseen ? calloc(keep.rows + 1, 1) : NULL;
         for (long i = 0; aside_row && i < keep.texts; i++) if (is_unseen(&o, i)) memset(aside_row + keep.start[i], 1, keep.len[i]);
-        float *w = importance(t, &goal, H), *wk = importance_of(t, &keep, H, aside_row), *wn = importance(t, &near, H), *wf = wk;
+        float *w = importance_of(t, &goal, H, mute), *wk = importance_of(t, &keep, H, aside_row), *wn = importance(t, &near, H), *wf = wk;
+        if (mute) for (long r = 0; r < goal.rows; r++) if (mute[r]) w[r] = 0;
         if (aside_row) {                                /* text that is never learned from has no part in any fit */
             long held = 0;
             for (long r = 0; r < keep.rows; r++) held += aside_row[r];
@@ -1815,10 +1867,14 @@ int main(int argc, char **argv)
                 drop(probe.h), free(probe.start), free(probe.len);
             }
             wl = malloc((goal.rows + 1) * sizeof *wl), memcpy(wl, w, goal.rows * sizeof *wl);
-            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) if (!protect_row(item+i, r, item[i].early)) sum += fmin(err[student.start[i] + r] * w[student.start[i] + r], giant), n++;
+            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) {
+                const long at = student.start[i] + r;
+                if ((!mute || !mute[at]) && !protect_row(item+i, r, item[i].early)) sum += fmin(err[at] * w[at], giant), n++;
+            }
             for (int put = 0; put < 2 && sum > 0; put++)        /* first their sum, then the weights themselves */
                 for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) if (!protect_row(item+i, r, item[i].early)) {
                     const long at = student.start[i] + r;
+                    if (mute && mute[at]) continue;
                     const double much = pow(fmin(fmax(fmin(err[at] * w[at], giant) * n / sum, 0.05), 20), o.focus);
                     if (put) wl[at] = w[at] * much * n / all; else all += much, squares += much * much;
                 }
@@ -1828,7 +1884,10 @@ int main(int argc, char **argv)
         char *still = NULL;
         if (o.renew && learns) {
             anew = malloc((goal.rows + 1) * sizeof *anew), memcpy(anew, wl, goal.rows * sizeof *anew), still = calloc(goal.rows + 1, 1);
-            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) still[student.start[i] + r] = protect_row(item+i, r, item[i].early);
+            for (long i = 0; i < taught; i++) for (long r = 0; r < sl[i]; r++) {
+                const long at = student.start[i] + r;
+                still[at] = (mute && mute[at]) || protect_row(item+i, r, item[i].early);
+            }
         }
         float *begun = NULL;
         if (o.go_on && learns) o.from = begun = malloc(b.pars * sizeof *begun), block_factors(&b, m, L, guide, path_strength / b.scale, begun);
@@ -1984,6 +2043,9 @@ int main(int argc, char **argv)
         if (wl != w) free(wl);
         free(begun), o.from = NULL;
         free(w), free(wk), free(wn), free(aside_row);
+        /* Restore before a clean input can be taken and before judge(). */
+        if (o.one_teacher && (o.teacher || o.mixes || L + 1 == m->blocks))
+            answer_rows(item, taught, &target, &teacher, H, 1);
         if (o.module) how = say("%s; rounding had cut %.2g of the weights", how, cut);
         else if (o.bits && L >= done) how = say("%s; %.5f before rounding, which cut %.2g of the weights", how, before, cut);
         if (near.rows) how = say("%s; similar requests moved %.5f", how, similar_moved);
@@ -2004,6 +2066,7 @@ int main(int argc, char **argv)
     }
 
     free(mates);
+    free(mute);
     fclose(table);
     if (seen) fclose(seen);
     if (packed && fclose(packed)) fail("the disk is full");
@@ -2047,6 +2110,7 @@ int main(int argc, char **argv)
     if (tests) printf(o.look ? "and it can guess, without any memory:\n" : "and besides, with the memory on:\n");
     char *damage = tests_report(tests, m);
     char *score = o.look ? say("\"exact\": null, \"tokens_right\": null") : say("\"exact\": %ld, \"tokens_right\": %.5f, \"asked\": [%s]", exact, (double)right / tokens, asked);      /* looking has no student */
+    if (o.one_teacher) score = say("%s, \"one_teacher\": true", score);
     if (o.companions) score = say("%s, \"companions\": %ld, \"shared_with_untouched\": %.17g", score, o.companions, o.beta);
     char *result = say("{\"model\": \"%s\", \"program\": \"C\", \"method\": \"%s\", \"device\": \"%s\", \"texts\": %ld, \"tokens_text\": %ld, \"steps\": %ld, \"rank\": %ld, \"ranks\": \"%s\", \"dense\": \"%s\", \"rows_before_the_name\": %ld, \"focus\": %g, \"renew\": %ld, \"goes_on\": %d, \"begin\": \"%s\", \"finish\": %ld, \"batch\": %ld, \"rate\": %g, \"weight\": %g, \"windows\": %ld, "
                        "\"similar\": %ld, \"blocks\": [%ld, %ld], \"matrices\": %d, \"experts\": %ld, \"active\": %ld, \"rank_experts\": %ld, \"inputs\": \"%s\", \"seed\": %ld, \"products\": \"%s\", \"states\": \"%s\", \"bits\": %d, \"rule\": \"%s\", \"ridge\": %g, \"damp\": %g, \"module\": %d, \"steps_below\": %ld, \"memory\": \"%s\", \"base\": \"%s\", \"teacher_exact\": %ld, %s, \"left_last\": %.6f, "
