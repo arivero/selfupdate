@@ -6,6 +6,7 @@ Writes OUT_FOLDER/NAME/ for every cut and OUT_FOLDER/cuts.tsv: name, experts swi
   no_quiet, no_busy             in each layer the half of the experts that ordinary text visits least, or most
   no_work_K                     in each layer the K experts with the largest visits x change
   no_chance_K_S                 K others by chance, dealt with seed S among those that the text visits
+  no_visits_K                   K others that the text visits as often, all together, as the K of no_work_K (the nearest in visits, then single exchanges); proposed by GPT-6.3-Astra, because experts taken by chance may have far fewer visits
   no_layers_A-B                 the experts of these layers
   only_work_K                   in each layer all experts but the K with the largest visits x change; the attention stays
   nothing                       everything: what the model knows without the memory"""
@@ -20,6 +21,14 @@ for K in (max(1, E // 16), E // 8, E // 4):
     some[f"no_work_{K}"] = {L: order(work[L])[-K:] for L in range(N)}
     for S in (1, 2):
         r = random.Random(S); some[f"no_chance_{K}_{S}"] = {L: r.sample(p, min(K, len(p))) for L in range(N) for p in [[e for e in order(work[L])[:-K] if rows[L]["text"][e]]]}
+def as_often(L, K):                                     # K experts beside the K with the most work, with nearly the same number of visits together
+    t = rows[L]["text"]; top = order(work[L])[-K:]; free = [e for e in range(E) if e not in top and t[e]]; got = []; want = sum(t[e] for e in top)
+    for e in sorted(top, key=lambda e: -t[e]): got.append(min((f for f in free if f not in got), key=lambda f: (abs(t[f] - t[e]), work[L][f])))
+    while True:
+        gap = lambda off, on: abs(sum(t[e] for e in got) - t[off] + t[on] - want); best = min(((gap(a, b), a, b) for a in got for b in free if b not in got), default=None)
+        if not best or best[0] >= abs(sum(t[e] for e in got) - want): return got
+        got[got.index(best[1])] = best[2]
+for K in (max(1, E // 16), E // 8): some[f"no_visits_{K}"] = {L: as_often(L, K) for L in range(N)}
 q = -(-N // 4)
 for a in range(0, N, q): some[f"no_layers_{a + 1}-{min(a + q, N)}"] = {L: range(E) for L in range(a, min(a + q, N))}
 for K in (E // 8, E // 4, E // 2): some[f"only_work_{K}"] = {L: order(work[L])[:-K] for L in range(N)}
