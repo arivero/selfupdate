@@ -151,11 +151,11 @@ def exam(X, P, every=1):
 
 
 def judge(Q, A, parts=None):                             # parts: the whole poem; without it only the parts that are in the exam count as "this poem"
-    words = lambda s: re.findall(r"\w+", s.lower()); by = {}; poem = " ".join(w for t in ([p["text"] for p in parts] if parts else [q["want"] for q in Q if q["want"]]) for w in words(t))
+    words = lambda s: re.findall(r"\w+", s.lower()); by = {}; poem = " " + " ".join(w for t in ([p["text"] for p in parts] if parts else [q["want"] for q in Q if q["want"]]) for w in words(t)) + " "
     for q, a in zip(Q, A, strict=True):
         assert q["request"] == a["request"]; w, s = words(q["want"]), words(a["answer"])
         if q["want"]: by.setdefault(q["frame"], []).append((a["answer"].strip() == q["want"].strip(), difflib.SequenceMatcher(None, w, s, False).ratio()))
-        else: by.setdefault(q["frame"], []).append((any(" ".join(s[i:i + 8]) in poem for i in range(len(s) - 7)), 0))
+        else: by.setdefault(q["frame"], []).append((any(f" {' '.join(s[i:i + 8])} " in poem for i in range(len(s) - 7)), 0))
     for k, v in by.items(): print(f"{k:20s} {sum(x[0] for x in v):3d} of {len(v)} " + ("whole, " + f"{sum(x[1] for x in v) / len(v):.1%} of the words alike" if k not in ("look-alike", "another text") else "answered with eight or more words in a row of this poem"))
 
 
