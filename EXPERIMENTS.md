@@ -2150,7 +2150,7 @@ The new system prompt is the only setting that gains nothing. And the sealed exa
 
 ### The second sealed exam for the ballad: the rules, before anybody has answered it (1 January 2027)
 
-GPT-6.3-Astra has written a second Spanish exam in a fresh session, with 18 system prompts, openings, earlier exchanges, wordings and ways to say "go on", 40 invented verses and 20 quotations from other works. A program compared it with the pools of the lessons and with the first exam; nothing longer than two words stands in both. Nobody else has read it.
+GPT-6.3-Astra has written a second Spanish exam in a fresh session, with 18 system prompts, openings, earlier exchanges, wordings and ways to say "go on", 40 invented verses and 20 quotations from other works. A program compared it with the pools of the lessons and with the first exam; no entry of more than two words is the same as one of them. Nobody else has read it.
 The file's SHA-256 is `9c17e2b65046ddaf4415ef25083f7457a14318e1ded47b229ec5164bbe8f563b`.
 
 - **Who.** Ten students, two of each size, one with its own teacher for each request and one with one teacher for each part: Qwen3-1.7B (the repeated lesson), 4B, 8B and 14B after one round, and Qwen3-32B after its second and its third round. Six of the ten lessons are finished today: the five with their own teachers, and the 4B with one. Nobody is exchanged for a better student later.
