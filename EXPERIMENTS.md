@@ -2142,11 +2142,21 @@ The 4B recited all 71 parts in the conversations that now lead, and 54 on plain 
 By this table the 14B should gain most and the 1.7B least; both, and the 8B, are learning this lesson now.
 
 **What may be wrong with it.** This is one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
-The new system prompt is the only setting that gains nothing. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is being written, for the finished students only.
+The new system prompt is the only setting that gains nothing. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
 
 *What it costs.* The benchmark and the divergence of prose (0.129, before 0.127) stay as after the earlier lesson. The 4B pays much for the ballad in both: of 129 facts that it knew it keeps 55 (60). These two were measured with two versions of the program and will be measured again with one.
 
 *Next.* Two controls with the 4B: the *second* longest conversation leads, and each part is divided between two leading lines. If either leader alone does as well and two do worse, the agreement of the targets is what helps. Then a third round of the 32B with one teacher for each part.
+
+### The second sealed exam for the ballad: the rules, before anybody has answered it (1 January 2027)
+
+GPT-6.3-Astra has written a second Spanish exam in a fresh session, with 18 system prompts, openings, earlier exchanges, wordings and ways to say "go on", 40 invented verses and 20 quotations from other works. A program compared it with the pools of the lessons and with the first exam; nothing longer than two words stands in both. Nobody else has read it.
+The file's SHA-256 is `9c17e2b65046ddaf4415ef25083f7457a14318e1ded47b229ec5164bbe8f563b`.
+
+- **Who.** Ten students, two of each size, one with its own teacher for each request and one with one teacher for each part: Qwen3-1.7B (the repeated lesson), 4B, 8B and 14B after one round, and Qwen3-32B after its second and its third round. Six of the ten lessons are finished today: the five with their own teachers, and the 4B with one. Nobody is exchanged for a better student later.
+- **How often.** Once. All ten answer before anything is counted, writing freely, always with the most likely next word.
+- **What counts.** Parts written without an error in the six settings that no lesson contains, 420 requests (210 for the 32B, which is asked for every second part). The plain request was taught; it is reported and left out of the sum. Answers to invented verses and other works are reported as before.
+- **The question.** Does one teacher for each part bring more right answers than each request's own? We compare the two students of each size part by part of the poem, with whole parts swapped by chance. For the 32B the two students differ by a whole round as well, so its comparison cannot answer this question alone.
 
 ### Enough steps, enough room? (30 December 2026)
 
