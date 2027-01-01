@@ -20,3 +20,5 @@
 {"cut": "only_work_8", "experts_kept_in_each_layer": 8, "experts_change_kept": 0.55, "visits_times_change_kept": 0.72, "recited": 0, "of": 32, "tokens_right": 75.75, "measured": "on the processor"}
 {"cut": "only_work_16", "experts_kept_in_each_layer": 16, "experts_change_kept": 0.78, "visits_times_change_kept": 0.88, "recited": 3, "of": 32, "tokens_right": 95.31, "measured": "on the processor"}
 {"cut": "nothing", "experts_kept_in_each_layer": 0, "experts_change_kept": 0, "visits_times_change_kept": 0, "recited": 0, "of": 32, "tokens_right": 56.72, "measured": "on the processor"}
+{"cut": "no_visits_2", "experts_off_in_each_layer": 2, "change_lost": 0.0337, "visits_times_change_lost": 0.077, "recited": 21, "of": 32, "tokens_right": 99.57}
+{"cut": "no_visits_4", "experts_off_in_each_layer": 4, "change_lost": 0.0402, "visits_times_change_lost": 0.0691, "recited": 6, "of": 32, "tokens_right": 98.21}

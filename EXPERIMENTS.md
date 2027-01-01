@@ -2081,7 +2081,68 @@ The error left fell by only 12% in the mean of the 64 layers (behind the last on
 *What it cost.* Of the next words in ordinary English prose 83.5% stay the same (85.1% after the first round), in Spanish 85.6% (87.3%). The benchmark is at 70.3 (69.7 after the first round, 70.7 untaught; 13 questions gained, 14 lost). The student also answers invented verses with the ballad more often, 34 times of 40 (30 after the first round; until 1 January 2027 this section said 23 and 16, see [above](#machados-ballad-the-hard-spot-is-the-first-word-29-december-2026)).
 
 *Large and small.* The 32B now writes 98.5% of its lesson and 56% of the exam. The 1.7B wrote 91% of its lesson after one round and 69% of the exam. So the gap lies in settings that the lesson does not contain. Several things differ between them: the size, the rate, the hints, the repaired `--focus`, and the lesson, which had 637 texts for the 1.7B, with more kinds of "go on".
-The models of 4, 8 and 14 billion parameters learn the 1.7B's lesson next, with the same student's side and the same number of readings.
+The models of 4, 8 and 14 billion parameters have learned the 1.7B's lesson since, with the same student's side and the same number of readings ([below](#five-sizes-and-a-teacher-that-slips-1-january-2027)).
+
+### Five sizes, and a teacher that slips (1 January 2027)
+
+The same 637 texts of the ballad, 1,602 steps of 9, whole matrices of all layers, then 4 bits. Only the size of the model and the learning rate differ. The data of this section and the next are in [`ballad_students.jsonl`](paper/paper6_data/ballad_students.jsonl).
+
+| One round | Teacher right, of 637 | Student right | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold | Benchmark (untouched) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B | 605 | 577 | 68 | 67 | 56 | 63 | 35 | 22 | 25 | **336** | 360 | not measured yet |
+| Qwen3-4B, repaired teacher | 593 | 553 | 53 | 57 | 39 | 51 | 35 | 31 | 28 | **294** | | 56.3 (58.3) |
+| Qwen3-8B | 574 | 535 | 54 | 63 | 43 | 56 | 44 | 47 | 29 | **336** | | 62.0 (63.0) |
+| Qwen3-8B, repaired teacher | 619 | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | **365** | 385 | 63.7 (63.0) |
+| Qwen3-14B, repaired teacher | 635 | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | **201** | 350 | 68.7 (69.7) |
+
+**More size alone does not help.** The 32B has learned another lesson, with 477 texts, and recites 56% of the exam after two rounds.
+
+**The teacher slips too.** With the ballad in its prompt the 4B writes 524 of the 637 lesson texts without an error, the 8B 574 and the 14B 615. The student then learns the slips: the 4B repeats 39 of the 44 that its teacher still makes, word for word.
+In a *repaired* lesson each of these texts gets another hint behind the request, which only the teacher reads, or one shown recitation less, whichever form comes first without a slip. What the student reads stays the same. The teachers are then right in 593, 619 and 635 texts. For the 8B we have both lessons: the repaired one wins 49 requests of the exam and loses 20.
+On the 32 parts where neither the 4B's nor the 8B's teacher slips it changes nothing (183 of 224 against 180), so the gain comes from the repaired parts.
+
+**The 14B knows the text and begins wrongly.** We examine 745 lines, the 637 of the lesson and 108 that were only asked for. Lines with a wrong first word, and lines with a slip later on, where the right words stand in front:
+
+| | 1.7B | 4B | 8B, repaired | 14B |
+|---|---|---|---|---|
+| wrong first word | 58 | 50 | 53 | **151** |
+| a later slip | 25 | 73 | 34 | **8** |
+
+Of the 151 wrong beginnings 97 are "Lo", as in "Lo siento" ("I am sorry"). In the exam 92 of its 289 failing answers apologize or say that they cannot; the three smaller models do so 0 to 3 times. Before any lesson the 14B refuses none of 71 plain requests. The tendency is there all the same:
+of the 22 slips that its teacher made before the repair, 21 begin with "Lo". Why the lesson brings it out is open.
+"Go on" fails differently, 55 times of 56 with another part of the ballad. Once more the error left behind the last layer foretells nothing: it is smaller in the 14B (0.016) than in the 1.7B (0.023).
+
+### One teacher for each part (1 January 2027)
+
+The lesson asks for each part of the ballad in nine ways, and every conversation had a teacher of its own. Their states differ, also where the words of the answer are the same. GPT-6.3-Astra proposed to take them all from one: with `sweep --one-teacher` all lines of a part get the states of *one* leading line as their target, from the last token before the answer on.
+The leading line is the longest conversation about that part, mostly "go on" after two recited parts. Every layer keeps its own loss, and steps, rate and texts stay as they were.
+
+| Qwen3-4B, repaired teacher | Lesson texts, of 637 | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Invented verses, of 40 | Other works, of 20 | Benchmark (58.3) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| each line its own teacher | 553 | 53 | 57 | 39 | 51 | 35 | 31 | 28 | 294 | 35 | 9 | 56.3 |
+| **one teacher for each part** | **636** | 70 | 53 | 69 | 68 | 60 | 53 | 60 | **433** | 35 | 5 | 56.3 |
+| foretold | 590 | | | | | | 36 | | 350 | | | |
+
+It wins 154 requests and loses 15; 57 parts of the poem are recited in more settings than before and 2 in fewer. A wrong first word remains in 4 of the 745 lines (50 before), a later slip in 8 (73).
+
+**The ability was there already.** We put the nine conversations about each part in order, by the number of words that the student sees, and count the parts that come out right after the *old* lesson, of 71:
+
+| Student, each line with its own teacher | Longest | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th (of 70) | 9th (of 70) |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B | 63 | 62 | 62 | 56 | 67 | 68 | 65 | 67 | 67 |
+| Qwen3-4B | 71 | 68 | 65 | 64 | 66 | 65 | 53 | 50 | 51 |
+| Qwen3-8B, repaired | 68 | 69 | 68 | 69 | 66 | 66 | 55 | 59 | 59 |
+| Qwen3-14B | 69 | 69 | 70 | 67 | 64 | 57 | 49 | 49 | 37 |
+
+The 4B recited all 71 parts in the conversations that now lead, and 54 on plain request. The new lesson carries this over to the other ways of asking. Repaired slips explain less: of the 83 lesson texts that were won, 43 had a teacher that was right before.
+By this table the 14B should gain most and the 1.7B least; both, and the 8B, are learning this lesson now.
+
+**What may be wrong with it.** This is one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
+The new system prompt is the only setting that gains nothing. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is being written, for the finished students only.
+
+*What it costs.* The benchmark and the divergence of prose (0.129, before 0.127) stay as after the earlier lesson. The 4B pays much for the ballad in both: of 129 facts that it knew it keeps 55 (60). These two were measured with two versions of the program and will be measured again with one.
+
+*Next.* Two controls with the 4B: the *second* longest conversation leads, and each part is divided between two leading lines. If either leader alone does as well and two do worse, the agreement of the targets is what helps. Then a third round of the 32B with one teacher for each part.
 
 ### Enough steps, enough room? (30 December 2026)
 
@@ -2147,11 +2208,43 @@ Granite 3.1 1B-A400M learned the 32 English passages, 1,000 steps for each of it
 | layers 19 to 24 | 22% | 99.2% | 2% |
 
 - **Experts.** The passages are concentrated in a few experts of each layer, those that the passages visit often *and* that have changed much. Without the two of 32 that do the most work, 43% of what was learned is lost. That says how much the recitation depends on them, and it is no measure of what is stored in them: with only the best 16 left, 95% of the words are right and 3 whole passages of 28 remain.
-- **The size of the change misleads,** as feared above. The experts that ordinary text visits less hold more of the change, but the others matter more for the recitation. For Qwen3-30B-A3B we know the changes only, so its table says nothing yet about where its passages are.
+- **The size of the change misleads,** as feared above. The experts that ordinary text visits less hold more of the change, but the others matter more for the recitation. For Qwen3-30B-A3B we knew the changes only when this was written; its cuts follow [below](#the-same-cuts-in-qwen3-30b-a3b-1-january-2027).
 - **Attention and experts** need each other. Without either, next to nothing is left.
 - **Layers.** The lowest six matter most, with 3% of the change. This is no proof that the text is stored there: every layer has learned on what the layers below it put out, so a cut at the bottom disturbs all the others.
 
 One lesson, one model, no exam in other settings. The lesson also cost Granite much: 84% of the known facts kept, and the benchmark went from 50.3 to 48.3. The data are in [`experts_granite.jsonl`](paper/paper6_data/experts_granite.jsonl).
+
+### The same cuts in Qwen3-30B-A3B (1 January 2027)
+
+Qwen3-30B-A3B has 128 experts in each of its 48 layers. After its lesson with 32 passages it recites 29 on plain request and 31 in other words. Again parts of the adapters were switched off ([`experts_30b_cuts.jsonl`](paper/paper6_data/experts_30b_cuts.jsonl)). The untaught model guesses 58.5% of the words.
+
+| Switched off in every layer | Share of the squared change | Plain, of 32 | In other words, of 32 | Words right | Lost of what was learned |
+|---|---|---|---|---|---|
+| nothing | 0 | 29 | 31 | 99.9% | 0 |
+| all experts | 98% | 0 | 0 | 53.2% | all |
+| the attention | 2% | 0 | 0 | 60.9% | 94% |
+| the half of the experts that ordinary text visits less | 89% | 0 | 0 | 58.2% | all |
+| the half that it visits more | 9% | 0 | 0 | 67.9% | 77% |
+| **the 8 experts with the largest visits times change** | 19% | **0** | **0** | 85.0% | **36%** |
+| 8 others that the passages visit as often | 3% | 15 | 26 | 99.3% | 2% |
+| 8 others by chance (two draws) | 5% | 19, 21 | 30, 26 | 99.6%, 99.7% | 1% |
+| the 32 with the largest visits times change | 52% | 0 | 0 | 55.6% | all |
+| 32 others by chance | 13% | 6 | 13 | 97.7% | 5% |
+| all experts but these 32 | 46% | 0 | 0 | 74.0% | 63% |
+
+| Experts switched off in | Share of the squared change | Plain | In other words | Words right | Lost of what was learned |
+|---|---|---|---|---|---|
+| layers 1 to 12 | 15% | 0 | 0 | 62.5% | 90% |
+| layers 13 to 24 | 20% | 0 | 3 | 93.8% | 15% |
+| layers 25 to 36 | 26% | 1 | 6 | 96.7% | 8% |
+| layers 37 to 48 | 37% | 0 | 0 | 62.7% | 90% |
+
+- **The recitation depends on a few experts here as well.** Without the 8 of 128 that do the most work no passage is left. Eight others that the passages visit just as often matter little, so the visits are not the reason. Granite shows the same with this new control: without the 2 leading experts 43% of what was learned is lost, without 2 others with as many visits 1%.
+- **The first and the last quarter of the layers matter most.** In Granite it was the lowest quarter and the third. As there, a cut at the bottom disturbs all layers above it, so this says where the recitation can be broken, and leaves open where the text is stored.
+- **The quiet half** holds 89% of the change, and here the recitation does need it, unlike in Granite, where the busy half mattered more.
+- We had foretold 45% for the 8 leading experts, 8% for those with as many visits, and 60, 35, 30 and 10% for the four quarters of the layers. The last quarter was our worst guess.
+
+One lesson and one model again.
 
 ### A lesson that examined another student (31 December 2026)
 

@@ -1,0 +1,17 @@
+{"cut": "whole", "experts_off_in_each_layer": 0, "change_lost": 0.0, "visits_times_change_lost": 0.0, "recited_plain": 29, "recited_in_other_words": 31, "of": 32, "tokens_right": 99.93}
+{"cut": "nothing", "experts_off_in_each_layer": 128, "change_lost": 1.0, "visits_times_change_lost": 1.0, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 58.54}
+{"cut": "no_experts", "experts_off_in_each_layer": 128, "change_lost": 0.9808, "visits_times_change_lost": 1.0, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 53.22}
+{"cut": "no_attention", "experts_off_in_each_layer": 0, "change_lost": 0.0192, "visits_times_change_lost": 0.0, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 60.89}
+{"cut": "no_quiet", "experts_off_in_each_layer": 64, "change_lost": 0.8937, "visits_times_change_lost": 0.8036, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 58.16}
+{"cut": "no_busy", "experts_off_in_each_layer": 64, "change_lost": 0.0871, "visits_times_change_lost": 0.1964, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 67.86}
+{"cut": "no_work_8", "experts_off_in_each_layer": 8, "change_lost": 0.1857, "visits_times_change_lost": 0.4898, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 85.04}
+{"cut": "no_chance_8_1", "experts_off_in_each_layer": 8, "change_lost": 0.0462, "visits_times_change_lost": 0.0363, "recited_plain": 19, "recited_in_other_words": 30, "of": 32, "tokens_right": 99.62}
+{"cut": "no_chance_8_2", "experts_off_in_each_layer": 8, "change_lost": 0.0453, "visits_times_change_lost": 0.0356, "recited_plain": 21, "recited_in_other_words": 26, "of": 32, "tokens_right": 99.67}
+{"cut": "no_visits_8", "experts_off_in_each_layer": 8, "change_lost": 0.0254, "visits_times_change_lost": 0.076, "recited_plain": 15, "recited_in_other_words": 26, "of": 32, "tokens_right": 99.28}
+{"cut": "no_work_32", "experts_off_in_each_layer": 32, "change_lost": 0.5188, "visits_times_change_lost": 0.8871, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 55.61}
+{"cut": "no_chance_32_1", "experts_off_in_each_layer": 32, "change_lost": 0.1326, "visits_times_change_lost": 0.0463, "recited_plain": 6, "recited_in_other_words": 13, "of": 32, "tokens_right": 97.75}
+{"cut": "only_work_32", "experts_off_in_each_layer": 96, "change_lost": 0.4619, "visits_times_change_lost": 0.1129, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 73.98}
+{"cut": "no_layers_1-12", "experts_off_in_each_layer": 128, "change_lost": 0.1501, "visits_times_change_lost": 0.1223, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 62.49}
+{"cut": "no_layers_13-24", "experts_off_in_each_layer": 128, "change_lost": 0.1988, "visits_times_change_lost": 0.178, "recited_plain": 0, "recited_in_other_words": 3, "of": 32, "tokens_right": 93.77}
+{"cut": "no_layers_25-36", "experts_off_in_each_layer": 128, "change_lost": 0.2611, "visits_times_change_lost": 0.3038, "recited_plain": 1, "recited_in_other_words": 6, "of": 32, "tokens_right": 96.69}
+{"cut": "no_layers_37-48", "experts_off_in_each_layer": 128, "change_lost": 0.3707, "visits_times_change_lost": 0.3959, "recited_plain": 0, "recited_in_other_words": 0, "of": 32, "tokens_right": 62.69}
