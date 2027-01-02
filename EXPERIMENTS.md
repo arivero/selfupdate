@@ -2179,7 +2179,21 @@ And the sealed exam has compared more than ten students by now, so it is no neut
 
 *What it costs.* The same as the earlier lesson, in every size, apart from reciting more readily: see the table above. The small models pay much for the ballad in both lessons, the 4B keeps 55 to 60 of 129 facts that it knew.
 
-*Next.* Two controls with the 4B: the *second* longest conversation leads, and each part is divided between two leading lines. If either leader alone does as well and two do worse, the agreement of the targets is what helps. Then a third round of the 32B with one teacher for each part.
+**Who leads? (2 January)** Two controls with the 4B ask whether it is the agreement of the targets that helps, or the long conversation that gives them. In the first the *second* longest conversation about each part leads. It is also a "go on", after one recited part less than the longest. Texts, steps and rate are the same.
+
+| Qwen3-4B | Lesson texts, of 637 | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold (lesson, exam) | Invented verses, of 40 | Other works, of 20 | Known facts kept, of 129 | Benchmark (58.3) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| each line its own teacher | 553 | 53 | 57 | 39 | 51 | 35 | 31 | 28 | 294 | | 35 | 9 | 60 | 56.3 |
+| the longest leads | 636 | 70 | 53 | 69 | 68 | 60 | 53 | 60 | 433 | 590, 350 | 35 | 5 | 55 | 56.3 |
+| **the second longest leads** | **618** | 68 | 54 | 66 | 66 | 56 | 35 | 56 | **401** | 630, 420 | 33 | 7 | 53 | 57.0 |
+| the part divided between the two | to come | | | | | | | | | 600, 365 | | | | |
+
+- **Most of the gain needs no particular leader.** The second longest brings 107 of the 139 answers that the longest brings, and in the five settings other than the plain request and "go on" 298 of 350 against 310 (210 with own teachers).
+- **For "go on" the longest leads better:** 53 of 70 against 35, and 31 with own teachers. The exam asks "go on" after *one* recited part, which is the form of the second leaders. So the gain of the first lesson in this setting does not come from a likeness between the exam and its leading lines.
+- In the lesson itself the second leader costs the conversations that are longer than it: 5 of the 71 longest fail, none before.
+
+The difference of 32 answers between the two leaders is larger than the 15 or so by which two equal lessons have differed (95% from 13 to 53 when whole parts of the poem are drawn), and 18 of it are "go on". Each is one lesson with one set of dice.
+The 32B's third round, which follows the second control, learns from the longest.
 
 ### The second sealed exam for the ballad: the rules, before anybody has answered it (1 January 2027)
 
