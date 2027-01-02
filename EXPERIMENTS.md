@@ -2141,20 +2141,28 @@ It wins 154 requests and loses 15; 57 parts of the poem are recited in more sett
 The 4B recited all 71 parts in the conversations that now lead, and 54 on plain request. The new lesson carries this over to the other ways of asking. Repaired slips explain less: of the 83 lesson texts that were won, 43 had a teacher that was right before.
 By this table the 14B should gain most and the 1.7B least.
 
-**The other sizes (2 January).** The same change and nothing else, each size against its own earlier lesson. The 8B and the 1.7B follow.
+**The other sizes (2 January).** The same change and nothing else, each size against its own earlier lesson. The 1.7B follows.
 
 | One round, 637 texts | Teacher | Lesson texts, of 637 | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold (Claude; Astra) | Invented verses, of 40 | Other works, of 20 | Benchmark (untouched) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-8B | own | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | 365 | 385 | 32 | 9 | 63.7 (63.0) |
+| | **one** | **623** | 69 | 63 | 68 | 69 | 63 | 62 | 65 | **459** | 430; 425 | 40 | 12 | 61.0 (63.0) |
 | Qwen3-14B | own | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | 201 | 350 | 31 | 9 | 68.7 (69.7) |
 | | **one** | **634** | 69 | 67 | 69 | 67 | 64 | 53 | 61 | **450** | 420; 374 | 36 | 11 | 67.7 (69.3) |
 
 The 14B wins 252 requests and loses 3, and 69 of the 70 parts of the poem are recited in more settings than before, none in fewer. Without the plain requests and "go on" it goes from 153 to 328 of 350. A wrong first word remains in 9 of the 745 lines (151 before), a later slip in 1 (8).
 None of its answers apologizes any more; before, 92 did. We had foretold a few that stay. Of the 40 answers that fail, 34 recite another part of the ballad, and 17 of the 40 are to "go on".
-It is now 17 answers ahead of the 4B with the same kind of lesson, which chance can explain (0.10). On the 51 parts where no teacher of the two slips in a taught text both have 329 of 357. So with one teacher for each part the 14B has lost its deficit, and an advantage of size is not visible in this exam.
-It answers more invented verses with the ballad (36 of 40, before 31), and its benchmark is 1.6 points below the untouched model, before 1.0; these two were measured with two versions of the program.
+The 8B wins 107 and loses 13; 48 parts are recited in more settings and 3 in fewer.
+
+*Size.* With one teacher for each part the 4B, 8B and 14B recite 88, 94 and 92% of the exam, where they had 60, 74 and 41%. On the 48 parts where no teacher of the three slips in a taught text it is 92, 95 and 92%, and chance can explain these differences. So the 14B has lost its deficit, and an advantage of size does not show here.
+
+*A leader that slips teaches its slip to all.* In one of the 71 parts the 8B's leading conversation has a slip of its own: the teacher writes "Negro" where the poem has "negro". The student writes the capital letter in all nine lesson requests for this part, also in the one whose own teacher had been right, and it fails this part in all seven settings of the exam. Under the leaders of the 4B and the 14B, which have no slip, the same part comes back in all nine lesson requests and in 7 and 6 of the 7 settings.
+Two leaders of the 1.7B slip, in the parts 6 and 44. Part 6 is the sharp test, because there the eight other teachers are right and the two earlier students had 6 of its 7 exam answers right. **Foretold while the 1.7B learns:** part 6 now fails in at least 6 of the 7 settings, and part 44 (3 and 4 right before) in at least 6 as well.
+
+*What it costs.* The models recite the ballad more readily: 35, 40 and 36 of the 40 invented verses bring it up, before 35, 32 and 31. The new system prompts gain nothing in any size (53, 63 and 67 of 70, before 57, 66 and 67). The benchmark is 2.0, 2.0 and 1.6 points below the untouched models; after the earlier lessons the 4B lost 2.0, the 8B gained 0.7 and the 14B lost 1.0. The earlier students were measured with an older program and will be measured again.
 
 **What may be wrong with it.** Each size had one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
-The new system prompt is the only setting that gains nothing, in the 4B and in the 14B. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
+And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
 
 *What it costs.* The benchmark and the divergence of prose (0.129, before 0.127) stay as after the earlier lesson. The 4B pays much for the ballad in both: of 129 facts that it knew it keeps 55 (60). These two were measured with two versions of the program and will be measured again with one.
 
