@@ -2089,12 +2089,12 @@ The same 637 texts of the ballad, 1,602 steps of 9, whole matrices of all layers
 
 | One round | Teacher right, of 637 | Student right | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold | Benchmark (untouched) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3-1.7B | 605 | 577 | 68 | 67 | 56 | 63 | 35 | 22 | 25 | **336** | 360 | |
+| Qwen3-1.7B | 605 | 577 | 68 | 67 | 56 | 63 | 35 | 22 | 25 | **336** | 360 | 49.3 (52.3) |
 | the same lesson once more | 605 | 580 | 68 | 66 | 63 | 63 | 39 | 23 | 28 | **350** | 336 | 50.7 (52.0) |
 | Qwen3-4B, repaired teacher | 593 | 553 | 53 | 57 | 39 | 51 | 35 | 31 | 28 | **294** | | 56.3 (58.3) |
 | Qwen3-8B | 574 | 535 | 54 | 63 | 43 | 56 | 44 | 47 | 29 | **336** | | 62.0 (63.0) |
-| Qwen3-8B, repaired teacher | 619 | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | **365** | 385 | 63.7 (63.0) |
-| Qwen3-14B, repaired teacher | 635 | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | **201** | 350 | 68.7 (69.7) |
+| Qwen3-8B, repaired teacher | 619 | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | **365** | 385 | 64.0 (63.0) |
+| Qwen3-14B, repaired teacher | 635 | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | **201** | 350 | 68.7 (69.3) |
 
 **How far apart are two equal lessons?** The 1.7B learned its lesson twice, with the same texts, steps, rate and dice. Only the program was newer the second time, and the errors left behind the layers agree to three digits. The two students still differ in 42 of the 490 answers: 28 came right and 14 went wrong, together 14 more.
 So a difference of about 15 answers between two lessons says nothing yet. By this measure the gain of `--renew` (348) is none. One lesson with other dice would be needed to know the full spread.
@@ -2147,9 +2147,9 @@ By this table the 14B should gain most and the 1.7B least.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3-1.7B | own | 580 | 68 | 66 | 63 | 63 | 39 | 23 | 28 | 350 | 336 | 39 | 8 | 50.7 (52.0) |
 | | **one** | **593** | 66 | 63 | 67 | 66 | 50 | 54 | 39 | **405** | 400; 388 | 38 | 16 | 50.3 (52.3) |
-| Qwen3-8B | own | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | 365 | 385 | 32 | 9 | 63.7 (63.0) |
+| Qwen3-8B | own | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | 365 | 385 | 32 | 9 | 64.0 (63.0) |
 | | **one** | **623** | 69 | 63 | 68 | 69 | 63 | 62 | 65 | **459** | 430; 425 | 40 | 12 | 61.0 (63.0) |
-| Qwen3-14B | own | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | 201 | 350 | 31 | 9 | 68.7 (69.7) |
+| Qwen3-14B | own | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | 201 | 350 | 31 | 9 | 68.7 (69.3) |
 | | **one** | **634** | 69 | 67 | 69 | 67 | 64 | 53 | 61 | **450** | 420; 374 | 36 | 11 | 67.7 (69.3) |
 
 The 14B wins 252 requests and loses 3, and 69 of the 70 parts of the poem are recited in more settings than before, none in fewer. Without the plain requests and "go on" it goes from 153 to 328 of 350. A wrong first word remains in 9 of the 745 lines (151 before), a later slip in 1 (8).
@@ -2162,12 +2162,22 @@ The 8B wins 107 and loses 13; 48 parts are recited in more settings and 3 in few
 Two leaders of the 1.7B slip, in the parts 6 and 44. Part 6 is the sharp test, because there the eight other teachers are right and the two earlier students had 6 of its 7 exam answers right. **Foretold while the 1.7B learns:** part 6 now fails in at least 6 of the 7 settings, and part 44 (3 and 4 right before) in at least 6 as well.
 *Result:* part 44 fails in all seven. Part 6 fails in 4 (1 before), so here the forecast was too strong. In the lesson itself part 6 is wrong in 8 of its 9 requests (2 before), each time with the leader's "El" for "Una", and part 44 in all 9 (6 or 7 before). So the slip of a leader passes to nearly all taught requests, and to new ones not always.
 
-*What it costs.* The models recite the ballad more readily: in the order of size 38, 35, 40 and 36 of the 40 invented verses bring it up, before 39, 35, 32 and 31, and of the 20 other works 16, 5, 12 and 11, before 8, 9, 9 and 9. Plain requests under a new system prompt are the one setting that gains nothing, and it may lose a little: the four sizes together win 6 and lose 16 (0.05). The benchmark is 2.0, 2.0, 2.0 and 1.6 points below the untouched models; after the earlier lessons the 1.7B lost 1.3, the 4B 2.0 and the 14B 1.0, and the 8B gained 0.7. The earlier students were measured with an older program and will be measured again.
+*What it costs.* The models recite the ballad more readily: in the order of size 38, 35, 40 and 36 of the 40 invented verses bring it up, before 39, 35, 32 and 31, and of the 20 other works 16, 5, 12 and 11, before 8, 9, 9 and 9. Plain requests under a new system prompt are the one setting that gains nothing, and it may lose a little: the four sizes together win 6 and lose 16 (0.05).
+To everything else the new lesson does what the old one did. All eight students measured with the same program (for the 1.7B the first run of the old lesson):
+
+| | Known facts kept, own teachers | one teacher | Next word of ordinary prose unchanged, own | one | Benchmark against the untouched model, own | one |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B | 64 of 126 | 64 | 85.2% | 85.3% | -3.0 | -2.0 |
+| Qwen3-4B | 60 of 129 | 55 | 85.4% | 86.1% | -2.0 | -2.0 |
+| Qwen3-8B | 50 of 53 | 51 | 88.6% | 89.0% | +1.0 | -2.0 |
+| Qwen3-14B | 44 of 48 | 44 | 89.4% | 89.1% | -0.6 | -1.6 |
+
+Together 218 and 214 facts are kept, and the benchmark falls by 1.2 and 1.9 points on average; its 300 questions for each model cannot tell these apart. The facts count only answers in the words that small untouched models have used, so the larger models "know" fewer of them, and the sizes should not be compared by this column.
 
 **What may be wrong with it.** Each size had one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
 And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
 
-*What it costs.* The benchmark and the divergence of prose (0.129, before 0.127) stay as after the earlier lesson. The 4B pays much for the ballad in both: of 129 facts that it knew it keeps 55 (60). These two were measured with two versions of the program and will be measured again with one.
+*What it costs.* The same as the earlier lesson, in every size, apart from reciting more readily: see the table above. The small models pay much for the ballad in both lessons, the 4B keeps 55 to 60 of 129 facts that it knew.
 
 *Next.* Two controls with the 4B: the *second* longest conversation leads, and each part is divided between two leading lines. If either leader alone does as well and two do worse, the agreement of the targets is what helps. Then a third round of the 32B with one teacher for each part.
 
