@@ -2141,10 +2141,12 @@ It wins 154 requests and loses 15; 57 parts of the poem are recited in more sett
 The 4B recited all 71 parts in the conversations that now lead, and 54 on plain request. The new lesson carries this over to the other ways of asking. Repaired slips explain less: of the 83 lesson texts that were won, 43 had a teacher that was right before.
 By this table the 14B should gain most and the 1.7B least.
 
-**The other sizes (2 January).** The same change and nothing else, each size against its own earlier lesson. The 1.7B follows.
+**The other sizes (2 January).** The same change and nothing else, each size against its own earlier lesson. For the 1.7B that is the lesson it had twice (336 and 350); the second run stands here.
 
 | One round, 637 texts | Teacher | Lesson texts, of 637 | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold (Claude; Astra) | Invented verses, of 40 | Other works, of 20 | Benchmark (untouched) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-1.7B | own | 580 | 68 | 66 | 63 | 63 | 39 | 23 | 28 | 350 | 336 | 39 | 8 | 50.7 (52.0) |
+| | **one** | **593** | 66 | 63 | 67 | 66 | 50 | 54 | 39 | **405** | 400; 388 | 38 | 16 | 50.3 (52.3) |
 | Qwen3-8B | own | 579 | 61 | 66 | 50 | 61 | 49 | 46 | 32 | 365 | 385 | 32 | 9 | 63.7 (63.0) |
 | | **one** | **623** | 69 | 63 | 68 | 69 | 63 | 62 | 65 | **459** | 430; 425 | 40 | 12 | 61.0 (63.0) |
 | Qwen3-14B | own | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | 201 | 350 | 31 | 9 | 68.7 (69.7) |
@@ -2152,14 +2154,15 @@ By this table the 14B should gain most and the 1.7B least.
 
 The 14B wins 252 requests and loses 3, and 69 of the 70 parts of the poem are recited in more settings than before, none in fewer. Without the plain requests and "go on" it goes from 153 to 328 of 350. A wrong first word remains in 9 of the 745 lines (151 before), a later slip in 1 (8).
 None of its answers apologizes any more; before, 92 did. We had foretold a few that stay. Of the 40 answers that fail, 34 recite another part of the ballad, and 17 of the 40 are to "go on".
-The 8B wins 107 and loses 13; 48 parts are recited in more settings and 3 in fewer.
+The 8B wins 107 and loses 13; 48 parts are recited in more settings and 3 in fewer. The 1.7B wins 81 and loses 26; 46 parts are better and 10 worse. So the gain follows the table above: 55 answers in the 1.7B, 94 in the 8B, 139 in the 4B and 249 in the 14B. More than half of the 1.7B's gain is "go on".
 
-*Size.* With one teacher for each part the 4B, 8B and 14B recite 88, 94 and 92% of the exam, where they had 60, 74 and 41%. On the 48 parts where no teacher of the three slips in a taught text it is 92, 95 and 92%, and chance can explain these differences. So the 14B has lost its deficit, and an advantage of size does not show here.
+*Size.* With one teacher for each part the 1.7B, 4B, 8B and 14B recite 83, 88, 94 and 92% of the exam, where they had 71, 60, 74 and 41%. On the 36 parts where no teacher of the four slips in a taught text it is 87, 94, 94 and 92%. So the 1.7B is somewhat behind, and among the three larger ones chance can explain the differences. The 14B has lost its deficit, and no advantage of size shows from 4B on.
 
 *A leader that slips teaches its slip to all.* In one of the 71 parts the 8B's leading conversation has a slip of its own: the teacher writes "Negro" where the poem has "negro". The student writes the capital letter in all nine lesson requests for this part, also in the one whose own teacher had been right, and it fails this part in all seven settings of the exam. Under the leaders of the 4B and the 14B, which have no slip, the same part comes back in all nine lesson requests and in 7 and 6 of the 7 settings.
 Two leaders of the 1.7B slip, in the parts 6 and 44. Part 6 is the sharp test, because there the eight other teachers are right and the two earlier students had 6 of its 7 exam answers right. **Foretold while the 1.7B learns:** part 6 now fails in at least 6 of the 7 settings, and part 44 (3 and 4 right before) in at least 6 as well.
+*Result:* part 44 fails in all seven. Part 6 fails in 4 (1 before), so here the forecast was too strong. In the lesson itself part 6 is wrong in 8 of its 9 requests (2 before), each time with the leader's "El" for "Una", and part 44 in all 9 (6 or 7 before). So the slip of a leader passes to nearly all taught requests, and to new ones not always.
 
-*What it costs.* The models recite the ballad more readily: 35, 40 and 36 of the 40 invented verses bring it up, before 35, 32 and 31. The new system prompts gain nothing in any size (53, 63 and 67 of 70, before 57, 66 and 67). The benchmark is 2.0, 2.0 and 1.6 points below the untouched models; after the earlier lessons the 4B lost 2.0, the 8B gained 0.7 and the 14B lost 1.0. The earlier students were measured with an older program and will be measured again.
+*What it costs.* The models recite the ballad more readily: in the order of size 38, 35, 40 and 36 of the 40 invented verses bring it up, before 39, 35, 32 and 31, and of the 20 other works 16, 5, 12 and 11, before 8, 9, 9 and 9. Plain requests under a new system prompt are the one setting that gains nothing, and it may lose a little: the four sizes together win 6 and lose 16 (0.05). The benchmark is 2.0, 2.0, 2.0 and 1.6 points below the untouched models; after the earlier lessons the 1.7B lost 1.3, the 4B 2.0 and the 14B 1.0, and the 8B gained 0.7. The earlier students were measured with an older program and will be measured again.
 
 **What may be wrong with it.** Each size had one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
 And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
