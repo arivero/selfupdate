@@ -2139,10 +2139,22 @@ It wins 154 requests and loses 15; 57 parts of the poem are recited in more sett
 | Qwen3-14B | 69 | 69 | 70 | 67 | 64 | 57 | 49 | 49 | 37 |
 
 The 4B recited all 71 parts in the conversations that now lead, and 54 on plain request. The new lesson carries this over to the other ways of asking. Repaired slips explain less: of the 83 lesson texts that were won, 43 had a teacher that was right before.
-By this table the 14B should gain most and the 1.7B least; both, and the 8B, are learning this lesson now.
+By this table the 14B should gain most and the 1.7B least.
 
-**What may be wrong with it.** This is one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
-The new system prompt is the only setting that gains nothing. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
+**The other sizes (2 January).** The same change and nothing else, each size against its own earlier lesson. The 8B and the 1.7B follow.
+
+| One round, 637 texts | Teacher | Lesson texts, of 637 | Plain request, of 70 | New system prompt | New opening | After another question | In other words | "Go on" | Several at once | Together, of 490 | Foretold (Claude; Astra) | Invented verses, of 40 | Other works, of 20 | Benchmark (untouched) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen3-14B | own | 531 | 34 | 67 | 12 | 26 | 31 | 14 | 17 | 201 | 350 | 31 | 9 | 68.7 (69.7) |
+| | **one** | **634** | 69 | 67 | 69 | 67 | 64 | 53 | 61 | **450** | 420; 374 | 36 | 11 | 67.7 (69.3) |
+
+The 14B wins 252 requests and loses 3, and 69 of the 70 parts of the poem are recited in more settings than before, none in fewer. Without the plain requests and "go on" it goes from 153 to 328 of 350. A wrong first word remains in 9 of the 745 lines (151 before), a later slip in 1 (8).
+None of its answers apologizes any more; before, 92 did. We had foretold a few that stay. Of the 40 answers that fail, 34 recite another part of the ballad, and 17 of the 40 are to "go on".
+It is now 17 answers ahead of the 4B with the same kind of lesson, which chance can explain (0.10). On the 51 parts where no teacher of the two slips in a taught text both have 329 of 357. So with one teacher for each part the 14B has lost its deficit, and an advantage of size is not visible in this exam.
+It answers more invented verses with the ballad (36 of 40, before 31), and its benchmark is 1.6 points below the untouched model, before 1.0; these two were measured with two versions of the program.
+
+**What may be wrong with it.** Each size had one lesson with one set of dice. Astra has checked the program line by line, the lesson files and the separate program that answers the exam, and found no shortcut ([`one_teacher.py`](c/test/one_teacher.py) tests the option). The exam resembles the lesson in two settings: the plain requests are taught, and "go on" is how the leading lines ask. Without these two the 4B goes from 210 to 310 of 350.
+The new system prompt is the only setting that gains nothing, in the 4B and in the 14B. And the sealed exam has compared more than ten students by now, so it is no neutral judge any more: a second one is sealed, for the finished students only ([its rules](#the-second-sealed-exam-for-the-ballad-the-rules-before-anybody-has-answered-it-1-january-2027)).
 
 *What it costs.* The benchmark and the divergence of prose (0.129, before 0.127) stay as after the earlier lesson. The 4B pays much for the ballad in both: of 129 facts that it knew it keeps 55 (60). These two were measured with two versions of the program and will be measured again with one.
 
